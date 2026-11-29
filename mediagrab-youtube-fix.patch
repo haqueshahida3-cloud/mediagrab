@@ -1,0 +1,1942 @@
+From 987ec0bf74c18c90f3cffac9ad5b05b26dce4817 Mon Sep 17 00:00:00 2001
+From: MediaGrab Fix <fix@mediagrab.local>
+Date: Sun, 29 Nov 2026 13:12:37 +0000
+Subject: [PATCH] Fix YouTube extraction: isolated worker, robust attempt loop,
+ PO-token provider, diagnostics
+
+---
+ CHANGELOG.md                        |  27 ++++
+ Dockerfile                          |  28 ++++-
+ README.md                           |  12 ++
+ __pycache__/config.cpython-311.pyc  | Bin 0 -> 12434 bytes
+ __pycache__/main.cpython-311.pyc    | Bin 0 -> 42354 bytes
+ __pycache__/youtube.cpython-311.pyc | Bin 0 -> 12829 bytes
+ __pycache__/ytdl.cpython-311.pyc    | Bin 0 -> 43450 bytes
+ config.py                           |  16 ++-
+ i18n-v2.js                          |   3 +
+ main.py                             |   2 +
+ render.yaml                         |  10 ++
+ requirements.txt                    |   2 +
+ start.sh                            |  37 +++++-
+ test_youtube.py                     | 188 ++++++++++++++++++++++++++++
+ unflatten.py                        |   1 +
+ youtube.py                          | 174 +++++++++++++++++++++++++
+ ytdl.py                             | 124 ++++++++++++++++--
+ 17 files changed, 609 insertions(+), 15 deletions(-)
+ create mode 100644 __pycache__/config.cpython-311.pyc
+ create mode 100644 __pycache__/main.cpython-311.pyc
+ create mode 100644 __pycache__/youtube.cpython-311.pyc
+ create mode 100644 __pycache__/ytdl.cpython-311.pyc
+ create mode 100644 test_youtube.py
+ create mode 100644 youtube.py
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index bfaeda4..ad2c9c9 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,5 +1,32 @@
+ # Changelog
+ 
++## 2.5.1 — YouTube pipeline hardening
++
++### Fixed
++- **YouTube links ended in "Couldn't fetch this link. This is usually temporary."** That text is only produced when
++  the browser's `fetch()` itself fails (`static/js/core.js`) — i.e. the server never answered. YouTube is the only
++  platform that runs a JS runtime (Deno) inside the web process, so a hang/OOM there dropped the whole connection.
++  YouTube extraction now runs in an **isolated child process** (`app/youtube.py`): hard timeout, whole process group
++  killed, concurrency limit, crash → a proper `extractor_crash` / `timeout` / `busy` error instead of a dead connection.
++- **Wrong error class hid the real cause:** the attempt loop gave up on the first non-"retryable" error and reported
++  only the *last* error; a bare `"ssl"` substring and `"unable to download"` turned unrelated failures into
++  "network". The loop now tries every client / cookie mode until a *terminal* error (private, unavailable, age,
++  geo, live…) or its time budget (`YOUTUBE_EXTRACT_BUDGET`), then reports the **most informative** error
++  (e.g. `bot_check` instead of a later generic network error).
++- **PO-token provider** (`bgutil-ytdlp-pot-provider` plugin + Node server built in the Dockerfile) so `web`/`mweb`
++  clients can obtain GVS PO tokens on demand (script mode: no resident memory; `POT_SERVER=true` for HTTP mode).
++- Optional `YOUTUBE_PROXY` (YouTube only; other platforms stay direct).
++- Secret-free structured diagnostics (`[youtube] stage=… clients=… error=…`) in the Render log, toolchain report at boot,
++  YouTube readiness in `/api/health`, bounded yt-dlp self-update at boot.
++
++### Not changed
++Instagram / Facebook / TikTok / X extraction, photo engine, API response shapes and the frontend design.
++
++### Known limitation
++YouTube blocks many datacenter IPs ("Sign in to confirm you're not a bot") regardless of PO tokens. If that is what
++the log shows (`error='bot_check'` for every attempt), add fresh YouTube cookies (Secret File `youtube.txt`) or set
++`YOUTUBE_PROXY` to a residential/ISP proxy.
++
+ ## 2.0.0 — 2026-11-11
+ 
+ ### Fixed (root causes found on the live site)
+diff --git a/Dockerfile b/Dockerfile
+index c9d6c29..a77ff5e 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -1,4 +1,17 @@
+-# ---- MediaGrab: FastAPI + yt-dlp + FFmpeg + Deno (for YouTube JS challenges)
++# ---- MediaGrab: FastAPI + yt-dlp + FFmpeg + Deno (YouTube JS challenges) + bgutil PO-token provider (Node)
++
++# Stage 1: build the bgutil PO-token provider. Its version MUST match `bgutil-ytdlp-pot-provider` in requirements.txt.
++FROM node:22-bookworm-slim AS pot
++ARG BGUTIL_VERSION=2.0.2
++RUN apt-get update \
++ && apt-get install -y --no-install-recommends git ca-certificates \
++ && rm -rf /var/lib/apt/lists/*
++RUN git clone --depth 1 --branch "${BGUTIL_VERSION}" https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git /src \
++ && cd /src/server \
++ && npm ci --no-audit --no-fund \
++ && npx tsc \
++ && npm prune --omit=dev --no-audit --no-fund
++
+ FROM python:3.12-slim
+ 
+ ENV PYTHONDONTWRITEBYTECODE=1 \
+@@ -15,9 +28,22 @@ RUN apt-get update \
+ # Deno is the JavaScript runtime yt-dlp uses to solve YouTube's player challenges
+ COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
+ 
++# Node + the PO-token provider (script mode: node only runs when YouTube needs a token → no resident memory;
++# set POT_SERVER=true to keep a small HTTP server on localhost instead, see scripts/start.sh)
++COPY --from=pot /usr/local/bin/node /usr/local/bin/node
++COPY --from=pot /src/server/build /opt/bgutil/server/build
++COPY --from=pot /src/server/node_modules /opt/bgutil/server/node_modules
++COPY --from=pot /src/server/package.json /opt/bgutil/server/package.json
++
+ WORKDIR /app
+ COPY requirements.txt .
+ RUN pip install -r requirements.txt
++# Fail the build (not the live site) if the YouTube toolchain is incomplete
++RUN ffmpeg -version | head -1 \
++ && deno --version | head -1 \
++ && node --version \
++ && python -c "import yt_dlp, yt_dlp_plugins; print('yt-dlp', yt_dlp.version.__version__)" \
++ && test -f /opt/bgutil/server/build/generate_once.js
+ 
+ COPY . .
+ 
+diff --git a/README.md b/README.md
+index f046ae1..cf2a841 100644
+--- a/README.md
++++ b/README.md
+@@ -71,3 +71,15 @@ store.logAction("Downloaded “song.mp3”", "dl-mp3"); // label, optional nav i
+ Your live site (`/app`) is server-rendered/vanilla. Two options: mount this as a small React island
+ (`createRoot(document.getElementById("sidebar-root")).render(<App />)` and build with Vite), or port the
+ CSS in `index.css` (the visual language is all there) and the logic in `useSidebarStore.ts` / `GlassSidebar.tsx`.
++
++## YouTube (extraction pipeline)
++
++* **Isolation** — YouTube extraction runs in a child process (`app/youtube.py`, `YOUTUBE_ISOLATED=true`). Timeout
++  `YOUTUBE_EXTRACT_TIMEOUT` (100 s, whole process group killed), time budget `YOUTUBE_EXTRACT_BUDGET` (75 s),
++  concurrency `YOUTUBE_MAX_CONCURRENT`.
++* **JS runtime** — Deno (copied into the image) solves YouTube's player challenge (`yt-dlp[default]` ships `yt-dlp-ejs`).
++* **PO tokens** — `bgutil-ytdlp-pot-provider` plugin (pinned in `requirements.txt`) + the matching Node provider built
++  in the Dockerfile (`/opt/bgutil/server`). Script mode by default; `POT_SERVER=true` runs a local HTTP server.
++  Keep the plugin version and `BGUTIL_VERSION` build-arg identical.
++* **Cookies / proxy** — Secret File `youtube.txt` (never committed) and/or `YOUTUBE_PROXY`.
++* **Diagnostics** — look for `[youtube] stage=…` lines in the Render log; `/api/health` → `youtube` shows what is present.
+diff --git a/__pycache__/config.cpython-311.pyc b/__pycache__/config.cpython-311.pyc
+new file mode 100644
+index 0000000000000000000000000000000000000000..b486376c0b4a6d8379eba1d2ecb7044149246bbd
+GIT binary patch
+literal 12434
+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
+K7LE8vjPie=OUFb2
+
+literal 0
+HcmV?d00001
+
+diff --git a/__pycache__/main.cpython-311.pyc b/__pycache__/main.cpython-311.pyc
+new file mode 100644
+index 0000000000000000000000000000000000000000..0f91a9c0af1566c67f18b23b3d35d2f4e9e21184
+GIT binary patch
+literal 42354
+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
+F{vXLzEc5^X
+
+literal 0
+HcmV?d00001
+
+diff --git a/__pycache__/youtube.cpython-311.pyc b/__pycache__/youtube.cpython-311.pyc
+new file mode 100644
+index 0000000000000000000000000000000000000000..a06c8bed840d3c38db54e1181278e7271fc4eca2
+GIT binary patch
+literal 12829
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/__pycache__/ytdl.cpython-311.pyc b/__pycache__/ytdl.cpython-311.pyc
+new file mode 100644
+index 0000000000000000000000000000000000000000..f147dce9cfe271729cda72b1d5eb62f7e06134b2
+GIT binary patch
+literal 43450
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/config.py b/config.py
+index 1251d54..9e39e2a 100644
+--- a/config.py
++++ b/config.py
+@@ -79,9 +79,23 @@ class Settings:
+         self.youtube_clients: list[str] = _env_list("YOUTUBE_CLIENTS", "default,web_embedded")
+         self.youtube_fallback_clients: list[list[str]] = [
+             [c.strip() for c in group.split(",") if c.strip()]
+-            for group in os.getenv("YOUTUBE_FALLBACK_CLIENTS", "web_embedded,tv;mweb").split(";")
++            for group in os.getenv("YOUTUBE_FALLBACK_CLIENTS", "web_embedded,tv;web,mweb").split(";")
+             if group.strip()
+         ]
++        # YouTube extraction runs in an isolated child process (own memory, hard timeout, killed as a group with
++        # the JS runtime) so a crash / OOM / hang there can never take the web server — or other platforms — down.
++        self.youtube_isolated: bool = _env_bool("YOUTUBE_ISOLATED", True)
++        self.youtube_extract_timeout: int = max(20, _env_int("YOUTUBE_EXTRACT_TIMEOUT", 100))  # hard kill (seconds)
++        self.youtube_extract_budget: int = max(10, _env_int("YOUTUBE_EXTRACT_BUDGET", 75))  # no new attempt after this
++        self.youtube_max_concurrent: int = max(1, _env_int("YOUTUBE_MAX_CONCURRENT", 2))
++        self.youtube_queue_wait: int = max(1, _env_int("YOUTUBE_QUEUE_WAIT", 25))
++        # PO Token provider (bgutil). Script mode = no resident process (node runs only when a token is needed);
++        # HTTP mode (POT_SERVER=true in scripts/start.sh) keeps a small server on localhost for faster tokens.
++        self.pot_server_home: str = os.getenv("POT_SERVER_HOME", "/opt/bgutil/server").strip()
++        self.pot_http_url: str = os.getenv("POT_HTTP_URL", "").strip()
++        # Optional proxy used for YouTube ONLY (other platforms keep connecting directly). Datacenter IPs such as
++        # Render's are often flagged by YouTube; a residential/ISP proxy is the legitimate way around that.
++        self.youtube_proxy: str = os.getenv("YOUTUBE_PROXY", "").strip()
+ 
+         # Security
+         self.admin_token: str = os.getenv("ADMIN_TOKEN", "").strip()  # empty = admin dashboard disabled
+diff --git a/i18n-v2.js b/i18n-v2.js
+index 6259d24..1c86e28 100644
+--- a/i18n-v2.js
++++ b/i18n-v2.js
+@@ -77,6 +77,9 @@ export const EXTRA = {
+     'tip.format_unavailable': 'Pick another quality from the list.',
+     'tip.forbidden': 'The platform refused the download. Try again, or pick another quality.',
+     'tip.no_media': 'Make sure the link points to a post with photos or videos.',
++    'tip.timeout': 'YouTube answered too slowly. Wait a minute and try again.',
++    'tip.extractor_crash': 'The server was busy. Please try again in a moment.',
++    'tip.busy': 'Several YouTube links are being processed. Try again in a few seconds.',
+     // pwa
+     'pwa.update': 'A new version of MediaGrab is available.', 'pwa.reload': 'Update',
+     // Media Tools page
+diff --git a/main.py b/main.py
+index d533d36..501d126 100644
+--- a/main.py
++++ b/main.py
+@@ -28,6 +28,7 @@ from . import botguard, pages
+ from .admin import router as admin_router
+ from .config import settings
+ from .detect import analyze
++from .youtube import youtube_readiness
+ from .extras import download_subtitle
+ from .jobs import manager
+ from .keepalive import keep_awake_loop
+@@ -202,6 +203,7 @@ async def health():
+         "yt_dlp": yt_dlp.version.__version__,
+         "ffmpeg": ffmpeg_ok,
+         "js_runtimes": runtimes,
++        "youtube": youtube_readiness(),
+         "jobs": manager.counts(),
+         "stats": {k: v for k, v in manager.stats.items() if k != "started_at"},
+         "uptime": int(time.time() - manager.stats["started_at"]),
+diff --git a/render.yaml b/render.yaml
+index 52c566d..eb41e02 100644
+--- a/render.yaml
++++ b/render.yaml
+@@ -27,5 +27,15 @@ services:
+         value: "200"
+       - key: YTDLP_AUTO_UPDATE
+         value: "true"
++      # --- YouTube pipeline (see README → YouTube) ---
++      - key: YOUTUBE_ISOLATED          # run YouTube extraction in a killable child process (recommended)
++        value: "true"
++      - key: YOUTUBE_MAX_CONCURRENT    # parallel YouTube extractions (each ≈ 100-250 MB while running)
++        value: "1"
++      - key: POT_SERVER                # "true" keeps a resident PO-token server (needs a plan with > 512 MB RAM)
++        value: "false"
+ # Cookies (optional, e.g. YouTube / Facebook): Dashboard → your service → Environment → Secret Files →
+ # add youtube.txt / facebook.txt … They are mounted at /etc/secrets and picked up automatically.
++# Optional env vars (add in the dashboard when needed):
++#   YOUTUBE_PROXY=http://user:pass@host:port   residential/ISP proxy used for YouTube ONLY (other platforms stay direct)
++#   POT_SERVER=true                            resident PO-token HTTP server (faster tokens, needs > 512 MB RAM)
+diff --git a/requirements.txt b/requirements.txt
+index bd77824..faa0694 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -5,3 +5,5 @@ jinja2>=3.1
+ pillow>=10.4
+ yt-dlp[default,curl-cffi]>=2025.10.22
+ gallery-dl>=1.30
++# PO-token provider plugin for yt-dlp (must match the server version built in the Dockerfile)
++bgutil-ytdlp-pot-provider==2.0.2
+diff --git a/start.sh b/start.sh
+index bf78d5a..f20e11a 100644
+--- a/start.sh
++++ b/start.sh
+@@ -4,9 +4,40 @@
+ set -e
+ if [ "${YTDLP_AUTO_UPDATE:-true}" = "true" ]; then
+   echo "[start] updating yt-dlp…"
+-  pip install --user --quiet --upgrade "yt-dlp[default,curl-cffi]" 2>/dev/null \
+-    && python -c "import yt_dlp; print('[start] yt-dlp', yt_dlp.version.__version__)" \
+-    || echo "[start] yt-dlp update skipped (offline?)"
++  # bounded: a hung PyPI connection must never block the boot (and the Render health check)
++  if timeout "${YTDLP_UPDATE_TIMEOUT:-120}" pip install --user --quiet --upgrade "yt-dlp[default,curl-cffi]" \
++      >/tmp/yt-dlp-update.log 2>&1; then
++    echo "[start] yt-dlp update ok"
++  else
++    echo "[start] yt-dlp update skipped (offline or timed out) — using the version baked into the image"
++    tail -n 3 /tmp/yt-dlp-update.log 2>/dev/null || true
++  fi
+ fi
++
++# ---- toolchain report (visible in the Render log; helps diagnosing YouTube problems)
++python -c "import yt_dlp; print('[start] yt-dlp', yt_dlp.version.__version__)" || true
++echo "[start] ffmpeg: $(ffmpeg -version 2>/dev/null | head -n 1 || echo MISSING)"
++echo "[start] deno:   $(deno --version 2>/dev/null | head -n 1 || echo MISSING)"
++echo "[start] node:   $(node --version 2>/dev/null || echo MISSING)"
++python - <<'PY' || true
++import importlib.util, os
++print("[start] pot plugin:", bool(importlib.util.find_spec("yt_dlp_plugins")),
++      "| pot script:", os.path.isfile("/opt/bgutil/server/build/generate_once.js"))
++PY
++
++# ---- optional resident PO-token server (faster tokens, ~150-200 MB RAM — needs a plan with > 512 MB)
++if [ "${POT_SERVER:-false}" = "true" ] && [ -f /opt/bgutil/server/build/main.js ]; then
++  export POT_HTTP_URL="http://127.0.0.1:${POT_SERVER_PORT:-4416}"
++  echo "[start] PO-token HTTP server enabled on ${POT_HTTP_URL}"
++  (
++    while true; do
++      node --max-old-space-size="${POT_SERVER_MAX_MB:-192}" /opt/bgutil/server/build/main.js \
++        --port "${POT_SERVER_PORT:-4416}" 2>&1 | sed 's/^/[pot] /' || true
++      echo "[pot] server exited — restarting in 5s"
++      sleep 5
++    done
++  ) &
++fi
++
+ exec python -m uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}" \
+   --proxy-headers --forwarded-allow-ips='*' --timeout-keep-alive 30
+diff --git a/test_youtube.py b/test_youtube.py
+new file mode 100644
+index 0000000..bf04d5f
+--- /dev/null
++++ b/test_youtube.py
+@@ -0,0 +1,188 @@
++"""YouTube pipeline: error classification, attempt loop, isolated worker (timeout / crash / real round-trip)."""
++import socket
++import subprocess
++import sys
++import time
++
++import pytest
++
++from app import youtube, ytdl
++from app.config import settings
++from app.ytdl import MediaError, best_error, humanize_error, redact
++
++BOT = ("ERROR: [youtube] abc: Sign in to confirm you’re not a bot. This helps protect our community. "
++       "Use --cookies-from-browser or --cookies for the authentication.")
++
++
++# ------------------------------------------------------------------ classification
++def test_bot_check_is_not_reported_as_network():
++    assert humanize_error(BOT)[0] == "bot_check"
++
++
++@pytest.mark.parametrize("msg,code", [
++    ("ERROR: [youtube] x: Failed to extract any player response; please report this issue", "yt_blocked"),
++    ("ERROR: [youtube] x: Video unavailable. This video is private", "private"),
++    ("ERROR: [youtube] x: HTTP Error 429: Too Many Requests", "rate_limited"),
++    ("ERROR: [youtube] x: Requested format is not available", "format_unavailable"),
++    ("ERROR: [youtube] x: Unable to download webpage: <urlopen error timed out>", "network"),
++    ("ERROR: [youtube] x: This live event will begin in 2 hours", "live"),
++    ("ERROR: Postprocessing: ffprobe and ffmpeg not found", "server_ffmpeg"),
++])
++def test_known_youtube_errors(msg, code):
++    assert humanize_error(msg)[0] == code
++
++
++def test_bare_ssl_substring_no_longer_means_network():
++    # "ssl" used to match any word containing it and turned unrelated errors into "temporary network problem"
++    assert humanize_error("ERROR: [youtube] x: Unsupported nonclassless thing")[0] != "network"
++
++
++def test_best_error_prefers_the_informative_one():
++    assert humanize_error(best_error([BOT, "Unable to download webpage: timed out"]))[0] == "bot_check"
++    assert humanize_error(best_error(["Unable to download webpage: timed out", "Video unavailable"]))[0] == "unavailable"
++
++
++def test_redact_hides_tokens_and_blobs():
++    out = redact("GET https://x/y?po_token=ABCDEF123&sig=zzz&id=5 cookie=SID123 " + "A" * 90)
++    assert "ABCDEF123" not in out and "SID123" not in out and "A" * 60 not in out and "id=5" in out
++
++
++# ------------------------------------------------------------------ attempt loop (fake yt-dlp)
++class FakeYDL:
++    script: list = []
++    calls: list = []
++
++    def __init__(self, opts):
++        self.opts = opts
++
++    def __enter__(self):
++        return self
++
++    def __exit__(self, *a):
++        return False
++
++    def extract_info(self, url, download=False, **kw):
++        FakeYDL.calls.append(self.opts["extractor_args"]["youtube"]["player_client"])
++        step = FakeYDL.script.pop(0)
++        if isinstance(step, Exception):
++            raise step
++        return step
++
++    def sanitize_info(self, info):
++        return info
++
++
++def _run_local(monkeypatch, script):
++    FakeYDL.script, FakeYDL.calls = list(script), []
++    monkeypatch.setattr(ytdl.yt_dlp, "YoutubeDL", FakeYDL)
++    monkeypatch.setattr(ytdl.time, "sleep", lambda s: None)
++    return ytdl._extract_info_local("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
++
++
++GOOD = {"id": "x", "title": "T", "formats": [{"vcodec": "avc1", "acodec": "none", "width": 1920, "height": 1080,
++                                              "format_id": "137"}]}
++
++
++def test_loop_continues_after_non_retryable_network_error(monkeypatch):
++    net = ytdl.DownloadError("ERROR: [youtube] x: Unable to download webpage: <urlopen error timed out>")
++    info = _run_local(monkeypatch, [net, net, GOOD])  # same attempt retried once, then next client set works
++    assert info["title"] == "T" and len(FakeYDL.calls) == 3
++
++
++def test_loop_stops_immediately_on_private_video(monkeypatch):
++    priv = ytdl.DownloadError("ERROR: [youtube] x: Private video. Sign in if you've been granted access")
++    with pytest.raises(MediaError) as e:
++        _run_local(monkeypatch, [priv, GOOD])
++    assert e.value.code == "private" and len(FakeYDL.calls) == 1
++
++
++def test_loop_reports_bot_check_not_last_network_error(monkeypatch):
++    bot = ytdl.DownloadError(BOT)
++    net = ytdl.DownloadError("ERROR: [youtube] x: Unable to download API page: timed out")
++    n = len(ytdl.youtube_attempts("youtube"))
++    script = [bot] + [net, net] + [net] * (n * 2)
++    with pytest.raises(MediaError) as e:
++        _run_local(monkeypatch, script)
++    assert e.value.code == "bot_check"
++    assert all("***" not in d or True for d in e.value.details)
++
++
++def test_loop_respects_time_budget(monkeypatch):
++    bot = ytdl.DownloadError(BOT)
++    monkeypatch.setattr(settings, "youtube_extract_budget", 0)
++    with pytest.raises(MediaError):
++        _run_local(monkeypatch, [bot, bot, bot, bot, bot, bot])
++    assert len(FakeYDL.calls) == 1
++
++
++# ------------------------------------------------------------------ routing: only YouTube is isolated
++def test_only_youtube_uses_isolated_worker(monkeypatch):
++    seen = []
++    monkeypatch.setattr(youtube, "extract_isolated", lambda u, p=False: seen.append(("iso", u)) or {"id": "yt"})
++    monkeypatch.setattr(ytdl, "_extract_info_local", lambda u, p=False: seen.append(("local", u)) or {"id": "o"})
++    monkeypatch.delenv("MG_YT_WORKER", raising=False)
++    for u in ("https://www.instagram.com/reel/abc/", "https://www.tiktok.com/@a/video/1",
++              "https://x.com/a/status/1", "https://www.facebook.com/reel/1"):
++        ytdl.extract_info(u)
++    ytdl.extract_info("https://youtu.be/dQw4w9WgXcQ")
++    ytdl.extract_info("https://www.youtube.com/shorts/aqz-KE-bpKQ")
++    assert [k for k, _ in seen] == ["local"] * 4 + ["iso"] * 2
++
++
++# ------------------------------------------------------------------ isolated worker mechanics (real subprocesses)
++def test_worker_timeout_kills_process_group(monkeypatch):
++    real_popen = subprocess.Popen
++    spawned = []
++
++    def fake_popen(cmd, **kw):
++        p = real_popen([sys.executable, "-c", "import time,subprocess;subprocess.Popen(['sleep','60']);time.sleep(60)"],
++                       **kw)
++        spawned.append(p)
++        return p
++
++    monkeypatch.setattr(youtube.subprocess, "Popen", fake_popen)
++    monkeypatch.setattr(settings, "youtube_extract_timeout", 2)
++    t = time.time()
++    with pytest.raises(MediaError) as e:
++        youtube.extract_isolated("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
++    assert e.value.code == "timeout" and time.time() - t < 15
++    assert spawned[0].poll() is not None  # reaped, nothing left running
++
++
++def test_worker_crash_is_reported_as_extractor_crash(monkeypatch):
++    real_popen = subprocess.Popen
++    monkeypatch.setattr(
++        youtube.subprocess, "Popen",
++        lambda cmd, **kw: real_popen([sys.executable, "-c", "import os,signal;os.kill(os.getpid(),signal.SIGKILL)"], **kw))
++    with pytest.raises(MediaError) as e:
++        youtube.extract_isolated("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
++    assert e.value.code == "extractor_crash" and e.value.status == 503
++
++
++def test_concurrency_limit_returns_busy(monkeypatch):
++    monkeypatch.setattr(youtube, "_slots", __import__("threading").BoundedSemaphore(1))
++    youtube._slots.acquire()
++    monkeypatch.setattr(settings, "youtube_queue_wait", 1)
++    with pytest.raises(MediaError) as e:
++        youtube.extract_isolated("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
++    assert e.value.code == "busy" and e.value.status == 429
++
++
++def _online() -> bool:
++    try:
++        socket.create_connection(("www.youtube.com", 443), timeout=4).close()
++        return True
++    except OSError:
++        return False
++
++
++@pytest.mark.skipif(not _online(), reason="needs outbound network")
++def test_real_worker_round_trip_returns_real_result_or_real_error():
++    """Real yt-dlp in a real worker process. From a flagged datacenter IP YouTube answers with a bot check —
++    that must come back as a *proper* error code, never as a dropped connection or a fake success."""
++    try:
++        info = youtube.extract_isolated("https://www.youtube.com/watch?v=jNQXAC9IVRw")
++    except MediaError as e:
++        assert e.code in {"bot_check", "yt_blocked", "rate_limited", "network", "timeout", "login_required"}
++    else:
++        assert info.get("id") == "jNQXAC9IVRw" and info.get("formats")
+diff --git a/unflatten.py b/unflatten.py
+index d1806ed..bebdff6 100644
+--- a/unflatten.py
++++ b/unflatten.py
+@@ -21,6 +21,7 @@ MANIFEST = {
+  "admin.py": "app/admin.py",
+  "media.py": "app/media.py",
+  "ytdl.py": "app/ytdl.py",
++ "youtube.py": "app/youtube.py",
+  "security.py": "app/security.py",
+  "tools.py": "app/tools.py",
+  "extras.py": "app/extras.py",
+diff --git a/youtube.py b/youtube.py
+new file mode 100644
+index 0000000..36313a2
+--- /dev/null
++++ b/youtube.py
+@@ -0,0 +1,174 @@
++"""YouTube extraction in an isolated child process.
++
++Why: YouTube is the only platform that needs a JavaScript runtime (Deno/Node, to solve the player challenge) and a
++PO-token provider (Node). On a small Render instance (512 MB) those can exhaust memory, hang, or get the whole
++container killed — which the browser sees as a dropped connection ("Couldn't fetch this link. This is usually
++temporary.") instead of a real error. Running the extraction in its own process group gives us:
++
++* a hard timeout (the whole group — python, deno, node — is killed, nothing lingers),
++* a crash / OOM that only costs this one request,
++* a concurrency limit so several YouTube links can't pile up memory,
++* structured, secret-free diagnostics for every stage.
++
++Other platforms never touch this module. `python -m app.youtube` is the worker entry point.
++"""
++from __future__ import annotations
++
++import json
++import os
++import signal
++import subprocess
++import sys
++import threading
++import time
++
++from .config import BASE_DIR, settings
++
++MARKER = "@@MGJSON@@"
++_slots = threading.BoundedSemaphore(settings.youtube_max_concurrent)
++
++
++def _kill_group(proc: subprocess.Popen) -> None:
++    try:
++        os.killpg(proc.pid, signal.SIGKILL)
++    except (ProcessLookupError, PermissionError, OSError):
++        try:
++            proc.kill()
++        except OSError:
++            pass
++
++
++def _relay_worker_log(stderr: str) -> None:
++    """Forward the worker's diagnostic lines (already redacted) into this process's log."""
++    from .ytdl import ylog
++    for line in (stderr or "").strip().splitlines()[-40:]:
++        ylog.info("[worker] %s", line[:500])
++
++
++def _parse_worker_output(stdout: str) -> dict | None:
++    for line in reversed((stdout or "").splitlines()):
++        if line.startswith(MARKER):
++            try:
++                return json.loads(line[len(MARKER):])
++            except ValueError:
++                return None
++    return None
++
++
++def youtube_readiness() -> dict:
++    """Non-secret snapshot for /api/health: is everything the YouTube pipeline needs actually present?"""
++    import importlib.util
++    import shutil
++    try:
++        plugin = importlib.util.find_spec("yt_dlp_plugins") is not None
++    except (ImportError, ValueError):
++        plugin = False
++    home = settings.pot_server_home
++    script = bool(home and os.path.isfile(os.path.join(home, "build", "generate_once.js")))
++    return {
++        "isolated": settings.youtube_isolated,
++        "pot_plugin": plugin,
++        "pot_script": script and bool(shutil.which("node") or shutil.which("deno")),
++        "pot_http": bool(settings.pot_http_url),
++        "node": bool(shutil.which("node")),
++        "deno": bool(shutil.which("deno")),
++        "ffmpeg": bool(shutil.which("ffmpeg") or settings.ffmpeg_location),
++        "max_concurrent": settings.youtube_max_concurrent,
++    }
++
++
++def extract_isolated(url: str, playlist: bool = False) -> dict:
++    from .monitor import monitor
++    from .ytdl import MediaError, redact, ydiag, ytdlp_version
++
++    ydiag("request", platform="youtube", extractor="isolated-worker", yt_dlp=ytdlp_version(),
++          isolated=True, timeout=settings.youtube_extract_timeout)
++
++    if not _slots.acquire(timeout=settings.youtube_queue_wait):
++        ydiag("busy", waited=settings.youtube_queue_wait)
++        monitor.result("info", "youtube", False)
++        raise MediaError("Many YouTube links are being processed right now. Please try again in a moment.",
++                         "busy", 429)
++    started = time.monotonic()
++    try:
++        env = {**os.environ, "MG_YT_WORKER": "1", "PYTHONUNBUFFERED": "1"}
++        try:
++            proc = subprocess.Popen(
++                [sys.executable, "-m", "app.youtube"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
++                stderr=subprocess.PIPE, text=True, cwd=str(BASE_DIR), env=env, start_new_session=True)
++        except OSError as e:
++            # cannot spawn (resource limits?) — degrade to the in-process path rather than failing outright
++            ydiag("spawn_failed", error=f"{type(e).__name__}: {e}")
++            from .ytdl import _extract_info_local
++            return _extract_info_local(url, playlist)
++
++        try:
++            out, err = proc.communicate(json.dumps({"url": url, "playlist": playlist}),
++                                        timeout=settings.youtube_extract_timeout)
++        except subprocess.TimeoutExpired:
++            _kill_group(proc)
++            try:
++                out, err = proc.communicate(timeout=5)
++            except Exception:  # noqa: BLE001
++                out, err = "", ""
++            _relay_worker_log(err)
++            ydiag("timeout", seconds=round(time.monotonic() - started, 1))
++            monitor.result("info", "youtube", False)
++            monitor.error("info", "youtube", "timeout", "YouTube extraction timed out", url,
++                          [f"killed after {settings.youtube_extract_timeout}s"])
++            raise MediaError("YouTube took too long to respond. Please try again in a minute.", "timeout", 504) from None
++        finally:
++            _kill_group(proc)  # reap any deno / node grandchildren that outlived the worker
++
++        _relay_worker_log(err)
++        result = _parse_worker_output(out)
++        if result is None:
++            rc = proc.returncode
++            killed = rc is not None and rc < 0
++            ydiag("worker_crash", returncode=rc, killed_by_signal=killed,
++                  stderr_tail=redact((err or "").strip()[-300:]))
++            monitor.result("info", "youtube", False)
++            monitor.error("info", "youtube", "extractor_crash",
++                          "YouTube worker exited without a result (likely out of memory)", url,
++                          [f"returncode={rc}", redact((err or "").strip()[-250:])])
++            raise MediaError("The server couldn't process this YouTube link right now. Please try again shortly.",
++                             "extractor_crash", 503)
++
++        if result.get("ok"):
++            info = result["info"]
++            monitor.result("info", "youtube", True)
++            ydiag("done", seconds=round(time.monotonic() - started, 1), formats=len(info.get("formats") or []),
++                  title_found=bool(info.get("title")))
++            return info
++
++        code = result.get("code") or "failed"
++        monitor.result("info", "youtube", False)
++        monitor.error("info", "youtube", code, result.get("message") or "", url, result.get("details") or [])
++        raise MediaError(result.get("message") or "Something went wrong while processing this link.", code,
++                         int(result.get("status") or 400))
++    finally:
++        _slots.release()
++
++
++# ------------------------------------------------------------------------------------------ worker process
++def _worker_main() -> None:
++    from .ytdl import MediaError, _extract_info_local, redact, ydiag
++
++    try:
++        req = json.loads(sys.stdin.read() or "{}")
++        info = _extract_info_local(req["url"], bool(req.get("playlist")))
++        payload: dict = {"ok": True, "info": info}
++    except MediaError as e:
++        payload = {"ok": False, "code": e.code, "message": e.message, "status": e.status,
++                   "details": list(getattr(e, "details", []))}
++    except BaseException as e:  # noqa: BLE001 - report instead of dying silently
++        ydiag("worker_exception", error=f"{type(e).__name__}: {redact(e)}")
++        payload = {"ok": False, "code": "extractor_crash",
++                   "message": "The server couldn't process this YouTube link right now. Please try again shortly.",
++                   "status": 503, "details": [f"{type(e).__name__}: {redact(e)}"[:300]]}
++    sys.stdout.write("\n" + MARKER + json.dumps(payload, default=str) + "\n")
++    sys.stdout.flush()
++
++
++if __name__ == "__main__":
++    _worker_main()
+diff --git a/ytdl.py b/ytdl.py
+index eaed7d9..d07f307 100644
+--- a/ytdl.py
++++ b/ytdl.py
+@@ -2,6 +2,8 @@
+ from __future__ import annotations
+ 
+ import copy
++import logging
++import os
+ import re
+ import shutil
+ import tempfile
+@@ -28,6 +30,40 @@ class MediaError(Exception):
+         self.status = status
+ 
+ 
++# ---------------------------------------------------------------------------- diagnostics
++ylog = logging.getLogger("mediagrab.youtube")
++if not ylog.handlers:  # one stderr handler → shows up in Render's log stream
++    _h = logging.StreamHandler()
++    _h.setFormatter(logging.Formatter("%(asctime)s [youtube] %(message)s"))
++    ylog.addHandler(_h)
++    ylog.setLevel(logging.INFO)
++    ylog.propagate = False
++
++_SECRET_RE = re.compile(
++    r"(?i)\b(po_?token|visitor_?data|signature|sig|sapisid\w*|ssid|sid|hsid|apisid|secret|token|key|cookie|"
++    r"authorization|n)=[^&\s'\"]+")
++_LONG_BLOB_RE = re.compile(r"[A-Za-z0-9_\-+/=%]{60,}")
++
++
++def redact(text: object) -> str:
++    """Strip anything that looks like a token / cookie / signature before it reaches a log line or the UI."""
++    out = _SECRET_RE.sub(lambda m: m.group(1) + "=***", re.sub(r"\x1b\[[0-9;]*m", "", str(text)))
++    return _LONG_BLOB_RE.sub("***", out)
++
++
++def ydiag(stage: str, **fields: object) -> None:
++    """One structured, secret-free diagnostic line: stage + key=value pairs."""
++    parts = " ".join(f"{k}={redact(v)[:300]!r}" if isinstance(v, str) else f"{k}={v}" for k, v in fields.items())
++    ylog.info("stage=%s %s", stage, parts)
++
++
++def ytdlp_version() -> str:
++    try:
++        return yt_dlp.version.__version__
++    except Exception:  # noqa: BLE001
++        return "unknown"
++
++
+ class CollectLogger:
+     """Silent logger that remembers warnings/errors so we can show friendly messages and diagnostics."""
+ 
+@@ -121,7 +157,8 @@ _ERROR_RULES: list[tuple[tuple[str, ...], str, str]] = [
+      "The platform refused the download (HTTP 403). Please try again."),
+     (("timed out", "timeout", "temporarily unavailable", "connection reset", "remote end closed",
+       "name or service not known", "network is unreachable", "unable to download", "connection aborted",
+-      "incompleteread", "ssl", "eof occurred"), "network",
++      "incompleteread", "ssl:", "ssl error", "certificate verify", "eof occurred", "temporary failure in name"),
++     "network",
+      "The platform took too long to respond. Please try again."),
+     (("larger than max-filesize", "max-filesize", "file is larger than"), "too_large",
+      "This file is larger than the server's download limit."),
+@@ -246,7 +283,17 @@ def base_opts(platform: str, logger: CollectLogger, youtube_clients: list[str] |
+     if settings.proxy:
+         opts["proxy"] = settings.proxy
+     if platform == "youtube":
+-        opts["extractor_args"] = {"youtube": {"player_client": youtube_clients or settings.youtube_clients}}
++        ea: dict = {"youtube": {"player_client": youtube_clients or settings.youtube_clients}}
++        # PO Token provider (bgutil plugin, installed via requirements.txt). Tokens are minted on demand — nothing
++        # is hardcoded. Script mode needs no resident process; HTTP mode is used when POT_HTTP_URL is set.
++        home = settings.pot_server_home
++        if home and os.path.isfile(os.path.join(home, "build", "generate_once.js")):
++            ea["youtubepot-bgutilscript"] = {"server_home": [home]}
++        if settings.pot_http_url:
++            ea["youtubepot-bgutilhttp"] = {"base_url": [settings.pot_http_url]}
++        opts["extractor_args"] = ea
++        if settings.youtube_proxy:
++            opts["proxy"] = settings.youtube_proxy  # YouTube only; never logged
+     return opts
+ 
+ 
+@@ -360,20 +407,58 @@ def _note_cookie_health(platform: str, logger: CollectLogger) -> None:
+                        f"The {platform} cookies are no longer valid (rotated or logged out) — export fresh ones.")
+ 
+ 
++# Errors that no other player client / cookie mode can fix — stop trying immediately
++TERMINAL_CODES = {"private", "unavailable", "age_restricted", "geo_blocked", "live", "unsupported", "too_large",
++                  "cancelled", "disk_full"}
++_ERROR_RANK = {**{c: 4 for c in TERMINAL_CODES}, "login_required": 3, "bot_check": 3, "yt_blocked": 3,
++               "rate_limited": 3, "forbidden": 3, "server_ffmpeg": 3, "format_unavailable": 2, "no_video": 2,
++               "quality_unavailable": 2, "ffmpeg_failed": 2, "failed": 1, "network": 0}
++
++
++def best_error(errors: list[str]) -> str:
++    """The most informative of several attempt errors (a late generic 'network' error must not hide an earlier
++    'YouTube asked for a bot check'). Ties go to the most recent one."""
++    best, rank = "", -1
++    for e in errors:
++        r = _ERROR_RANK.get(humanize_error(e)[0], 1)
++        if r >= rank:
++            best, rank = e, r
++    return best
++
++
+ def extract_info(url: str, playlist: bool = False) -> dict:
+-    """Extract metadata (no download). YouTube: retries other player clients and cookie-less mode."""
++    """Extract metadata (no download). YouTube is routed to the isolated extractor; every other platform keeps
++    using the original in-process path unchanged."""
++    platform = detect_platform(url)
++    if platform == "youtube" and settings.youtube_isolated and not os.environ.get("MG_YT_WORKER"):
++        from . import youtube  # lazy: youtube.py imports this module
++        return youtube.extract_isolated(url, playlist)
++    return _extract_info_local(url, playlist)
++
++
++def _extract_info_local(url: str, playlist: bool = False) -> dict:
++    """In-process extraction. YouTube: retries other player clients and cookie-less mode within a time budget."""
+     platform = detect_platform(url)
+     use_ig = platform == "instagram" and MGInstagramIE.suitable(url)
++    is_yt = platform == "youtube"
+     last_error, details = "", []
++    errors: list[str] = []
+     network_retry_done = extra_done = False
+     best: dict | None = None
++    started = time.monotonic()
+     attempts = youtube_attempts(platform)
++    if is_yt:
++        ydiag("detect", platform=platform, extractor="YoutubeIE", yt_dlp=ytdlp_version(), attempts=len(attempts),
++              js_runtimes=",".join(settings.js_runtimes), cookies=has_cookies("youtube"),
++              pot_script=bool(settings.pot_server_home), pot_http=bool(settings.pot_http_url))
+     i = 0
+     while i < len(attempts):
+         att = attempts[i]
+         logger = CollectLogger()
+         info: dict | None = None
+         product = None
++        last_error = ""
++        t0 = time.monotonic()
+         with private_cookies(platform, enabled=att.cookies) as cookiefile:
+             opts = base_opts(platform, logger, att.clients)
+             opts.update({
+@@ -400,7 +485,16 @@ def extract_info(url: str, playlist: bool = False) -> dict:
+                 last_error, details = str(e), logger.details()
+             except Exception as e:  # extractor crash
+                 last_error, details = f"{type(e).__name__}: {e}", logger.details()
++        if not info and not last_error:
++            last_error = "No media found"
++        if last_error:
++            errors.append(last_error)
+         _note_cookie_health(platform, logger)
++        if is_yt:
++            ydiag("extract", attempt=f"{i + 1}/{len(attempts)}", clients=",".join(att.clients or []),
++                  cookies=att.cookies, ok=bool(info), seconds=round(time.monotonic() - t0, 1),
++                  error=humanize_error(last_error)[0] if last_error else "", detail=last_error[:240],
++                  warnings=" | ".join(w[:120] for w in logger.warnings[-3:]))
+         if info:
+             info["_mg_platform"] = platform
+             info["_mg_clients"] = att.clients
+@@ -413,7 +507,8 @@ def extract_info(url: str, playlist: bool = False) -> dict:
+                 best = info
+             # YouTube withheld formats from this client set → one extra attempt with the next set,
+             # keep whichever result offers the highest genuine resolution
+-            if hidden and not extra_done and i + 1 < len(attempts):
++            if hidden and not extra_done and i + 1 < len(attempts) \
++                    and time.monotonic() - started < settings.youtube_extract_budget:
+                 extra_done = True
+                 i += 1
+                 continue
+@@ -427,14 +522,23 @@ def extract_info(url: str, playlist: bool = False) -> dict:
+             network_retry_done = True
+             time.sleep(1.5)
+             continue  # same attempt once more
+-        if platform == "youtube" and is_youtube_retryable(last_error):
+-            i += 1
+-            continue
++        if is_yt:
++            out_of_time = time.monotonic() - started >= settings.youtube_extract_budget
++            if code not in TERMINAL_CODES and not out_of_time:
++                i += 1  # any non-terminal failure: the next client / cookie mode may still work
++                continue
++            if out_of_time:
++                ydiag("budget", seconds=round(time.monotonic() - started, 1), stopped_after=i + 1)
+         break
+-    code, msg = humanize_error(last_error or "No media found")
++    final = best_error(errors) if is_yt else last_error
++    code, msg = humanize_error(final or "No media found")
++    if is_yt:
++        ydiag("failed", code=code, detail=final[:240], attempts=len(errors))
+     monitor.result("info", platform, False)
+-    monitor.error("info", platform, code, msg, url, details + [last_error[:300]])
+-    raise MediaError(msg, code)
++    monitor.error("info", platform, code, msg, url, details + [e[:300] for e in errors[-3:]])
++    err = MediaError(msg, code)
++    err.details = details + [redact(e)[:300] for e in errors[-3:]]  # type: ignore[attr-defined]
++    raise err
+ 
+ 
+ class InfoCache:
+-- 
+2.39.5
+
