@@ -130,4 +130,12 @@ export function hydrateIcons(root = document) {
     if (el.id) svg.id = el.id;
     el.replaceWith(svg);
   });
+  // <i data-brand="youtube"> → official brand glyph (used by server-rendered templates)
+  root.querySelectorAll('i[data-brand]').forEach((el) => {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = brandIcon(el.dataset.brand, el.className);
+    const svg = tpl.content.firstElementChild;
+    if (el.id) svg.id = el.id;
+    el.replaceWith(svg);
+  });
 }

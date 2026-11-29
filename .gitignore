@@ -1,0 +1,8 @@
+# Local development (Arena agent workspace)
+.venv/
+.dev/
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env

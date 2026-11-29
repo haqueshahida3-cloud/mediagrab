@@ -12,10 +12,18 @@
 {% block main %}
   <!-- ================= HERO ================= -->
   <section class="hero">
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="hero-orbs" aria-hidden="true">
+      <span class="orb orb-yt" data-depth="16"><i data-brand="youtube"></i></span>
+      <span class="orb orb-fb" data-depth="26"><i data-brand="facebook"></i></span>
+      <span class="orb orb-ig" data-depth="20"><i data-brand="instagram"></i></span>
+      <span class="orb orb-x" data-depth="30"><i data-brand="twitter"></i></span>
+      <span class="orb orb-tt" data-depth="24"><i data-brand="tiktok"></i></span>
+    </div>
     <div class="container">
       <div class="hero-pill"><span class="dot"></span><span data-i18n="hero.pill">100% free · No signup · No watermark</span></div>
       <h1 class="hero-title"><span data-i18n="hero.title">Download videos from</span><br>
-        <span class="rotator"><span class="rotator-word" id="rotator">YouTube</span></span></h1>
+        <span class="rotator"><span class="rotator-word" id="rotator" data-pf="youtube">YouTube</span></span></h1>
       <p class="hero-sub" data-i18n="hero.sub2">Paste a link from YouTube, Facebook, Instagram, X or TikTok — get the video in genuine HD, 4K or 8K, the photos in original quality, or MP3.</p>
 
       <div class="mode-tabs" role="tablist">
@@ -58,6 +66,13 @@
       </div>
 
       <div class="platform-chips" id="platformChips"></div>
+      <div class="hero-trust" aria-label="Capabilities">
+        <span><i data-icon="hd"></i><b data-i18n="hero.trust1">Genuine 8K</b></span>
+        <span><i data-icon="music"></i><b data-i18n="hero.trust2">MP3 · 320 kbps</b></span>
+        <span><i data-icon="images"></i><b data-i18n="hero.trust3">Photos &amp; carousels</b></span>
+        <span><i data-icon="globe"></i><b data-i18n="hero.trust4">1000+ sites</b></span>
+        <span><i data-icon="shield"></i><b data-i18n="hero.trust5">No watermark</b></span>
+      </div>
       <p class="hint" data-i18n-html="hero.hint2">Tip: press <kbd>Ctrl</kbd> + <kbd>V</kbd> anywhere to paste &amp; fetch · <kbd>?</kbd> shows all shortcuts</p>
     </div>
   </section>

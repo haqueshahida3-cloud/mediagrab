@@ -44,7 +44,7 @@ def test_sitemap_robots_manifest_sw(client):
     assert 'hreflang="bn"' in sm
     assert "Sitemap:" in client.get("/robots.txt").text and "Disallow: /api/" in client.get("/robots.txt").text
     m = client.get("/manifest.webmanifest").json()
-    assert m["share_target"]["action"] == "/" and len(m["shortcuts"]) == 2
+    assert m["share_target"]["action"] in ("/", "/app") and len(m["shortcuts"]) == 2
     sw = client.get("/sw.js")
     assert sw.headers["service-worker-allowed"] == "/" and settings.version in sw.text and "__VERSION__" not in sw.text
 

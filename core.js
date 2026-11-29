@@ -249,12 +249,12 @@ export const modalOpen = () => !$('#modal')?.classList.contains('hidden');
 /* ------------------------------------------------------------------ theme engine */
 export const THEMES = ['system', 'light', 'dark', 'amoled', 'gray'];
 export const ACCENTS = {
-  sunset: ['#8b5cf6', '#d946ef', '#f97316'], ocean: ['#3b82f6', '#06b6d4', '#22d3ee'], emerald: ['#10b981', '#22c55e', '#84cc16'],
+  sunset: ['#a855f7', '#ff2d78', '#f43f5e'], ocean: ['#3b82f6', '#06b6d4', '#22d3ee'], emerald: ['#10b981', '#22c55e', '#84cc16'],
   rose: ['#f43f5e', '#ec4899', '#fb7185'], amber: ['#f59e0b', '#f97316', '#ef4444'], indigo: ['#6366f1', '#8b5cf6', '#a855f7'],
   mono: ['#64748b', '#94a3b8', '#cbd5e1'],
 };
 export const BACKGROUNDS = ['aurora', 'mesh', 'grid', 'solid', 'image'];
-const THEME_COLORS = { light: '#f7f6fc', dark: '#0b0a14', amoled: '#000000', gray: '#1c1c1f' };
+const THEME_COLORS = { light: '#faf7fa', dark: '#0b0710', amoled: '#000000', gray: '#1b161d' };
 const media = window.matchMedia('(prefers-color-scheme: light)');
 
 export const themePref = () => store.raw('theme') || 'system';

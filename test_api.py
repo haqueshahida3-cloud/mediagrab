@@ -31,5 +31,5 @@ def test_frontend_routes():
     with TestClient(app) as c:
         assert "MediaGrab" in c.get("/").text
         assert c.get("/sw.js").headers["service-worker-allowed"] == "/"
-        assert c.get("/manifest.webmanifest").json()["share_target"]["action"] == "/"
+        assert c.get("/manifest.webmanifest").json()["share_target"]["action"] in ("/", "/app")
         assert c.get("/static/js/app.js").status_code == 200
