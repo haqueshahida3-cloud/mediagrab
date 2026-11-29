@@ -36,10 +36,11 @@ const saveSettings = () => store.set('settings', state.settings);
 
 /* ------------------------------------------------------------------ hero rotator */
 const ROTATE = ['YouTube', 'Facebook', 'Instagram', 'X (Twitter)', 'TikTok'];
+const ROTATE_PF = ['youtube', 'facebook', 'instagram', 'twitter', 'tiktok'];
 let rotIdx = 0;
 function renderHeroTitle() {
   const h = $('.hero-title');
-  const word = `<span class="rotator"><span class="rotator-word" id="rotator">${esc(ROTATE[rotIdx])}</span></span>`;
+  const word = `<span class="rotator"><span class="rotator-word" id="rotator" data-pf="${ROTATE_PF[rotIdx]}">${esc(ROTATE[rotIdx])}</span></span>`;
   h.innerHTML = t('hero.title').replace('{p}', word);
 }
 function startRotator() {
@@ -50,6 +51,7 @@ function startRotator() {
     setTimeout(() => {
       rotIdx = (rotIdx + 1) % ROTATE.length;
       el.textContent = ROTATE[rotIdx];
+      el.dataset.pf = ROTATE_PF[rotIdx];
       el.classList.remove('out');
       el.classList.add('in');
       requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('in')));
@@ -80,7 +82,7 @@ function renderStatic() {
   $('#featuresGrid').innerHTML = FEATURES.map(([ic, k]) => `
     <div class="feature"><div class="fi">${icon(ic)}</div><h3>${esc(t(k + '.t'))}</h3><p>${esc(t(k + '.d'))}</p></div>`).join('');
   $('#platformGrid').innerHTML = PLATFORM_CARDS.map((p) => `
-    <div class="pcard"><div class="picon pf-${p}">${brandIcon(p)}</div><h3>${esc(pname(p))}</h3>
+    <div class="pcard" data-pf="${p}"><div class="picon pf-${p}">${brandIcon(p)}</div><h3>${esc(pname(p))}</h3>
       <p>${esc(t('pc.' + p + '.d'))}</p>
       <div class="ptags">${t('pc.' + p + '.tags').split(',').map((x) => `<span>${esc(x.trim())}</span>`).join('')}</div></div>`).join('');
   const faqs = [];

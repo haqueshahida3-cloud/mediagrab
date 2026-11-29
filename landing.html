@@ -1,15 +1,160 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#05060f" />
-    <link rel="icon" href="/favicon.ico" />
-    <title>MediaGrab — Download Videos, Photos &amp; MP3 from YouTube, Facebook, Instagram, X &amp; TikTok</title><meta name="description" content="Free media downloader. Paste a link from YouTube, Facebook, Instagram, X or TikTok and get HD/4K/8K video, photos or MP3." />
-    <script type="module" crossorigin src="/static/landing/landing.js"></script>
-    <link rel="stylesheet" crossorigin href="/static/landing/landing.css">
-  </head>
-  <body>
-    <div id="root"></div>
-  </body>
+<html lang="en" data-theme="dark" data-bg="aurora">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MediaGrab — Download Videos, Photos & MP3 from YouTube, Facebook, Instagram, X & TikTok</title>
+  <meta name="description" content="Free premium media downloader. Paste a link from YouTube, Facebook, Instagram, X or TikTok and save genuine HD/4K/8K video, original-quality photos or MP3 — no signup, no watermark.">
+  <meta name="theme-color" content="#0b0710">
+  <meta name="color-scheme" content="dark light">
+  <link rel="canonical" href="/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MediaGrab">
+  <meta property="og:title" content="MediaGrab — Premium Media Downloader">
+  <meta property="og:description" content="Save genuine HD/4K/8K video, original-quality photos or MP3 from YouTube, Facebook, Instagram, X & TikTok.">
+  <meta property="og:image" content="/static/icons/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+  <link rel="preload" href="/static/fonts/inter-latin-400-800.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/css/style.css?v=3.0.0">
+  <link rel="stylesheet" href="/static/css/mediagrab-ux-upgrade.css?v=3.0.0">
+  <link rel="stylesheet" href="/static/landing/landing.css?v=3.0.0">
+  <script src="/static/js/boot.js?v=3.0.0"></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"MediaGrab","url":"/","applicationCategory":"MultimediaApplication","operatingSystem":"Any (web browser)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":["YouTube, Facebook, Instagram, X and TikTok downloads","Genuine 1080p, 4K and 8K","Photos, carousels and albums","MP3, M4A, WAV, FLAC conversion"]}</script>
+</head>
+<body class="page-landing">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="bg-fx" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><div class="grid-overlay"></div><canvas id="bgParticles"></canvas></div>
+
+  <header class="nav glass">
+    <div class="container nav-inner">
+      <a class="logo" href="/" aria-label="MediaGrab — home"><span class="logo-mark"><i data-icon="logo"></i></span><span class="logo-text">Media<b>Grab</b></span></a>
+      <nav class="nav-links" aria-label="Main">
+        <a href="/app" data-i18n="nav.downloader">Downloader</a>
+        <a href="/tools" data-i18n="nav.tools">Media Tools</a>
+        <a href="/platforms" data-i18n="nav.platforms">Platforms</a>
+        <a href="/how-to-use" data-i18n="nav.howto">How to use</a>
+        <a href="/faq" data-i18n="nav.faq">FAQ</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="lLangBtn" class="icon-btn lang-btn" type="button" aria-label="Change language / ভাষা পরিবর্তন"><i data-icon="globe"></i><span id="lLangLabel">বাংলা</span></button>
+        <a class="btn btn-primary btn-sm l-nav-cta" href="/app"><i data-icon="download"></i><span data-i18n="nav.open">Open app</span></a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="hero-orbs" aria-hidden="true">
+        <span class="orb orb-yt" data-depth="16"><i data-brand="youtube"></i></span>
+        <span class="orb orb-fb" data-depth="26"><i data-brand="facebook"></i></span>
+        <span class="orb orb-ig" data-depth="20"><i data-brand="instagram"></i></span>
+        <span class="orb orb-x" data-depth="30"><i data-brand="twitter"></i></span>
+        <span class="orb orb-tt" data-depth="24"><i data-brand="tiktok"></i></span>
+      </div>
+      <div class="container">
+        <div class="hero-pill"><span class="dot"></span><span data-i18n="hero.pill">100% free · No signup · No watermark</span></div>
+        <h1 class="hero-title"><span data-i18n="hero.title">Download videos &amp; photos from</span><br><span class="rotator"><span class="rotator-word" id="lRotator" data-pf="youtube">YouTube</span></span></h1>
+        <p class="hero-sub" data-i18n="hero.sub">Paste a link from YouTube, Facebook, Instagram, X or TikTok — get genuine HD, 4K or 8K video, original-quality photos, or MP3.</p>
+
+        <div class="search-wrap l-search">
+          <form id="lForm" class="search-box" autocomplete="off" novalidate>
+            <div class="sb-platform" id="lPlatform" aria-hidden="true"><i data-icon="link"></i></div>
+            <input id="lInput" type="url" inputmode="url" enterkeyhint="go" spellcheck="false" placeholder="Paste a video or photo link here…" data-i18n-ph="hero.placeholder" aria-label="Video or photo link">
+            <button type="submit" class="btn btn-primary sb-go"><span data-i18n="hero.cta">Download</span><i data-icon="arrow-right" class="go-icon"></i></button>
+          </form>
+        </div>
+
+        <div class="hero-trust" aria-label="Capabilities">
+          <span><i data-icon="hd"></i><b data-i18n="trust.k8">Genuine 8K</b></span>
+          <span><i data-icon="music"></i><b data-i18n="trust.mp3">MP3 · 320 kbps</b></span>
+          <span><i data-icon="images"></i><b data-i18n="trust.photos">Photos &amp; carousels</b></span>
+          <span><i data-icon="globe"></i><b data-i18n="trust.sites">1000+ sites</b></span>
+          <span><i data-icon="shield"></i><b data-i18n="trust.wm">No watermark</b></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLATFORMS -->
+    <section class="l-section">
+      <div class="container">
+        <div class="l-section-head reveal">
+          <span class="eyebrow" data-i18n="plat.eyebrow">Supported platforms</span>
+          <h2 class="section-title" data-i18n="plat.title">Your favourite platforms, all supported</h2>
+          <p class="section-sub" data-i18n="plat.sub">Videos, Shorts, Reels, photo posts, carousels, albums and playlists — plus 1000+ more websites.</p>
+        </div>
+        <div class="l-strip reveal">
+          <span class="l-strip-item"><span class="pdot pf-youtube"><i data-brand="youtube"></i></span>YouTube</span>
+          <span class="l-strip-item"><span class="pdot pf-facebook"><i data-brand="facebook"></i></span>Facebook</span>
+          <span class="l-strip-item"><span class="pdot pf-instagram"><i data-brand="instagram"></i></span>Instagram</span>
+          <span class="l-strip-item"><span class="pdot pf-twitter"><i data-brand="twitter"></i></span>X (Twitter)</span>
+          <span class="l-strip-item"><span class="pdot pf-tiktok"><i data-brand="tiktok"></i></span>TikTok</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section class="l-section">
+      <div class="container">
+        <div class="l-section-head reveal">
+          <span class="eyebrow" data-i18n="feat.eyebrow">Why MediaGrab</span>
+          <h2 class="section-title" data-i18n="feat.title">A premium media utility, not just a downloader</h2>
+        </div>
+        <div class="l-features">
+          <div class="feature reveal"><div class="fi"><i data-icon="hd"></i></div><h3 data-i18n="feat.1t">Genuine quality</h3><p data-i18n="feat.1d">Every real resolution from 144p to 8K, 60fps and HDR — with file-size estimates. No fake upscaling.</p></div>
+          <div class="feature reveal"><div class="fi"><i data-icon="music"></i></div><h3 data-i18n="feat.2t">MP3 &amp; more</h3><p data-i18n="feat.2d">Convert to MP3 (up to 320 kbps), M4A, OPUS, FLAC or WAV with cover art and tags embedded.</p></div>
+          <div class="feature reveal"><div class="fi"><i data-icon="shield"></i></div><h3 data-i18n="feat.3t">Private &amp; clean</h3><p data-i18n="feat.3d">No account, no tracking, no watermark. Files are auto-deleted from the server after 30 minutes.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW -->
+    <section class="l-section">
+      <div class="container">
+        <div class="l-section-head reveal">
+          <span class="eyebrow" data-i18n="how.eyebrow">How it works</span>
+          <h2 class="section-title" data-i18n="how.title">Three steps. That's it.</h2>
+        </div>
+        <div class="steps">
+          <div class="step reveal"><div class="num">1</div><h3 data-i18n="how.1t">Copy the link</h3><p data-i18n="how.1d">Open the video or post and tap Share → Copy link.</p></div>
+          <div class="step reveal"><div class="num">2</div><h3 data-i18n="how.2t">Paste it here</h3><p data-i18n="how.2d">Paste into MediaGrab — every available quality is fetched instantly.</p></div>
+          <div class="step reveal"><div class="num">3</div><h3 data-i18n="how.3t">Choose &amp; download</h3><p data-i18n="how.3d">Pick a genuine quality, MP3, or the original photos.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="l-section">
+      <div class="container">
+        <div class="l-cta reveal">
+          <h2 data-i18n="cta.title">Ready to grab your media?</h2>
+          <p data-i18n="cta.sub">Open the full downloader with the download manager, batch mode, playlists and Media Tools.</p>
+          <a class="btn btn-primary" href="/app"><i data-icon="download"></i><span data-i18n="cta.btn">Open the downloader</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="l-footer">
+    <div class="container l-footer-inner">
+      <a class="logo" href="/"><span class="logo-mark"><i data-icon="logo"></i></span><span class="logo-text">Media<b>Grab</b></span></a>
+      <nav class="l-footer-links" aria-label="Footer">
+        <a href="/app" data-i18n="nav.downloader">Downloader</a>
+        <a href="/tools" data-i18n="nav.tools">Media Tools</a>
+        <a href="/platforms" data-i18n="nav.platforms">Platforms</a>
+        <a href="/privacy" data-i18n="foot.privacy">Privacy</a>
+        <a href="/terms" data-i18n="foot.terms">Terms</a>
+        <a href="/dmca" data-i18n="foot.dmca">DMCA</a>
+      </nav>
+      <span>© <span id="lYear">2026</span> MediaGrab</span>
+    </div>
+  </footer>
+
+  <script src="/static/js/mediagrab-ux-upgrade.js?v=3.0.0"></script>
+  <script type="module" src="/static/landing/landing.js?v=3.0.0"></script>
+</body>
 </html>

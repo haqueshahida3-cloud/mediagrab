@@ -3,7 +3,10 @@ const V = '__VERSION__';
 const CACHE = `mg-${V}`;
 const SHELL = ['/app', '/tools', '/offline', `/static/css/style.css?v=${V}`, `/static/js/boot.js?v=${V}`, `/static/js/app.js?v=${V}`,
   `/static/js/page.js?v=${V}`, `/static/js/tools.js?v=${V}`, '/static/js/core.js', '/static/js/i18n.js', '/static/js/i18n-v2.js',
-  '/static/js/icons.js', '/static/js/zip.js', '/static/js/exif.js', '/static/fonts/inter-latin-400-800.woff2',
+  '/static/js/icons.js', '/static/js/zip.js', '/static/js/exif.js',
+  `/static/css/dashboard-addon.css?v=${V}`, `/static/css/mediagrab-ux-upgrade.css?v=${V}`, `/static/css/button-effects.css?v=${V}`,
+  `/static/js/dashboard-addon.js?v=${V}`, `/static/js/mediagrab-ux-upgrade.js?v=${V}`, `/static/js/button-effects.js?v=${V}`,
+  '/static/css/account-card.css', '/static/fonts/inter-latin-400-800.woff2', '/static/fonts/hind-bengali-400.woff2', '/static/fonts/hind-bengali-600.woff2',
   '/static/icons/favicon.svg', '/static/icons/icon-192.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {

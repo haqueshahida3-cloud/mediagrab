@@ -4,7 +4,28 @@
 {% set Y = "✓" %}
 {% block main %}
 {{ m.page_hero("সমর্থিত প্ল্যাটফর্ম" if bn else "Supported platforms", "প্রতিটি প্ল্যাটফর্ম থেকে ঠিক কী কী ডাউনলোড করা যায়।" if bn else "Exactly what you can download from each platform — no exaggeration.") }}
-<section class="container page-body"><div class="prose" style="max-width:980px">
+<section class="container page-body" style="padding-top:6px">
+  {% set plats = [
+    ("youtube", "YouTube", "8K", "Videos, Shorts, music & full playlists — subtitles, chapters, SponsorBlock and trim.", "ভিডিও, শর্টস, মিউজিক ও পুরো প্লেলিস্ট — সাবটাইটেল, চ্যাপ্টার, SponsorBlock ও ট্রিম।", ["Videos & Shorts", "Playlists & batch", "MP3 / M4A / FLAC", "Thumbnails"]),
+    ("facebook", "Facebook", "1080p", "Public videos, Reels and Watch in HD, plus post & album photos.", "পাবলিক ভিডিও, রিলস ও Watch HD-তে, সাথে পোস্ট ও অ্যালবামের ছবি।", ["Videos & Reels", "Watch videos", "Post & album photos", "MP3 audio"]),
+    ("instagram", "Instagram", "Original", "Reels, video posts, photos and mixed carousels in original quality.", "রিলস, ভিডিও পোস্ট, ছবি ও মিশ্র ক্যারোসেল অরিজিনাল কোয়ালিটিতে।", ["Reels & video posts", "Photos & carousels", "Mixed posts", "MP3 audio"]),
+    ("twitter", "X (Twitter)", "1080p", "Videos, GIFs and original-quality photos from posts, including mixed posts.", "পোস্ট থেকে ভিডিও, GIF ও অরিজিনাল কোয়ালিটির ছবি — মিশ্র পোস্টসহ।", ["Videos & GIFs", "Original photos", "Mixed posts", "MP3 audio"]),
+    ("tiktok", "TikTok", "1080p", "Videos without watermark in HD, plus photo mode (all images + sound).", "ওয়াটারমার্ক ছাড়া HD ভিডিও, সাথে ফটো মোড (সব ছবি + সাউন্ড)।", ["No-watermark video", "Photo mode", "MP3 / sound", "Short links work"])
+  ] %}
+  <div class="platform-detail-grid">
+    {% for key, name, q, desc, desc_bn, types in plats %}
+    <article class="platform-detail" data-pf="{{ key }}">
+      <div class="pd-head">
+        <span class="pd-icon pf-{{ key }}"><i data-brand="{{ key }}"></i></span>
+        <div><h3>{{ name }}</h3><span class="pd-q"><i data-icon="hd"></i>{{ ("সর্বোচ্চ " + q) if bn else ("Up to " + q) }}</span></div>
+      </div>
+      <p>{{ desc_bn if bn else desc }}</p>
+      <ul class="pd-types">{% for ty in types %}<li><i data-icon="check"></i>{{ ty }}</li>{% endfor %}</ul>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+<section class="container page-body" style="padding-top:0"><div class="prose" style="max-width:980px">
   <div class="table-wrap"><table class="pf-table">
     <thead><tr><th>{{ "প্ল্যাটফর্ম" if bn else "Platform" }}</th><th>{{ "ভিডিও" if bn else "Video" }}</th><th>{{ "ছবি / ক্যারোসেল" if bn else "Photos / carousels" }}</th><th>{{ "অডিও" if bn else "Audio" }}</th><th>{{ "সর্বোচ্চ কোয়ালিটি" if bn else "Max quality" }}</th><th>{{ "নোট" if bn else "Notes" }}</th></tr></thead>
     <tbody>

@@ -1,10 +1,85 @@
-/* MediaGrab UX upgrade styling. Loaded after the existing stylesheet. */
-:root { --mg-user-font: Inter, system-ui, sans-serif; }
-body { font-family: var(--mg-user-font); }
-.mg-ux-card { backdrop-filter: blur(12px); transition: transform .18s ease, box-shadow .18s ease; }
-.mg-ux-card:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(0,0,0,.08); }
-.mg-ux-row select, .mg-ux-row button { cursor: pointer; border: 1px solid currentColor; background: transparent; color: inherit; }
-.mg-ux-row button:focus-visible, .mg-ux-row select:focus-visible { outline: 3px solid #4f8cff; outline-offset: 2px; }
-.mg-high-contrast { --mg-contrast-border: 2px; }
-.mg-high-contrast a, .mg-high-contrast button { text-decoration-thickness: 2px; }
-.mg-empty { min-height: 80px; display: grid; place-content: center; }
+/* ==========================================================================
+   MediaGrab 3.0 — ambient & motion layer
+   Floating platform orbs · particle field · scroll reveals · nav state.
+   Driven by mediagrab-ux-upgrade.js. Everything degrades gracefully and is
+   disabled for reduced-motion (OS setting or the in-app toggle).
+   ========================================================================== */
+
+/* ---------- particle canvas ---------- */
+#bgParticles { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .8; }
+[data-theme="light"] #bgParticles { opacity: .5; }
+[data-motion="reduce"] #bgParticles, [data-bg="solid"] #bgParticles, [data-bg="image"] #bgParticles { display: none; }
+
+/* ---------- hero ambient glow ---------- */
+.hero { isolation: isolate; }
+.hero-glow {
+  position: absolute; z-index: -1; left: 50%; top: 40px; width: min(900px, 120vw); height: 480px;
+  transform: translateX(-50%); pointer-events: none;
+  background:
+    radial-gradient(42% 55% at 30% 35%, color-mix(in srgb, var(--a1) 22%, transparent), transparent 70%),
+    radial-gradient(45% 60% at 72% 30%, color-mix(in srgb, var(--a2) 18%, transparent), transparent 72%),
+    radial-gradient(50% 55% at 50% 80%, color-mix(in srgb, var(--burgundy) 34%, transparent), transparent 75%);
+  filter: blur(30px); opacity: .9; animation: heroGlow 12s ease-in-out infinite alternate;
+}
+[data-theme="light"] .hero-glow { opacity: .5; }
+@keyframes heroGlow { to { transform: translateX(-50%) scale(1.06); opacity: .72; } }
+
+/* ---------- floating platform orbs ---------- */
+.hero-orbs { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.orb {
+  position: absolute; display: grid; place-items: center; width: 62px; height: 62px; border-radius: 19px;
+  color: #fff; background: color-mix(in srgb, var(--bg-elev) 62%, transparent);
+  border: 1px solid var(--border-strong); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 16px 40px -18px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .12);
+  animation: orbFloat 7s ease-in-out infinite alternate; will-change: transform;
+}
+.orb svg { width: 28px; height: 28px; }
+.orb::after { content: ""; position: absolute; inset: -14px; border-radius: 30px; background: radial-gradient(closest-side, var(--oc, var(--a1)), transparent); opacity: .22; z-index: -1; filter: blur(8px); }
+.orb-yt { top: 12%; left: 9%; --oc: #ff0033; animation-delay: 0s; }
+.orb-yt svg { color: #ff4d5e; }
+.orb-fb { top: 20%; right: 10%; --oc: #1877f2; animation-delay: -1.6s; width: 56px; height: 56px; }
+.orb-fb svg { color: #4d94ff; }
+.orb-ig { bottom: 20%; left: 13%; --oc: #d6249f; animation-delay: -3.1s; width: 58px; height: 58px; }
+.orb-ig svg { color: #ff5fa8; }
+.orb-x { bottom: 26%; right: 13%; --oc: #9ca3af; animation-delay: -4.4s; width: 52px; height: 52px; }
+.orb-x svg { color: #e5e7eb; }
+.orb-tt { top: 46%; left: 4%; --oc: #25f4ee; animation-delay: -2.3s; width: 50px; height: 50px; }
+.orb-tt svg { color: #fff; filter: drop-shadow(1.4px 1.4px 0 var(--tt2)) drop-shadow(-1.4px -1.4px 0 var(--tt)); }
+@keyframes orbFloat { from { transform: translateY(-9px) rotate(-2deg); } to { transform: translateY(11px) rotate(2.5deg); } }
+[data-motion="reduce"] .orb { animation: none; }
+@media (max-width: 1100px) { .orb-tt { display: none; } }
+@media (max-width: 900px) { .hero-orbs { display: none; } }
+
+/* ---------- hero trust strip (real capabilities, not fake stats) ---------- */
+.hero-trust { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; margin: 26px auto 0; max-width: 760px; animation: rise .6s .35s var(--ease) both; }
+.hero-trust span { display: inline-flex; align-items: center; gap: 7px; font-size: .8rem; font-weight: 600; color: var(--muted); letter-spacing: .01em; }
+.hero-trust svg { width: 15px; height: 15px; color: var(--a1); }
+.hero-trust b { color: var(--text-2); font-weight: 700; }
+
+/* ---------- rotating word, tinted per platform ---------- */
+.rotator-word[data-pf="youtube"] { background: linear-gradient(90deg, #ff512f, #ff0033); -webkit-background-clip: text; background-clip: text; }
+.rotator-word[data-pf="facebook"] { background: linear-gradient(90deg, #4d94ff, #1877f2); -webkit-background-clip: text; background-clip: text; }
+.rotator-word[data-pf="instagram"] { background: linear-gradient(90deg, #f58529, #dd2a7b, #8134af); -webkit-background-clip: text; background-clip: text; }
+.rotator-word[data-pf="twitter"] { background: linear-gradient(90deg, #e5e7eb, #9ca3af); -webkit-background-clip: text; background-clip: text; }
+.rotator-word[data-pf="tiktok"] { background: linear-gradient(90deg, #25f4ee, #fe2c55); -webkit-background-clip: text; background-clip: text; }
+
+/* ---------- scroll reveal ---------- */
+.reveal { opacity: 0; transform: translateY(22px); transition: opacity .6s var(--ease), transform .6s var(--ease); transition-delay: var(--rd, 0ms); }
+.reveal.in { opacity: 1; transform: none; }
+[data-motion="reduce"] .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1 !important; transform: none !important; transition: none !important; } }
+
+/* ---------- platform card brand glow (set --pf from data-pf) ---------- */
+.pcard[data-pf="youtube"] { --pf: #ff0033; }
+.pcard[data-pf="facebook"] { --pf: #1877f2; }
+.pcard[data-pf="instagram"] { --pf: #d6249f; }
+.pcard[data-pf="twitter"] { --pf: #9ca3af; }
+.pcard[data-pf="tiktok"] { --pf: #25f4ee; }
+
+/* ---------- premium section divider ---------- */
+.section + .section { position: relative; }
+
+/* ---------- nav scrolled state handled in style.css (.nav.scrolled) ---------- */
+
+/* ---------- accessibility: high-contrast helper kept from v2 ---------- */
+body.mg-high-contrast { filter: contrast(1.12); }
