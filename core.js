@@ -260,16 +260,56 @@ const media = window.matchMedia('(prefers-color-scheme: light)');
 export const themePref = () => store.raw('theme') || 'system';
 export const effectiveTheme = (pref = themePref()) => (pref === 'system' ? (media.matches ? 'light' : 'dark') : pref);
 
-export function setTheme(pref) {
+export function setTheme(pref, opts = {}) {
   if (!THEMES.includes(pref)) pref = 'system';
-  store.raw('theme', pref);
+  const persist = opts.persist !== false;
+  if (persist) { store.raw('theme', pref); previewKey = null; }
   const eff = effectiveTheme(pref);
   const d = document.documentElement;
   d.dataset.theme = eff;
-  d.dataset.themePref = pref;
+  if (persist) d.dataset.themePref = pref;
   $('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[eff] || '#0b0a14');
-  renderThemeMenu();
-  ui.themeListeners.forEach((cb) => cb(pref));
+  if (persist) {
+    renderThemeMenu();
+    ui.themeListeners.forEach((cb) => cb(pref));
+  }
+}
+
+// Hover / focus preview: applies a theme to the live page without saving it.
+// Clicking the card saves it (setTheme with persist). Leaving reverts to the saved theme.
+let previewKey = null;
+export function previewTheme(k) {
+  if (!THEMES.includes(k)) return;
+  if (k === themePref()) { previewKey = null; return; }
+  previewKey = k;
+  setTheme(k, { persist: false });
+}
+export function endThemePreview() {
+  if (!previewKey) return;
+  previewKey = null;
+  setTheme(themePref(), { persist: false });
+}
+/** Attach hover/focus theme preview to a panel root. `key` is the dataset key (e.g. 'themeSet' / 'stTheme'). */
+export function bindThemePreview(root, key) {
+  if (!root) return;
+  const fine = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  root.addEventListener('pointerover', (e) => {
+    if (!fine()) return;
+    const card = e.target.closest?.(`[data-${key.replace(/([A-Z])/g, '-$1').toLowerCase()}]`);
+    if (card && !card.contains(e.relatedTarget)) previewTheme(card.dataset[key]);
+  });
+  root.addEventListener('pointerout', (e) => {
+    const card = e.target.closest?.(`[data-${key.replace(/([A-Z])/g, '-$1').toLowerCase()}]`);
+    if (card && !card.contains(e.relatedTarget)) endThemePreview();
+  });
+  root.addEventListener('focusin', (e) => {
+    const card = e.target.closest?.(`[data-${key.replace(/([A-Z])/g, '-$1').toLowerCase()}]`);
+    if (card) previewTheme(card.dataset[key]);
+  });
+  root.addEventListener('focusout', (e) => {
+    const card = e.target.closest?.(`[data-${key.replace(/([A-Z])/g, '-$1').toLowerCase()}]`);
+    if (card && !card.contains(e.relatedTarget)) endThemePreview();
+  });
 }
 export function cycleTheme() {
   const i = THEMES.indexOf(themePref());
@@ -334,15 +374,26 @@ async function idbOp(mode, fn) {
   });
 }
 let bgUrl = null;
-export async function loadBgImage() {
+async function ensureBgUrl() {
+  if (bgUrl) return bgUrl;
   try {
     const blob = await idbOp('readonly', (s) => s.get('bgImage'));
-    const el = $('#bgImage');
-    if (!el) return;
-    if (bgUrl) URL.revokeObjectURL(bgUrl);
-    bgUrl = blob ? URL.createObjectURL(blob) : null;
-    el.style.backgroundImage = bgUrl ? `url("${bgUrl}")` : '';
+    if (blob) bgUrl = URL.createObjectURL(blob);
   } catch { /* IndexedDB unavailable */ }
+  return bgUrl;
+}
+export async function loadBgImage() {
+  const el = $('#bgImage');
+  if (!el) return;
+  const url = await ensureBgUrl();
+  el.style.backgroundImage = url ? `url("${url}")` : '';
+}
+/** Paint the uploaded image into the "My image" background card preview (if any). */
+export async function paintBgPreviews(root = document) {
+  const prev = root.querySelector?.('[data-bg-preview="image"]');
+  if (!prev) return;
+  const url = await ensureBgUrl();
+  if (url) prev.style.backgroundImage = `url("${url}")`;
 }
 export async function setBgImage(file) {
   if (!file || !file.type.startsWith('image/')) return;
@@ -357,29 +408,106 @@ export async function setBgImage(file) {
     blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85)) || file;
   }
   await idbOp('readwrite', (s) => s.put(blob, 'bgImage'));
+  if (bgUrl) { URL.revokeObjectURL(bgUrl); bgUrl = null; }
   await setBg('image');
   toast(t('bg.imageSet'), 'ok');
 }
 
 const THEME_ICON = { system: 'monitor', light: 'sun', dark: 'moon', amoled: 'moon', gray: 'palette' };
+
+/* ------------------------------------------------------------------ appearance panel markup (shared: nav menu + settings drawer) */
+export function themeCardsHTML(attr = 'data-theme-set') {
+  const pref = themePref();
+  return `<div class="tp-grid" role="radiogroup" aria-label="${esc(t('theme.mode'))}">` +
+    THEMES.map((k) => `
+      <button type="button" class="tp-card${k === pref ? ' on' : ''}" ${attr}="${k}" role="radio" aria-checked="${k === pref}">
+        <span class="tp-thumb tp-thumb-${k}" aria-hidden="true"><span class="tp-thumb-dot"></span><span class="tp-thumb-line w70"></span><span class="tp-thumb-line w45"></span></span>
+        <span class="tp-name">${esc(t('theme.' + k))}</span>
+        <span class="tp-check" aria-hidden="true">${icon('check')}</span>
+      </button>`).join('') + `</div>`;
+}
+
+export function accentPickerHTML(attr = 'data-accent', customAttr = 'data-accent-custom') {
+  const ak = accentKey();
+  const custom = store.raw('accentCustom') || '#8b5cf6';
+  const currentHex = ak === 'custom' ? custom : (ACCENTS[ak]?.[0] || custom);
+  return `
+    <div class="swatches">
+      ${Object.entries(ACCENTS).map(([k, c]) => `
+        <button type="button" class="swatch${k === ak ? ' on' : ''}" ${attr}="${k}" title="${esc(t('acc.' + k))}" aria-label="${esc(t('acc.' + k))}" aria-pressed="${k === ak}" style="background:linear-gradient(135deg,${c[0]},${c[1]},${c[2]})"><span class="sw-check" aria-hidden="true">${icon('check')}</span></button>`).join('')}
+      <label class="swatch custom${ak === 'custom' ? ' on' : ''}" title="${esc(t('theme.custom'))}">
+        <input type="color" ${customAttr} value="${esc(custom)}" aria-label="${esc(t('theme.custom'))}">
+        <span class="sw-check" aria-hidden="true">${icon('check')}</span>
+      </label>
+    </div>
+    <div class="tp-custom">
+      <span class="tp-custom-dot" style="background:${esc(currentHex)}" aria-hidden="true"></span>
+      <span class="tp-custom-name">${esc(t('theme.custom'))}</span>
+      <input class="tp-hex" type="text" spellcheck="false" autocomplete="off" autocapitalize="none" maxlength="7" value="${esc(String(currentHex).toUpperCase())}" aria-label="${esc(t('theme.custom'))} (HEX)" data-accent-hex>
+      <span class="tp-custom-hint">${esc(t('theme.customD'))}</span>
+    </div>`;
+}
+
+export function bgCardsHTML(attr = 'data-bg-set') {
+  const bg = bgPref();
+  return `<div class="tp-grid tp-grid-bg" role="radiogroup" aria-label="${esc(t('theme.bg'))}">` +
+    BACKGROUNDS.map((k) => `
+      <button type="button" class="tp-card tp-bg-card${k === bg ? ' on' : ''}" ${attr}="${k}" role="radio" aria-checked="${k === bg}">
+        <span class="tp-bg-preview tp-bg-${k}" data-bg-preview="${k}" aria-hidden="true">${k === 'image' ? icon('image') : ''}</span>
+        <span class="tp-name">${esc(t('bg.' + k))}</span>
+        <span class="tp-check" aria-hidden="true">${icon('check')}</span>
+      </button>`).join('') + `</div>`;
+}
+
+export function liveStripHTML() {
+  const pref = themePref(), ak = accentKey(), bg = bgPref();
+  const accentName = ak === 'custom' ? t('theme.custom') : t('acc.' + ak);
+  return `<div class="tp-live" aria-live="polite">
+    <span class="tp-live-dot" aria-hidden="true"></span>
+    <span class="tp-live-text">${esc(t('theme.' + pref))} · ${esc(accentName)} · ${esc(t('bg.' + bg))}</span>
+    <span class="tp-live-badge">${esc(t('theme.live'))}</span>
+  </div>`;
+}
+
+/** Shared custom-colour binding (colour input + HEX field) for any appearance panel root. */
+export function bindAccentCustom(root, rerender) {
+  if (!root) return;
+  root.addEventListener('input', (e) => {
+    if (e.target.matches?.('[data-accent-custom]')) {
+      setAccent(e.target.value);
+      const hex = root.querySelector('[data-accent-hex]');
+      if (hex && document.activeElement !== hex) hex.value = String(e.target.value).toUpperCase();
+      const dot = root.querySelector('.tp-custom-dot');
+      if (dot) dot.style.background = e.target.value;
+    }
+  });
+  root.addEventListener('change', (e) => {
+    if (e.target.matches?.('[data-accent-custom]')) { rerender?.(); return; }
+    if (e.target.matches?.('[data-accent-hex]')) {
+      const v = String(e.target.value || '').trim();
+      if (/^#?[0-9a-f]{6}$/i.test(v)) setAccent(v.startsWith('#') ? v : '#' + v);
+      rerender?.();
+    }
+  });
+}
+
 export function renderThemeMenu() {
   const menu = $('#themeMenu');
   if (!menu) return;
   const pref = themePref();
-  const ak = accentKey();
   menu.innerHTML = `
+    <div class="tp-head">${icon('palette')}<span>${esc(t('theme.title'))}</span></div>
+    ${liveStripHTML()}
     <div class="label">${esc(t('theme.mode'))}</div>
-    ${THEMES.map((k) => `<button type="button" role="menuitemradio" aria-checked="${k === pref}" class="${k === pref ? 'on' : ''}" data-theme-set="${k}">${icon(THEME_ICON[k])}${esc(t('theme.' + k))}</button>`).join('')}
+    ${themeCardsHTML()}
     <div class="sep"></div>
     <div class="label">${esc(t('theme.accent'))}</div>
-    <div class="swatches" style="padding:6px 10px 8px">
-      ${Object.entries(ACCENTS).map(([k, c]) => `<button type="button" class="swatch ${k === ak ? 'on' : ''}" title="${esc(t('acc.' + k))}" aria-label="${esc(t('acc.' + k))}" data-accent="${k}" style="background:linear-gradient(135deg,${c[0]},${c[1]},${c[2]})"></button>`).join('')}
-      <label class="swatch custom ${ak === 'custom' ? 'on' : ''}" title="${esc(t('theme.custom'))}"><input type="color" value="${esc(store.raw('accentCustom') || '#8b5cf6')}" data-accent-custom aria-label="${esc(t('theme.custom'))}"></label>
-    </div>
+    ${accentPickerHTML()}
     <div class="sep"></div>
     <div class="label">${esc(t('theme.bg'))}</div>
-    ${BACKGROUNDS.map((k) => `<button type="button" class="${k === bgPref() ? 'on' : ''}" data-bg-set="${k}">${esc(t('bg.' + k))}</button>`).join('')}
+    ${bgCardsHTML()}
     <input type="file" accept="image/*" id="bgFile" hidden>`;
+  paintBgPreviews(menu);
   const icn = $('#themeIcon');
   if (icn) {
     const tpl = document.createElement('template');
@@ -388,10 +516,10 @@ export function renderThemeMenu() {
   }
 }
 
-function bindThemeMenu() {
+export function bindThemeMenu() {
   const btn = $('#themeBtn'), menu = $('#themeMenu');
   if (!btn || !menu) return;
-  const close = () => { menu.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); };
+  const close = () => { endThemePreview(); menu.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); };
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     const open = menu.classList.contains('hidden');
@@ -409,9 +537,9 @@ function bindThemeMenu() {
       await setBg(bg.dataset.bgSet); renderThemeMenu();
     }
   });
-  menu.addEventListener('input', (e) => { if (e.target.matches('[data-accent-custom]')) setAccent(e.target.value); });
+  bindAccentCustom(menu, renderThemeMenu);
+  bindThemePreview(menu, 'themeSet');
   menu.addEventListener('change', async (e) => {
-    if (e.target.matches('[data-accent-custom]')) renderThemeMenu();
     if (e.target.id === 'bgFile' && e.target.files[0]) { await setBgImage(e.target.files[0]); renderThemeMenu(); }
   });
   document.addEventListener('click', close);
@@ -482,7 +610,7 @@ export function initChrome({ spa = false, onKey } = {}) {
   $('#modal')?.addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { closeModal(); setMenu(false); $('#themeMenu')?.classList.add('hidden'); }
+    if (e.key === 'Escape') { closeModal(); setMenu(false); endThemePreview(); $('#themeMenu')?.classList.add('hidden'); }
     if (modalOpen() && modalKeyHandler && modalKeyHandler(e)) return;
     if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (onKey && onKey(e)) return;

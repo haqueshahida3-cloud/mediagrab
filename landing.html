@@ -27,7 +27,7 @@
 </head>
 <body class="page-landing">
   <a class="skip-link" href="#main">Skip to content</a>
-  <div class="bg-fx" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><div class="grid-overlay"></div><canvas id="bgParticles"></canvas></div>
+  <div class="bg-fx" aria-hidden="true"><div class="bg-image" id="bgImage"></div><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><div class="grid-overlay"></div><canvas id="bgParticles"></canvas></div>
 
   <header class="nav glass">
     <div class="container nav-inner">
@@ -41,6 +41,10 @@
       </nav>
       <div class="nav-actions">
         <button id="lLangBtn" class="icon-btn lang-btn" type="button" aria-label="Change language / ভাষা পরিবর্তন"><i data-icon="globe"></i><span id="lLangLabel">বাংলা</span></button>
+        <div class="nav-more" id="themeWrap">
+          <button id="themeBtn" class="icon-btn" type="button" aria-label="Theme" aria-haspopup="true" aria-expanded="false"><i data-icon="palette" id="themeIcon"></i></button>
+          <div class="menu-pop theme-pop hidden" id="themeMenu" role="group"></div>
+        </div>
         <a class="btn btn-primary btn-sm l-nav-cta" href="/app"><i data-icon="download"></i><span data-i18n="nav.open">Open app</span></a>
       </div>
     </div>

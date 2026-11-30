@@ -2,6 +2,7 @@
    Hydrates icons, runs the platform rotator, detects the pasted platform, and hands the
    link to the real downloader at /app?url=…  plus an EN/BN toggle. No fake data. */
 import { hydrateIcons, icon, brandIcon } from '/static/js/icons.js';
+import { ui, renderThemeMenu, bindThemeMenu, loadBgImage, bgPref, endThemePreview } from '/static/js/core.js';
 
 hydrateIcons();
 document.getElementById('lYear').textContent = new Date().getFullYear();
@@ -63,9 +64,18 @@ function setLang(l) {
   try { localStorage.setItem('mg.lang', l); } catch {}
   document.cookie = `mg_lang=${l};path=/;max-age=31536000;samesite=lax`;
   applyLang();
+  ui.lang = l;  // keep the shared theme panel in the same language
+  renderThemeMenu();
 }
 document.getElementById('lLangBtn')?.addEventListener('click', () => setLang(lang === 'bn' ? 'en' : 'bn'));
 applyLang();
+ui.lang = lang;
+renderThemeMenu();
+bindThemeMenu();
+if (bgPref() === 'image') loadBgImage();
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { endThemePreview(); document.getElementById('themeMenu')?.classList.add('hidden'); }
+});
 
 /* ---------------- platform rotator ---------------- */
 const NAMES = ['YouTube', 'Facebook', 'Instagram', 'X (Twitter)', 'TikTok'];

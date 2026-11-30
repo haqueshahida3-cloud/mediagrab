@@ -20,7 +20,7 @@
       <button id="langBtn" class="icon-btn lang-btn" type="button" aria-label="Change language / ভাষা পরিবর্তন" data-lang-target="{{ 'en' if lang == 'bn' else 'bn' }}"><i data-icon="globe"></i><span id="langLabel">{{ t.lang }}</span></button>
       <div class="nav-more" id="themeWrap">
         <button id="themeBtn" class="icon-btn" type="button" aria-label="Theme" aria-haspopup="true" aria-expanded="false"><i data-icon="palette" id="themeIcon"></i></button>
-        <div class="menu-pop theme-pop hidden" id="themeMenu" role="menu"></div>
+        <div class="menu-pop theme-pop hidden" id="themeMenu" role="group"></div>
       </div>
       {% if key == "home" %}<button id="queueBtn" class="icon-btn queue-btn" type="button" aria-label="Downloads"><i data-icon="download"></i><span class="badge" id="queueBadge">0</span></button>{% endif %}
       <button id="menuBtn" class="icon-btn menu-btn" type="button" aria-label="{{ t.menu }}" aria-controls="mobileMenu" aria-expanded="false"><i data-icon="menu"></i></button>

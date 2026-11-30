@@ -27,7 +27,8 @@ export const EXTRA = {
     'theme.bg': 'Background', 'bg.aurora': 'Aurora', 'bg.mesh': 'Mesh', 'bg.grid': 'Grid', 'bg.solid': 'Solid', 'bg.image': 'My image',
     'bg.pick': 'Choose an image from your device (it stays on this device).', 'bg.imageSet': 'Background image set',
     'theme.motion': 'Reduce animations', 'theme.motionD': 'Fewer moving effects — smoother on low-end phones.',
-    'theme.more': 'More appearance settings',
+    'theme.more': 'More appearance settings', 'theme.live': 'Live',
+    'theme.customD': 'Pick any colour — applied instantly.',
     'acc.sunset': 'Sunset', 'acc.ocean': 'Ocean', 'acc.emerald': 'Emerald', 'acc.rose': 'Rose', 'acc.amber': 'Amber', 'acc.indigo': 'Indigo', 'acc.mono': 'Mono',
     // settings v2
     's.secDownloads': 'Downloads', 's.secAppearance': 'Appearance', 's.secPrivacy': 'Data & privacy', 's.secHelp': 'Help',
@@ -141,6 +142,7 @@ export const EXTRA = {
     'theme.bg': 'ব্যাকগ্রাউন্ড', 'bg.aurora': 'অরোরা', 'bg.mesh': 'মেশ', 'bg.grid': 'গ্রিড', 'bg.solid': 'সাদামাটা', 'bg.image': 'নিজের ছবি',
     'bg.pick': 'ডিভাইস থেকে একটি ছবি বেছে নিন (এটি শুধু এই ডিভাইসেই থাকবে)।', 'bg.imageSet': 'ব্যাকগ্রাউন্ড ছবি সেট হয়েছে',
     'theme.motion': 'অ্যানিমেশন কমান', 'theme.motionD': 'কম নড়াচড়া — কম দামের ফোনে আরও স্মুথ।', 'theme.more': 'আরও অ্যাপিয়ারেন্স সেটিংস',
+    'theme.live': 'লাইভ', 'theme.customD': 'যেকোনো রং বেছে নিন — সাথে সাথে প্রয়োগ হবে।',
     'acc.sunset': 'সানসেট', 'acc.ocean': 'ওশান', 'acc.emerald': 'এমারেল্ড', 'acc.rose': 'রোজ', 'acc.amber': 'অ্যাম্বার', 'acc.indigo': 'ইন্ডিগো', 'acc.mono': 'মনো',
     's.secDownloads': 'ডাউনলোড', 's.secAppearance': 'অ্যাপিয়ারেন্স', 's.secPrivacy': 'ডেটা ও প্রাইভেসি', 's.secHelp': 'সাহায্য',
     's.clipboard': 'ক্লিপবোর্ড শনাক্তকরণ', 's.clipboardD': 'পেজে ফিরে এলে কপি করা লিংকটি ব্যবহার করার প্রস্তাব দেবে (ব্রাউজার অনুমতি চাইবে)।',
