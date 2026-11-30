@@ -4,6 +4,7 @@ import {
   fmtDate, timeAgo, applyI18n, setLang, onLang, extractUrl, detectPlatform, pname, api, toast, openModal, closeModal,
   modalOpen, icon, brandIcon, hydrateIcons, initChrome, showShortcuts, THEMES, ACCENTS, BACKGROUNDS, themePref, setTheme,
   accentKey, setAccent, bgPref, setBg, setBgImage, motionReduced, setMotion, saveUrl, PLATFORM_META,
+  themeCardsHTML, accentPickerHTML, bgCardsHTML, liveStripHTML, bindAccentCustom, bindThemePreview, paintBgPreviews, endThemePreview,
 } from './core.js';
 
 const ACTIVE = new Set(['queued', 'preparing', 'downloading', 'processing']);
@@ -1031,6 +1032,7 @@ function openDrawer(tab = 'queue') {
   $('#backdrop').classList.add('show');
 }
 function closeDrawer() {
+  endThemePreview();
   $('#drawer').classList.remove('open');
   $('#drawer').setAttribute('aria-hidden', 'true');
   $('#backdrop').classList.remove('show');
@@ -1237,7 +1239,7 @@ function renderSettings() {
     <div class="set-row"><div class="st"><b>${esc(title)}</b><small>${esc(desc)}</small></div>
     <label class="switch"><input type="checkbox" data-set="${key}" ${s[key] ? 'checked' : ''}><span class="track"></span></label></div>`;
   const h = state.health;
-  const pref = themePref(), ak = accentKey(), bg = bgPref();
+  const bg = bgPref();
   $('#settingsPanel').innerHTML = `
     <div class="settings">
       <div class="set-section">${esc(t('s.secDownloads'))}</div>
@@ -1250,13 +1252,15 @@ function renderSettings() {
         <select class="select" id="setParallel" style="width:auto" aria-label="${esc(t('s.parallel'))}">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === maxParallel() ? 'selected' : ''}>${localDigits(n)}</option>`).join('')}</select></div>
 
       <div class="set-section">${esc(t('s.secAppearance'))}</div>
-      <div class="theme-opts">${THEMES.map((k) => `<button type="button" class="theme-opt ${k === pref ? 'on' : ''}" data-st-theme="${k}" aria-pressed="${k === pref}"><span class="sw sw-${k}"></span>${esc(t('theme.' + k))}</button>`).join('')}</div>
-      <div class="set-row" style="flex-wrap:wrap"><div class="st"><b>${esc(t('theme.accent'))}</b></div>
-        <div class="swatches">${Object.entries(ACCENTS).map(([k, c]) => `<button type="button" class="swatch ${k === ak ? 'on' : ''}" title="${esc(t('acc.' + k))}" aria-label="${esc(t('acc.' + k))}" data-st-accent="${k}" style="background:linear-gradient(135deg,${c[0]},${c[1]},${c[2]})"></button>`).join('')}
-          <label class="swatch custom ${ak === 'custom' ? 'on' : ''}" title="${esc(t('theme.custom'))}"><input type="color" id="setAccentCustom" value="${esc(store.raw('accentCustom') || '#8b5cf6')}" aria-label="${esc(t('theme.custom'))}"></label></div></div>
-      <div class="set-row" style="flex-wrap:wrap"><div class="st"><b>${esc(t('theme.bg'))}</b><small>${esc(bg === 'image' ? t('bg.pick') : '')}</small></div>
-        <div class="fav-list">${BACKGROUNDS.map((k) => `<button type="button" class="chip-btn ${k === bg ? 'active' : ''}" data-st-bg="${k}">${esc(t('bg.' + k))}</button>`).join('')}</div>
-        <input type="file" accept="image/*" id="setBgFile" hidden></div>
+      ${liveStripHTML()}
+      <div class="set-sublabel">${esc(t('theme.mode'))}</div>
+      ${themeCardsHTML('data-st-theme')}
+      <div class="set-sublabel">${esc(t('theme.accent'))}</div>
+      ${accentPickerHTML('data-st-accent')}
+      <div class="set-sublabel">${esc(t('theme.bg'))}</div>
+      ${bgCardsHTML('data-st-bg')}
+      ${bg === 'image' ? `<small class="tp-bg-hint">${esc(t('bg.pick'))}</small>` : ''}
+      <input type="file" accept="image/*" id="setBgFile" hidden>
       <div class="set-row"><div class="st"><b>${esc(t('theme.motion'))}</b><small>${esc(t('theme.motionD'))}</small></div>
         <label class="switch"><input type="checkbox" id="setMotion" ${motionReduced() ? 'checked' : ''}><span class="track"></span></label></div>
       <div class="set-row"><div class="st"><b>${esc(t('s.lang'))}</b><small>English / বাংলা</small></div>
@@ -1295,8 +1299,7 @@ function renderSettings() {
     if (k === 'preferH264' && $('#preferH264')) $('#preferH264').checked = el.checked;
   }));
   $('#setParallel').addEventListener('change', (e) => { state.settings.parallel = +e.target.value; saveSettings(); pumpPending(); });
-  $('#setAccentCustom').addEventListener('input', (e) => setAccent(e.target.value));
-  $('#setAccentCustom').addEventListener('change', () => renderSettings());
+  paintBgPreviews(panel);
   $('#setBgFile').addEventListener('change', async (e) => { if (e.target.files[0]) { await setBgImage(e.target.files[0]); renderSettings(); } });
   $('#setMotion').addEventListener('change', (e) => setMotion(e.target.checked));
   $('#setLang').onclick = () => setLang(ui.lang === 'bn' ? 'en' : 'bn');
@@ -1392,6 +1395,8 @@ function bindEvents() {
   $$('.drawer-tab').forEach((b) => b.addEventListener('click', () => switchDrawerTab(b.dataset.dtab)));
   $('#queuePanel').addEventListener('click', onQueueClick);
   $('#settingsPanel').addEventListener('click', onSettingsClick);
+  bindAccentCustom($('#settingsPanel'), renderSettings);
+  bindThemePreview($('#settingsPanel'), 'stTheme');
 
   document.addEventListener('click', async (e) => {
     const c = e.target.closest('[data-copy]');
