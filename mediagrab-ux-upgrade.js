@@ -95,7 +95,8 @@
   }
 
   /* ------------------------------------------------ scroll reveals */
-  const SEL = '.section-head, .feature, .pcard, .step, .tool-card, .faq details, .info-card, .cta-band, .mgda-card, .mgda-panel, .platform-detail';
+  // '.reveal' first: templates (landing.html) may pre-mark wrappers so they animate even before this script runs
+  const SEL = '.reveal, .section-head, .feature, .pcard, .step, .tool-card, .faq details, .info-card, .cta-band, .mgda-card, .mgda-panel, .platform-detail';
   const seen = new WeakSet();
   let io = null;
   function ensureIO() {
