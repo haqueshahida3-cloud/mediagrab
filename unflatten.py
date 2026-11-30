@@ -35,6 +35,7 @@ MANIFEST = {
  "icon-512.png": "static/icons/icon-512.png",
  "hind-bengali-400.woff2": "static/fonts/hind-bengali-400.woff2",
  "inter-latin-400-800.woff2": "static/fonts/inter-latin-400-800.woff2",
+ "outfit-latin-wght-normal.woff2": "static/fonts/outfit-latin-wght-normal.woff2",
  "hind-bengali-600.woff2": "static/fonts/hind-bengali-600.woff2",
  "style.css": "static/css/style.css",
  "i18n.js": "static/js/i18n.js",

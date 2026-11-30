@@ -1274,8 +1274,8 @@ function renderSettings() {
       <div class="set-row"><div class="st"><b>${esc(t('s.shortcuts'))}</b><small>${esc(t('s.shortcutsD'))}</small></div>
         <button class="chip-btn" id="setKeys">${icon('keyboard')}${esc(t('s.open'))}</button></div>
       ${h ? `<div class="stats-mini">
-        <div><b>${esc(localDigits(h.stats.completed))}</b><small>${esc(t('s.statDone'))}</small></div>
-        <div><b>${esc(fmtBytes(h.stats.bytes))}</b><small>${esc(t('s.statData'))}</small></div>
+        <div><b>${esc(localDigits(h.stats?.completed ?? 0))}</b><small>${esc(t('s.statDone'))}</small></div>
+        <div><b>${esc(fmtBytes(h.stats?.bytes ?? 0))}</b><small>${esc(t('s.statData'))}</small></div>
         <div><b>${esc(localDigits((h.jobs.downloading || 0) + (h.jobs.processing || 0) + (h.jobs.queued || 0)))}</b><small>${esc(t('s.statActive'))}</small></div>
       </div>
       <p style="color:var(--muted);font-size:.78rem;margin:4px 2px">${esc(t('s.server', { v: h.version, y: h.yt_dlp, f: h.ffmpeg ? '✓' : '✗' }))}</p>` : ''}
