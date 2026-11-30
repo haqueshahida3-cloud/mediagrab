@@ -235,7 +235,14 @@ def base_opts(platform: str, logger: CollectLogger, youtube_clients: list[str] |
         "extractor_retries": 2,
         "file_access_retries": 3,
         "retry_sleep_functions": {"http": lambda n: min(8, 1.5 * (n + 1)), "fragment": lambda n: min(6, n + 1)},
-        "concurrent_fragment_downloads": 4,
+        # 4 parallel fragments is right for Render's CPU (merge time, not network, is the bottleneck) —
+        # keep it, but make it explicitly bounded and give the reader a sane buffer so progress reporting
+        # and cancellation stay responsive on slow links.
+        "concurrent_fragment_downloads": min(4, max(1, settings.max_concurrent_downloads)),
+        "buffersize": 1024 * 1024,      # 1 MB read buffer: fewer syscalls while streaming to disk
+        "ratelimit": None,              # never throttle a legitimate download
+        "nopart": False,                # keep .part files: interrupted downloads resume instead of restarting
+        "continuedl": True,
         "geo_bypass": True,
         "ignoreerrors": False,
         "overwrites": True,
@@ -363,8 +370,63 @@ def _note_cookie_health(platform: str, logger: CollectLogger) -> None:
                        f"The {platform} cookies are no longer valid (rotated or logged out) — export fresh ones.")
 
 
+class ExtractGate:
+    """Concurrency limit for metadata extraction.
+
+    yt-dlp metadata calls are network-bound and memory-hungry. A burst of pasted links (or a client that
+    retries in a loop) must not be able to open an unbounded number of upstream connections and starve the
+    downloads that are already running, so waiting callers queue FIFO and at most `limit` run at once.
+    Downloads are *not* routed through this gate — they are bounded by the job executor instead, which is
+    why a paste burst can never delay a transfer that has already started.
+    """
+
+    def __init__(self, limit: int) -> None:
+        self.limit = max(1, limit)
+        self._active = 0
+        self._queue: list[object] = []
+        self._cv = threading.Condition()
+
+    @property
+    def active(self) -> int:
+        with self._cv:
+            return self._active
+
+    @contextmanager
+    def slot(self) -> Iterator[None]:
+        me = object()
+        with self._cv:
+            self._queue.append(me)
+            try:
+                while self._active >= self.limit or self._queue[0] is not me:
+                    self._cv.wait()
+                self._queue.pop(0)
+                self._active += 1
+            except BaseException:
+                # give up the place in line (e.g. request cancelled while waiting)
+                self._queue.remove(me)
+                self._cv.notify_all()
+                raise
+        try:
+            yield
+        finally:
+            with self._cv:
+                self._active -= 1
+                self._cv.notify_all()
+
+
+extract_gate = ExtractGate(settings.max_concurrent_extract)
+
+
 def extract_info(url: str, playlist: bool = False) -> dict:
-    """Extract metadata (no download). YouTube: retries other player clients and cookie-less mode."""
+    """Extract metadata (no download). YouTube: retries other player clients and cookie-less mode.
+
+    Waits for a slot in the extraction gate so a paste burst cannot open unbounded connections.
+    """
+    with extract_gate.slot():
+        return _extract_info(url, playlist)
+
+
+def _extract_info(url: str, playlist: bool = False) -> dict:
     platform = detect_platform(url)
     use_ig = platform == "instagram" and MGInstagramIE.suitable(url)
     last_error, details = "", []

@@ -628,6 +628,8 @@ class JobManager:
                 with yt_dlp.YoutubeDL(opts) as ydl:
                     ydl.add_post_processor(_PlanPP(job, plan), when="before_dl")
                     if mode == "cache" and cached is not None:
+                        # Cached metadata: hand yt-dlp the info dict directly instead of letting it run a
+                        # second extraction (the raw dict carries the resolved URLs it needs).
                         ydl.process_ie_result(cached, download=True)
                     else:
                         ydl.download([job.url])

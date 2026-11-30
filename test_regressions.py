@@ -1,4 +1,7 @@
-"""Regression tests for MediaGrab 3.1.1 — every assertion here pins a bug that was found and fixed.
+"""Regression tests for MediaGrab — every assertion here pins a bug that was found and fixed.
+
+3.1.1 section: HEAD/405, navigation, error messages, metadata probe.
+3.4 section: extraction gate, duplicate submissions, queue rendering.
 
 Kept in a separate module so failures point straight at a regression instead of the general suite.
 """
@@ -117,6 +120,71 @@ def test_probe_reports_real_image_dimensions(client):
     assert (stream["width"], stream["height"]) == (320, 200)
 
 
-def test_version_is_311(client):
-    assert settings.version == "3.1.1"
-    assert client.get("/api/health").json()["version"] == "3.1.1"
+def test_version_is_current(client):
+    """Version must be a real release number and the same everywhere it is reported."""
+    assert re.fullmatch(r"\d+\.\d+\.\d+", settings.version), settings.version
+    assert client.get("/api/health").json()["version"] == settings.version
+    assert client.get("/api/config").json()["version"] == settings.version
+
+
+# ---------------------------------------------------------------- 3.4: elite download experience engine
+def test_extract_gate_respects_limit_and_is_fifo():
+    """Metadata extraction must not be able to open an unbounded number of upstream connections."""
+    import threading
+    import time
+
+    from app.ytdl import ExtractGate
+
+    gate = ExtractGate(2)
+    peak, active, order = 0, 0, []
+    lock = threading.Lock()
+
+    def work(name):
+        nonlocal peak, active
+        with gate.slot():
+            with lock:
+                active += 1
+                peak = max(peak, active)
+                order.append(name)
+            time.sleep(0.01)
+        with lock:
+            active -= 1
+
+    threads = [threading.Thread(target=work, args=(f"w{i}",)) for i in range(6)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert peak <= 2, f"gate let {peak} extractions run at once (limit 2)"
+    assert order == [f"w{i}" for i in range(6)], f"waiters must be served in arrival order, got {order}"
+    assert gate.active == 0
+
+
+def test_extract_gate_releases_slot_on_error():
+    from app.ytdl import ExtractGate
+
+    gate = ExtractGate(1)
+    with pytest.raises(RuntimeError):
+        with gate.slot():
+            raise RuntimeError("extractor blew up")
+    # a leaked slot would deadlock every later extraction
+    with gate.slot():
+        assert gate.active == 1
+    assert gate.active == 0
+    # and the wait queue must not keep entries for callers that already finished
+    assert getattr(gate, "_queue", []) == []
+
+
+def test_extract_concurrency_is_configurable_and_bounded():
+    from app.config import settings
+
+    assert settings.max_concurrent_extract >= 2
+    assert settings.max_concurrent_extract >= settings.max_concurrent_downloads
+
+
+def test_job_listing_stays_lightweight(client):
+    """/api/jobs is polled continuously: it must not carry the full metadata blob per job."""
+    jobs = client.get("/api/jobs?ids=" + ",".join(["0" * 16] * 10)).json()
+    assert set(jobs) == {"jobs", "missing"}
+    assert jobs["jobs"] == [] and len(jobs["missing"]) == 10

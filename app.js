@@ -112,13 +112,21 @@ function toggleFavorite(p) {
 
 /* ------------------------------------------------------------------ input handling */
 const input = () => $('#urlInput');
+
+// Platform recognition is cheap but runs on every keystroke; coalesce it to one paint per frame so fast
+// typing/paste never queues up redundant DOM work (the badge only needs to be right, not instant).
+let badgeFrame = 0;
 function updatePlatformBadge() {
+  if (badgeFrame) return;
+  badgeFrame = requestAnimationFrame(() => { badgeFrame = 0; paintPlatformBadge(); });
+}
+function paintPlatformBadge() {
   const val = input().value.trim();
   const url = extractUrl(val);
   const p = url ? detectPlatform(url) : null;
   const badge = $('#sbPlatform');
-  badge.className = 'sb-platform' + (p ? ` detected pf-${p}` : '');
-  badge.innerHTML = p ? brandIcon(p) : icon('link');
+  const next = 'sb-platform' + (p ? ` detected pf-${p}` : '');
+  if (badge.className !== next) { badge.className = next; badge.innerHTML = p ? brandIcon(p) : icon('link'); }
   $('#clearBtn').classList.toggle('hidden', !val);
 }
 
@@ -181,35 +189,93 @@ function showClipSuggest(url) {
 function hideClipSuggest() { const b = $('#clipSuggest'); b.className = 'hidden'; b.innerHTML = ''; }
 
 /* ------------------------------------------------------------------ fetch info */
+// One request layer for metadata. Three things it does that the old code did not:
+//   1. cancels the previous /api/info request the moment a new one starts (AbortController),
+//   2. coalesces identical in-flight requests (single-flight) so a double paste cannot hit the server twice,
+//   3. remembers the last N answers so re-submitting a URL renders instantly with zero requests.
+const INFO_CACHE_TTL = 5 * 60 * 1000;
+const INFO_CACHE_MAX = 12;
+const infoCache = new Map();   // key -> { data, at }
+const infoInflight = new Map(); // key -> Promise
+let infoAbort = null;          // AbortController of the request currently driving the UI
+
+const infoKey = (url, playlist) => `${playlist ? 'pl' : 'vid'}:${url}`;
+
+function infoFromCache(key) {
+  const hit = infoCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > INFO_CACHE_TTL) { infoCache.delete(key); return null; }
+  // refresh recency: Map iteration order is insertion order, so re-insert to move it to the end
+  infoCache.delete(key); infoCache.set(key, hit);
+  return hit.data;
+}
+function infoToCache(key, data) {
+  infoCache.delete(key);
+  infoCache.set(key, { data, at: Date.now() });
+  while (infoCache.size > INFO_CACHE_MAX) infoCache.delete(infoCache.keys().next().value);
+}
+/** Drop a cached answer (used by an explicit retry so the user is never stuck with a stale failure). */
+function forgetInfo(url, playlist = false) { infoCache.delete(infoKey(url, playlist)); }
+window.__mgForgetInfo = forgetInfo;
+
 function setLoading(on) {
   const b = $('#fetchBtn');
   b.classList.toggle('loading', on);
   b.disabled = on;
 }
 
-async function fetchInfo(raw, { playlist = false } = {}) {
+async function fetchInfo(raw, { playlist = false, force = false } = {}) {
   const url = extractUrl(raw);
   if (!url) { toast(t('err.invalidUrl'), 'err'); input().focus(); return; }
+  const key = infoKey(url, playlist);
   setMode('single', false);
   hideClipSuggest();
   input().value = url;
-  updatePlatformBadge();
+  paintPlatformBadge();
+  const token = ++state.fetchToken;
+
+  // a new submit always wins: whatever was in flight for the previous URL is now useless
+  infoAbort?.abort();
+  infoAbort = null;
+
   state.infoUrl = url;
   state.rowJobs = {};
   state.plMap = {};
-  const token = ++state.fetchToken;
+
+  const cached = force ? null : infoFromCache(key);
+  if (cached) {
+    state.info = cached;
+    renderInfo(cached);
+    setLoading(false);
+    clearInterval(skeletonTimer);
+    requestAnimationFrame(() => scrollToResult(true));
+    return;
+  }
+
   setLoading(true);
   renderSkeleton(detectPlatform(url), playlist);
   scrollToResult();
+
+  // single-flight: reuse an identical request that is already on the wire instead of sending another
+  let request = infoInflight.get(key);
+  if (!request) {
+    const ctrl = new AbortController();
+    infoAbort = ctrl;
+    request = api('/api/info', { method: 'POST', body: { url, playlist }, signal: ctrl.signal })
+      .then((data) => { if (!ctrl.signal.aborted) infoToCache(key, data); return data; })
+      .finally(() => { infoInflight.delete(key); if (infoAbort === ctrl) infoAbort = null; });
+    infoInflight.set(key, request);
+  }
+
   try {
-    const data = await api('/api/info', { method: 'POST', body: { url, playlist } });
-    if (token !== state.fetchToken) return;
+    const data = await request;
+    if (token !== state.fetchToken) return;  // a newer submit already took over
     state.info = data;
     renderInfo(data);
     addHistory(data, url);
     requestAnimationFrame(() => scrollToResult(true));
   } catch (e) {
-    if (token !== state.fetchToken) return;
+    if (token !== state.fetchToken || e.name === 'AbortError') return;
     state.info = null;
     renderError(e, url, playlist);
   } finally {
@@ -271,7 +337,7 @@ function renderError(e, url, playlist) {
         <button class="btn btn-ghost" id="clearInfo">${icon('x')}<span>${esc(t('err.another'))}</span></button>
       </div>
     </div>`;
-  $('#retryInfo').onclick = () => fetchInfo(url, { playlist });
+  $('#retryInfo').onclick = () => { forgetInfo(url, playlist); fetchInfo(url, { playlist, force: true }); };
   $('#clearInfo').onclick = () => { $('#result').innerHTML = ''; input().value = ''; updatePlatformBadge(); input().focus(); };
 }
 
@@ -854,15 +920,34 @@ function updatePlaylistStates() {
 }
 
 /* ------------------------------------------------------------------ job submission & client queue */
+// One in-flight POST /api/download per distinct request body. Without this the row button, the keyboard
+// shortcut, a double click and a playlist re-run can all queue the same download twice; the server would
+// then happily start two jobs for one file.
+const pendingSubmits = new Map(); // dedupe key -> Promise<Job>
+const submitKey = (b) => JSON.stringify([b.url, b.kind || '', b.quality || '', b.label || '', b.items || null, b.options || null]);
+
 async function submitJob(body, { silent = false } = {}) {
-  try {
+  const key = submitKey(body);
+  const running = pendingSubmits.get(key);
+  if (running) {
+    // Re-use the request already on the wire: no second job, no second toast.
+    try { return await running; } catch (e) { if (!silent) toast(e.message, 'err'); throw e; }
+  }
+  const p = (async () => {
     const job = await api('/api/download', { method: 'POST', body });
     registerJob(job, body);
+    return job;
+  })();
+  pendingSubmits.set(key, p);
+  try {
+    const job = await p;
     if (!silent) toast(t('toast.queued', { t: truncate(job.title || body.title || job.url, 42) }), 'ok', { action: t('toast.view'), onAction: () => openDrawer('queue') });
     return job;
   } catch (e) {
     if (!silent) toast(e.message, 'err');
     throw e;
+  } finally {
+    pendingSubmits.delete(key);
   }
 }
 
@@ -920,34 +1005,77 @@ async function pumpPending() {
   }
 }
 
+// Poll cadence adapts to what the queue is doing: fast while bytes are moving, slower while jobs sit in
+// queued/preparing/processing (where progress genuinely does not update), and slower again on a hidden tab.
+// This is the single biggest reduction in background work: no more 900 ms full-list fetch during a
+// 40-second FFmpeg pass.
+const POLL_FAST = 900, POLL_STEADY = 2000, POLL_HIDDEN = 4000;
+
+function pollDelay() {
+  if (document.hidden) return POLL_HIDDEN;
+  const live = [...state.jobs.values()].filter((j) => ACTIVE.has(j.status));
+  if (live.some((j) => j.status === 'downloading' && (j.progress || j.downloaded))) return POLL_FAST;
+  return POLL_STEADY;
+}
+
 function ensurePolling() { if (!state.pollTimer) state.pollTimer = setTimeout(poll, 400); }
 
 async function poll() {
   state.pollTimer = null;
   const ids = [...state.jobs.values()].filter((j) => ACTIVE.has(j.status)).map((j) => j.id);
+  let failed = false;
   if (ids.length) {
     try {
       const res = await api('/api/jobs?ids=' + ids.join(','));
       res.jobs.forEach(onJobUpdate);
       res.missing.forEach((id) => { const j = state.jobs.get(id); if (j) onJobUpdate({ ...j, status: 'error', stage: 'error', error: t('err.expired'), error_code: 'expired', retryable: true }); });
-    } catch { /* network hiccup: retry next tick */ }
+    } catch { failed = true; /* network hiccup: retry next tick */ }
   }
   pumpPending();
   const still = [...state.jobs.values()].some((j) => ACTIVE.has(j.status)) || state.pending.length;
-  if (still) state.pollTimer = setTimeout(poll, document.hidden ? 3000 : 900);
+  // a failed tick backs off instead of hammering a struggling server
+  const base = pollDelay();
+  const delay = failed ? Math.min(base * 4, 15000) : base;
+  if (still) state.pollTimer = setTimeout(poll, delay);
+}
+
+// Progress ticks arrive per poll and must not each trigger their own layout pass: collect the jobs that
+// changed and flush them once per animation frame. Status changes still re-render immediately.
+const dirtyJobs = new Set();
+let paintFrame = 0;
+function flushQueuePaint() {
+  paintFrame = 0;
+  const ids = [...dirtyJobs];
+  dirtyJobs.clear();
+  for (const id of ids) {
+    const j = state.jobs.get(id);
+    if (j) renderQueueItem(j);
+  }
+  updateRowButtons();
+  updatePlaylistStates();
+  updateBadge();
+}
+function scheduleQueuePaint(id) {
+  dirtyJobs.add(id);
+  if (paintFrame) return;
+  paintFrame = requestAnimationFrame(flushQueuePaint);
 }
 
 function onJobUpdate(j) {
   const prev = state.jobs.get(j.id);
   state.jobs.set(j.id, j);
-  if (prev && prev.status !== j.status) {
-    if (j.status === 'finished') onJobFinished(j);
-    else if (j.status === 'error') toast(`${truncate(j.title || j.url, 36)} — ${j.error}`, 'err', { timeout: 6500 });
+  const statusChanged = !prev || prev.status !== j.status;
+  if (statusChanged && j.status === 'finished') onJobFinished(j);
+  else if (statusChanged && j.status === 'error') toast(`${truncate(j.title || j.url, 36)} — ${j.error}`, 'err', { timeout: 6500 });
+  if (statusChanged) {
+    // a stage change can add/remove rows, so paint it right away instead of waiting for the frame
+    renderQueueItem(j);
+    updateRowButtons();
+    updatePlaylistStates();
+    updateBadge();
+    return;
   }
-  renderQueueItem(j);
-  updateRowButtons();
-  updatePlaylistStates();
-  updateBadge();
+  scheduleQueuePaint(j.id);
 }
 
 function onJobFinished(j) {
@@ -1030,7 +1158,7 @@ function updateBadge() {
 }
 function pulseQueue() {
   if (motionReduced()) return;
-  $('#queueBtn').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 450, easing: 'ease-out' });
+  $('#queueBtn').animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 450, easing: 'ease-out' });
 }
 
 /* ------------------------------------------------------------------ drawer: download manager */
@@ -1079,37 +1207,77 @@ function mediaChips(j) {
   return chips.length ? `<div class="q-media" title="${esc(t('q.output'))}">${chips.join('')}</div>` : '';
 }
 
+// Which children of .q-body exist for a given status. The set is fixed per status, so a status change
+// rebuilds the body once; every progress tick after that only touches the nodes that actually changed.
+function bodySlots(j) {
+  const slots = ['title', 'meta'];
+  if (j.status === 'error') slots.push('err');
+  else if (j.status !== 'cancelled') slots.push('bar');
+  if (j.status !== 'cancelled' && j.status !== 'error') slots.push('sub');
+  if (j.status === 'paused') slots.push('pausedNote');
+  if (j.status === 'finished') slots.push('chips');
+  if (j.warning) slots.push('warn');
+  if (j.status === 'finished' && j.expires) slots.push('file');
+  slots.push('actions');
+  return slots;
+}
+
 function queueItemHtml(j) {
   const kindIcon = j.kind === 'audio' ? 'music' : j.kind === 'gallery' ? 'images' : 'film';
+  const c = itemContent(j);
+  return `
+    <div class="q-thumb">${j.thumbnail ? `<img src="${esc(j.thumbnail)}" alt="" loading="lazy" data-fallback>` : icon(kindIcon)}<span class="qk pf-${esc(j.platform)}">${brandIcon(j.platform)}</span></div>
+    <div class="q-body">
+      <div class="q-title" data-slot="title" title="${esc(j.title || j.url)}">${esc(j.title || j.url)}</div>
+      <div class="q-meta" data-slot="meta">${c.meta}</div>
+      ${j.status === 'error' ? `<div class="q-err" data-slot="err">${esc(j.error)}</div>`
+        : j.status === 'cancelled' ? ''
+        : `<div class="progress ${c.indet ? 'indeterminate' : ''} ${j.status === 'finished' ? 'done' : ''}" data-slot="bar"><div class="bar" style="width:${c.pct}%"></div></div>`}
+      ${j.status === 'cancelled' || j.status === 'error' ? '' : `<div class="q-sub" data-slot="sub"><span>${esc(c.left)}</span><span>${esc(c.right)}</span></div>`}
+      ${j.status === 'paused' ? `<div class="q-sub" data-slot="pausedNote"><span>${esc(t('q.pausedNote'))}</span></div>` : ''}
+      ${j.status === 'finished' ? `<div class="q-media-wrap" data-slot="chips">${mediaChips(j)}</div>` : ''}
+      ${j.warning ? `<div class="q-warn" data-slot="warn">${icon('alert')} ${esc(j.warning)}</div>` : ''}
+      ${j.status === 'finished' && j.expires ? `<div class="q-sub" data-slot="file"><span>${esc(j.filename)}</span><span>${esc(fileExpiry(j))}</span></div>` : ''}
+      <div class="q-actions" data-slot="actions">${c.actions}</div>
+    </div>`;
+}
+
+/** The pieces of a queue card that change while it is alive. Pure: same job in -> same strings out. */
+function itemContent(j) {
   const running = j.status === 'downloading' || j.status === 'preparing' || j.status === 'processing';
   const indet = (j.status !== 'downloading' && j.status !== 'finished' && j.status !== 'paused') || (j.status === 'downloading' && !j.progress);
   const pct = j.status === 'finished' ? 100 : j.progress || 0;
   const left = (j.status === 'downloading' || j.status === 'paused') && (j.downloaded || pct)
     ? `${localDigits(Math.floor(pct))}%${j.downloaded ? ' · ' + fmtBytes(j.downloaded) : ''}${j.total ? ' / ' + fmtBytes(j.total) : ''}` : '';
   const right = j.status === 'downloading' ? [fmtSpeed(j.speed), j.eta != null ? t('q.eta', { t: fmtDur(j.eta) }) : ''].filter(Boolean).join(' · ') : '';
-  const expires = j.expires ? Math.max(0, Math.round((j.expires * 1000 - Date.now()) / 60000)) : null;
   let actions = '';
   if (j.pausable && running) actions += `<button class="chip-btn" data-qa="pause">${icon('pause')}${esc(t('q.pause'))}</button>`;
   if (j.status === 'paused') actions += `<button class="chip-btn primary" data-qa="resume">${icon('play')}${esc(t('q.resume'))}</button>`;
   if (ACTIVE.has(j.status) || j.status === 'paused') actions += `<button class="chip-btn danger" data-qa="cancel">${icon('x')}${esc(t('q.cancel'))}</button>`;
   else if (j.status === 'finished') actions += `<button class="chip-btn primary" data-qa="save">${icon('save')}${esc(t('btn.saveFile'))}</button>${j.kind !== 'gallery' ? `<button class="chip-btn" data-qa="preview">${icon('play')}${esc(t('q.preview'))}</button>` : ''}<button class="chip-btn danger" data-qa="remove" aria-label="Remove">${icon('trash')}</button>`;
   else actions += `<button class="chip-btn" data-qa="retry">${icon('refresh')}${esc(t('btn.retry'))}</button><button class="chip-btn danger" data-qa="remove" aria-label="Remove">${icon('trash')}</button>`;
-  return `
-    <div class="q-thumb">${j.thumbnail ? `<img src="${esc(j.thumbnail)}" alt="" loading="lazy" data-fallback>` : icon(kindIcon)}<span class="qk pf-${esc(j.platform)}">${brandIcon(j.platform)}</span></div>
-    <div class="q-body">
-      <div class="q-title" title="${esc(j.title || j.url)}">${esc(j.title || j.url)}</div>
-      <div class="q-meta"><span class="q-tag">${esc(j.label || j.quality)}</span><span class="q-stage ${j.status === 'finished' ? 'ok' : j.status === 'error' ? 'err' : ''}"><span class="st-dot"></span>${esc(stageText(j))}</span></div>
-      ${j.status === 'error' ? `<div class="q-err">${esc(j.error)}</div>` : j.status === 'cancelled' ? '' : `<div class="progress ${indet ? 'indeterminate' : ''} ${j.status === 'finished' ? 'done' : ''}"><div class="bar" style="width:${pct}%"></div></div>`}
-      ${left || right ? `<div class="q-sub"><span>${esc(left)}</span><span>${esc(right)}</span></div>` : ''}
-      ${j.status === 'paused' ? `<div class="q-sub"><span>${esc(t('q.pausedNote'))}</span></div>` : ''}
-      ${j.status === 'finished' ? mediaChips(j) : ''}
-      ${j.warning ? `<div class="q-warn">${icon('alert')} ${esc(j.warning)}</div>` : ''}
-      ${j.status === 'finished' && expires != null ? `<div class="q-sub"><span>${esc(j.filename)}</span><span>${esc(t('q.expires', { m: localDigits(expires) }))}</span></div>` : ''}
-      <div class="q-actions">${actions}</div>
-    </div>`;
+  return {
+    indet, pct, left, right, actions,
+    meta: `<span class="q-tag">${esc(j.label || j.quality)}</span><span class="q-stage ${j.status === 'finished' ? 'ok' : j.status === 'error' ? 'err' : ''}"><span class="st-dot"></span>${esc(stageText(j))}</span>`,
+  };
 }
 
+function fileExpiry(j) {
+  const expires = j.expires ? Math.max(0, Math.round((j.expires * 1000 - Date.now()) / 60000)) : null;
+  return expires == null ? '' : t('q.expires', { m: localDigits(expires) });
+}
+
+/**
+ * Patch one queue card in place. The card is rebuilt only when the *shape* changes (a different status
+ * needs a different set of rows); otherwise this writes just the text/width that differ, which keeps the
+ * CSS width transition alive and stops tearing down the thumbnail image on every poll tick.
+ */
 const renderedIds = new Set();  // only newly added items animate in (no flicker on re-render)
+
+/**
+ * Full list render, used when the set of jobs changes (add/remove/clear). Individual progress/status
+ * updates go through renderQueueItem() instead, so this is not on the polling hot path.
+ */
 function renderQueue() {
   const panel = $('#queuePanel');
   const jobs = [...state.jobs.values()].sort((a, b) => b.created - a.created);
@@ -1140,7 +1308,7 @@ function renderQueue() {
         <div class="q-body"><div class="q-title">${esc(p.title)}</div>
           <div class="q-meta"><span class="q-tag">${esc(p.body.label || p.body.quality)}</span><span class="q-stage"><span class="st-dot"></span>${esc(t('stage.waiting'))}</span></div>
           <div class="q-actions"><button class="chip-btn danger" data-pa="${p.cid}">${icon('x')}${esc(t('q.cancel'))}</button></div></div></div>`).join('')}
-      ${jobs.map((j) => `<div class="q-item st-${j.status}${renderedIds.has(j.id) ? '' : ' enter'}" data-qid="${j.id}">${queueItemHtml(j)}</div>`).join('')}
+      ${jobs.map((j) => `<div class="q-item st-${j.status}${renderedIds.has(j.id) ? '' : ' enter'}" data-qid="${j.id}" data-shape="${bodySlots(j).join(',')}">${queueItemHtml(j)}</div>`).join('')}
     </div>`;
   jobs.forEach((j) => renderedIds.add(j.id));
   $('#clearDone')?.addEventListener('click', () => {
@@ -1153,14 +1321,68 @@ function renderQueue() {
   $('#retryAll')?.addEventListener('click', () => failed.forEach((j) => retryJob(j.id)));
 }
 
+const itemNodes = new WeakMap(); // card element -> { body, stage, bar, fill, subL, subR, actions }
+
+function nodesFor(el) {
+  let n = itemNodes.get(el);
+  if (!n) {
+    const sub = el.querySelector('[data-slot="sub"]');
+    n = {
+      stage: el.querySelector('.q-stage'),
+      bar: el.querySelector('.progress'),
+      fill: el.querySelector('.progress .bar'),
+      subL: sub ? sub.children[0] : null,
+      subR: sub ? sub.children[1] : null,
+      actions: el.querySelector('[data-slot="actions"]'),
+    };
+    itemNodes.set(el, n);
+  }
+  return n;
+}
+
 function renderQueueItem(j) {
   const el = document.querySelector(`[data-qid="${j.id}"]`);
   if (!el) return renderQueue();
-  const cls = `q-item st-${j.status}`;
   const statusChanged = !el.classList.contains(`st-${j.status}`);
-  el.className = cls;
-  el.innerHTML = queueItemHtml(j);
-  if (statusChanged && !ACTIVE.has(j.status)) renderQueue();
+  if (statusChanged) el.className = `q-item st-${j.status}`;
+  const shape = bodySlots(j).join(',');
+  if (statusChanged || el.dataset.shape !== shape) {
+    el.innerHTML = queueItemHtml(j);
+    el.dataset.shape = shape;
+    itemNodes.delete(el);
+    if (statusChanged && !ACTIVE.has(j.status)) renderQueue();
+    return;
+  }
+  const c = itemContent(j);
+  const n = nodesFor(el);
+  if (n.stage) {
+    const txt = stageText(j);
+    const last = n.stage.lastChild;
+    if (last && last.nodeType === 3 && last.nodeValue !== txt) last.nodeValue = txt;
+    const ok = j.status === 'finished', err = j.status === 'error';
+    if (n.stage.classList.contains('ok') !== ok) n.stage.classList.toggle('ok', ok);
+    if (n.stage.classList.contains('err') !== err) n.stage.classList.toggle('err', err);
+  }
+  if (n.bar) {
+    if (n.bar.classList.contains('indeterminate') !== c.indet) n.bar.classList.toggle('indeterminate', c.indet);
+    const done = j.status === 'finished';
+    if (n.bar.classList.contains('done') !== done) n.bar.classList.toggle('done', done);
+    const w = `${c.pct}%`;
+    if (n.fill && n.fill.style.width !== w) n.fill.style.width = w;
+  }
+  if (n.subL && n.subL.textContent !== c.left) n.subL.textContent = c.left;
+  if (n.subR && n.subR.textContent !== c.right) n.subR.textContent = c.right;
+  if (n.actions && n.actions.innerHTML !== c.actions) n.actions.innerHTML = c.actions;
+}
+
+// Test hooks: the jsdom harness drives the real render path (no browser available in CI).
+if (typeof window !== 'undefined') {
+  window.__mgState = state;
+  window.__mgRenderQueue = renderQueue;
+  window.__mgOnJobUpdate = onJobUpdate;
+  window.__mgSubmitJob = submitJob;
+  window.__mgPollDelay = pollDelay;
+  window.__mgFlushPaint = () => { if (paintFrame) { cancelAnimationFrame(paintFrame); flushQueuePaint(); } };
 }
 
 function onQueueClick(e) {

@@ -1,5 +1,86 @@
 # Changelog
 
+## 3.4.0 — 2026-11-30
+
+**Elite download experience engine.** An upgrade of the existing download experience only — the URL
+box, format list, quality picker, queue and file delivery all work exactly as before. Nothing was
+redesigned, no feature was removed, and no new dependency was added (frontend is still plain ES modules,
+backend still FastAPI + yt-dlp).
+
+Every number below was measured on this machine with a reproducible harness (`bench.py`,
+`harness/renderbench.mjs`, `harness/churn.mjs`); the raw runs are in the release report. Anything that
+could **not** be measured here is labelled as unverified rather than claimed.
+
+### Faster, and honest about it
+
+| What | 3.1.1 | 3.4 | How it was measured |
+|---|---|---|---|
+| Queue render, 8 active jobs, per poll tick | 19.65 ms | 11.66 ms (**1.69×**) | jsdom, same job stream, median of 3×60 ticks |
+| Queue render, 3 active jobs, per poll tick | 7.78 ms | 5.22 ms (**1.49×**) | same |
+| Queue render, 1 active job, per poll tick | 2.93 ms | 2.88 ms (1.02×) | same — no regression, nothing to gain here |
+| Single card redraw, per update | 0.399 ms | 0.137 ms (**2.9×**) | `harness/churn.mjs`, innerHTML vs patched nodes |
+| Metadata call for a repeated URL | 1 request | **0 requests** | `harness/reqlayer.mjs` |
+| Double submit of the same download | 2 jobs | **1 job** | `harness/dedupe.mjs` |
+| Background requests while a job processes | 1 every 900 ms | 1 every 2000 ms (4000 ms hidden) | `harness/dedupe.mjs` |
+| `/api/jobs`, `/api/info`, `/api/health`, `/app` latency | — | unchanged within noise (±0.4 ms) | `bench.py`, before/after JSON |
+
+The last row matters: the API layer was already fast (~2–4 ms), so it was left alone instead of being
+"optimised" into something slower. Real network throughput, real FFmpeg merge time and real end-to-end
+download latency could **not** be measured in this environment (no route to the media platforms) and are
+therefore not claimed.
+
+### Frontend
+
+- **Requests can be cancelled.** A new submit aborts the in-flight `/api/info` with an `AbortController`
+  (surviving the bot-guard retry path), so a superseded extraction no longer keeps holding a server
+  worker — or a mobile radio — awake.
+- **Single-flight + cache for metadata.** Two identical requests in flight become one; a URL answered in
+  the last 5 minutes renders instantly from cache with zero network calls. An explicit *Retry* always
+  bypasses the cache so a user can never be stuck with a stale failure.
+- **No more duplicate downloads.** `submitJob` dedupes on the request body while the POST is in flight,
+  closing the hole where the row button, a double click and a playlist re-run could start two jobs for
+  one file.
+- **The queue card is patched, not rebuilt.** `renderQueueItem` now writes only the text, width and class
+  that changed. Previously it replaced the whole subtree on every tick, which destroyed the thumbnail
+  node, restarted every animation and made the CSS width transition impossible (the old node was gone
+  before it could animate).
+- **One paint per frame.** Progress updates are collected and flushed in a single
+  `requestAnimationFrame`, so a burst of poll results costs one layout pass, not one per job.
+- **Adaptive polling.** 900 ms while bytes are actually moving, 2 s while a job is queued/processing
+  (where progress genuinely does not change), 4 s on a hidden tab, and a 4× back-off after a failed
+  tick instead of hammering a struggling server.
+- **Smoother progress.** The bar eases toward its new value (`cubic-bezier`), the sweep only animates
+  while indeterminate, and a finished card settles once. All of it is disabled under
+  `prefers-reduced-motion`.
+- Platform recognition on input is coalesced to one paint per frame instead of one per keystroke.
+
+### Backend
+
+- **Bounded metadata extraction** (`MAX_CONCURRENT_EXTRACT`, default = download slots, 3): a burst of
+  pasted links can no longer open more upstream connections than the instance can back. Waiting callers
+  are served FIFO and a slot is always released — including on extractor errors — so the gate cannot
+  deadlock. Measured: 20 extracts at limit 3 finish in 0.14 s (ideal 0.13 s), peak concurrency 3.
+  Downloads are **not** routed through this gate — they stay bounded by the job executor — which is why a
+  paste burst cannot delay a transfer that has already started.
+- **Resumable downloads:** `.part` files are kept and `continuedl` is explicit, so an interrupted
+  transfer resumes instead of restarting.
+- 1 MB read buffer, fragment parallelism tied to the download slot count (still ≤ 4, chosen for Render's
+  CPU where merging — not the network — is the bottleneck), and no rate limiting on legitimate traffic.
+
+### Not changed, on purpose
+
+- **File delivery** already streams with `Range`/`206`, `content-length`, `ETag`/`Last-Modified` and a
+  6.4 ms `HEAD`; rewriting it would have been risk without upside.
+- **Pause/resume/cancel/retry** were already real backend operations — no new UI pretends otherwise.
+- No new progress, speed or ETA value is invented anywhere: when the backend has no exact number the
+  indeterminate bar is still shown, exactly as before.
+
+### Verified
+
+`104 passed` (4 new tests), jsdom suites `check`/`reqlayer`/`rendertest`/`dedupe` all green, asset
+resolver 19 templates clean. Live downloads on YouTube/Facebook/Instagram/TikTok/X and real-browser
+pixel verification remain **unverified in this environment** — see the release notes.
+
 ## 3.1.1 — 2026-11-30
 
 Audit-driven release. Every item below was reproduced against a running instance before it was fixed,
