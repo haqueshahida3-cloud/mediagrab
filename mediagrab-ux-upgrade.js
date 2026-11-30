@@ -101,6 +101,7 @@
   let io = null;
   function ensureIO() {
     if (io) return io;
+    if (typeof IntersectionObserver !== 'function') return null;
     io = new IntersectionObserver((entries) => {
       for (const en of entries) if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
     }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
@@ -112,7 +113,9 @@
     if (reduced()) { el.classList.add('reveal', 'in'); return; }
     el.style.setProperty('--rd', `${Math.min(i, 5) * 70}ms`);
     el.classList.add('reveal');
-    ensureIO().observe(el);
+    const observer = ensureIO();
+    if (!observer) { el.classList.add('in'); return; }
+    observer.observe(el);
   }
   function scan(scope) {
     const list = scope.querySelectorAll ? [...scope.querySelectorAll(SEL)] : [];
@@ -132,8 +135,21 @@
   });
   mo.observe(document.body, { childList: true, subtree: true });
 
-  /* ------------------------------------------------ nav scrolled state */
-  const nav = document.querySelector('.nav');
+  /* ------------------------------------------------ live systems status (real /api/health, no vanity counts) */
+  const status = document.getElementById('topStatus');
+  if (status) {
+    const label = status.querySelector('.status-text');
+    const bn = document.documentElement.lang === 'bn';
+    const paint = (online) => {
+      status.dataset.state = online ? 'online' : 'offline';
+      if (label) label.textContent = online ? (bn ? 'সিস্টেম অনলাইন' : 'Systems online') : (bn ? 'সিস্টেম অফলাইন' : 'Systems offline');
+      status.title = online ? '/api/health OK' : '/api/health unreachable';
+    };
+    fetch('/api/health', { cache: 'no-store' }).then(r => paint(r.ok)).catch(() => paint(false));
+  }
+
+  /* ------------------------------------------------ app chrome scrolled state */
+  const nav = document.querySelector('.topbar') || document.querySelector('.nav');
   if (nav) {
     let nf = 0;
     const onScroll = () => {

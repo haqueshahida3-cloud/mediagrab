@@ -1,38 +1,59 @@
-{% set links = [("home", "/app", t.nav_home, "nav.downloader"), ("tools", "/tools", t.nav_tools, "nav.tools"), ("platforms", "/platforms", t.nav_platforms, "nav.platforms"), ("how-to-use", "/how-to-use", t.nav_how, "nav.howto"), ("faq", "/faq", t.nav_faq, "nav.faq")] %}
+{% set links = [("home", "/app", t.nav_home, "nav.downloader", "download"), ("tools", "/tools", t.nav_tools, "nav.tools", "tool"), ("platforms", "/platforms", t.nav_platforms, "nav.platforms", "grid"), ("faq", "/faq", t.nav_faq, "nav.faq", "help")] %}
 {% set more = [("about", "/about", t.about, "nav.about"), ("contact", "/contact", t.contact, "nav.contact"), ("api-docs", "/api-docs", t.api, "nav.api"), ("privacy", "/privacy", t.privacy, "nav.privacy"), ("terms", "/terms", t.terms, "nav.terms"), ("dmca", "/dmca", t.dmca, "nav.dmca")] %}
-<header class="nav glass">
-  <div class="container nav-inner">
-    <a class="logo" href="/app" aria-label="{{ app_name }} — home">
-      <span class="logo-mark"><i data-icon="logo"></i></span>
-      <span class="logo-text">Media<b>Grab</b></span>
-    </a>
-    <nav class="nav-links" aria-label="Main">
-      {% for k, href, label, i18n in links %}<a href="{{ href }}"{% if key == k %} class="active" aria-current="page"{% endif %} data-i18n="{{ i18n }}">{{ label }}</a>{% endfor %}
-      <details class="nav-more">
-        <summary class="nav-more-btn" data-i18n="nav.more">{{ t.nav_more }}</summary>
-        <div class="menu-pop">
-          {% for k, href, label, i18n in more %}<a href="{{ href }}"{% if key == k %} aria-current="page"{% endif %} data-i18n="{{ i18n }}">{{ label }}</a>{% endfor %}
-        </div>
-      </details>
-    </nav>
-    <div class="nav-actions">
-      <button id="installBtn" class="btn btn-ghost btn-sm hidden" type="button"><i data-icon="smartphone"></i><span class="hide-sm" data-i18n="nav.install">Install app</span></button>
-      <button id="langBtn" class="icon-btn lang-btn" type="button" aria-label="Change language / ভাষা পরিবর্তন" data-lang-target="{{ 'en' if lang == 'bn' else 'bn' }}"><i data-icon="globe"></i><span id="langLabel">{{ t.lang }}</span></button>
-      <div class="nav-more" id="themeWrap">
-        <button id="themeBtn" class="icon-btn" type="button" aria-label="Theme" aria-haspopup="true" aria-expanded="false"><i data-icon="palette" id="themeIcon"></i></button>
-        <div class="menu-pop theme-pop hidden" id="themeMenu" role="group"></div>
+<aside class="side-nav" id="sideNav" aria-label="Primary navigation">
+  <a class="logo side-logo" href="/" aria-label="{{ app_name }} — home">
+    <span class="logo-mark"><i data-icon="logo"></i></span>
+    <span class="logo-text">Media<b>Grab</b></span>
+  </a>
+
+  <nav class="side-links" aria-label="Main">
+    <a href="/" class="side-link side-link-home"><i data-icon="home"></i><span data-i18n="nav.home">Home</span></a>
+    {% for k, href, label, i18n, icon_name in links %}<a href="{{ href }}" class="side-link{% if key == k %} active{% endif %}"{% if key == k %} aria-current="page"{% endif %} data-i18n="{{ i18n }}"><i data-icon="{{ icon_name }}"></i><span>{{ label }}</span></a>{% endfor %}
+    <details class="side-more">
+      <summary class="side-link"><i data-icon="list"></i><span data-i18n="nav.more">{{ t.nav_more }}</span><i data-icon="chevron-down" class="side-more-caret"></i></summary>
+      <div class="side-more-panel">
+        {% for k, href, label, i18n in more %}<a href="{{ href }}"{% if key == k %} aria-current="page"{% endif %} data-i18n="{{ i18n }}">{{ label }}</a>{% endfor %}
       </div>
-      {% if key == "home" %}<button id="queueBtn" class="icon-btn queue-btn" type="button" aria-label="Downloads"><i data-icon="download"></i><span class="badge" id="queueBadge">0</span></button>{% endif %}
-      <button id="menuBtn" class="icon-btn menu-btn" type="button" aria-label="{{ t.menu }}" aria-controls="mobileMenu" aria-expanded="false"><i data-icon="menu"></i></button>
+    </details>
+  </nav>
+
+  <div class="go-premium">
+    <span class="gp-crown"><i data-icon="crown"></i></span>
+    <b data-i18n="nav.premiumTitle">Go Premium</b>
+    <p data-i18n="nav.premiumBody">Unlock more features and remove limits.</p>
+    <a class="btn btn-primary gp-btn" href="/contact"><span data-i18n="nav.premiumBtn">Upgrade Now</span><i data-icon="arrow-right"></i></a>
+  </div>
+
+  <div class="side-bottom">
+    <div class="side-theme" role="group" aria-label="Color theme">
+      <button id="sideLightBtn" class="side-theme-btn" type="button" aria-label="Light theme" title="Light theme"><i data-icon="sun"></i></button>
+      <button id="sideDarkBtn" class="side-theme-btn" type="button" aria-label="Dark theme" title="Dark theme"><i data-icon="moon"></i></button>
     </div>
   </div>
+</aside>
+
+<header class="topbar" id="topbar">
+  <button id="menuBtn" class="icon-btn menu-btn" type="button" aria-label="{{ t.menu }}" aria-controls="mobileMenu" aria-expanded="false"><i data-icon="menu"></i></button>
+  <button id="globalSearchBtn" class="global-search" type="button" aria-label="Search" title="Ctrl+K"><i data-icon="search"></i><span data-i18n="nav.search">Search anything… (YouTube, Facebook, etc.)</span><kbd>Ctrl K</kbd></button>
+  <div class="topbar-actions">
+    <span class="status-pill" id="topStatus" data-state="checking" role="status"><span class="status-dot"></span><span class="status-text" data-i18n="nav.online">Systems online</span></span>
+    <button id="installBtn" class="btn btn-ghost btn-sm hidden" type="button"><i data-icon="smartphone"></i><span class="hide-sm" data-i18n="nav.install">Install app</span></button>
+    <button id="langBtn" class="icon-btn lang-btn" type="button" aria-label="Change language / ভাষা পরিবর্তন" data-lang-target="{{ 'en' if lang == 'bn' else 'bn' }}"><i data-icon="globe"></i><span id="langLabel">{{ t.lang }}</span></button>
+    <div class="nav-more" id="themeWrap">
+      <button id="themeBtn" class="icon-btn" type="button" aria-label="Theme" aria-haspopup="true" aria-expanded="false"><i data-icon="palette" id="themeIcon"></i></button>
+      <div class="menu-pop theme-pop hidden" id="themeMenu" role="group"></div>
+    </div>
+    {% if key == "home" %}<button id="queueBtn" class="icon-btn queue-btn" type="button" aria-label="Downloads"><i data-icon="download"></i><span class="badge" id="queueBadge">0</span></button>{% endif %}
+  </div>
 </header>
+
 <div class="mobile-menu" id="mobileMenu" aria-hidden="true">
   <div class="mm-backdrop" data-close-menu></div>
   <nav class="mm-sheet" aria-label="Mobile">
-    <div class="mm-head"><a class="logo" href="/app"><span class="logo-mark"><i data-icon="logo"></i></span><span class="logo-text">Media<b>Grab</b></span></a>
+    <div class="mm-head"><a class="logo" href="/"><span class="logo-mark"><i data-icon="logo"></i></span><span class="logo-text">Media<b>Grab</b></span></a>
       <button class="icon-btn" type="button" data-close-menu aria-label="Close"><i data-icon="x"></i></button></div>
-    {% for k, href, label, i18n in links %}<a href="{{ href }}"{% if key == k %} class="active"{% endif %}><i data-icon="{{ {'home': 'download', 'tools': 'tool', 'platforms': 'grid', 'how-to-use': 'list', 'faq': 'help'}[k] }}"></i><span data-i18n="{{ i18n }}">{{ label }}</span></a>{% endfor %}
+    <a href="/"><i data-icon="home"></i><span data-i18n="nav.home">Home</span></a>
+    {% for k, href, label, i18n, icon_name in links %}<a href="{{ href }}"{% if key == k %} class="active"{% endif %}><i data-icon="{{ icon_name }}"></i><span data-i18n="{{ i18n }}">{{ label }}</span></a>{% endfor %}
     <div class="mm-group" data-i18n="nav.more">{{ t.nav_more }}</div>
     {% for k, href, label, i18n in more %}<a href="{{ href }}"{% if key == k %} class="active"{% endif %}><span data-i18n="{{ i18n }}">{{ label }}</span></a>{% endfor %}
   </nav>

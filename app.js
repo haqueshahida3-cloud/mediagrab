@@ -62,13 +62,19 @@ function startRotator() {
 
 /* ------------------------------------------------------------------ static sections */
 const FEATURES = [
-  ['zap', 'f1'], ['hd', 'f2'], ['music', 'f3'], ['shield', 'f4'], ['layers', 'f5'], ['scissors', 'f6'],
-  ['captions', 'f7'], ['skip', 'f8'], ['images', 'f9'], ['smartphone', 'f10'], ['globe', 'f11'], ['lock', 'f12'],
+  ['brand:youtube', 'premium.yt', 'premium.ytD', '/platforms'],
+  ['brand:facebook', 'premium.fb', 'premium.fbD', '/platforms'],
+  ['brand:instagram', 'premium.ig', 'premium.igD', '/platforms'],
+  ['brand:tiktok', 'premium.tt', 'premium.ttD', '/platforms'],
+  ['music', 'premium.mp3', 'premium.mp3D', '/tools'],
+  ['tool', 'premium.more', 'premium.moreD', '/tools'],
 ];
+const SUPPORT_CHIPS = ['youtube', 'facebook', 'instagram', 'twitter', 'tiktok', 'vimeo', 'dailymotion', 'reddit'];
 const PLATFORM_CARDS = ['youtube', 'facebook', 'instagram', 'twitter', 'tiktok'];
 const orderedPlatforms = () => {
   const fav = state.settings.favorites || [];
-  return [...fav.filter((p) => PLATFORM_CARDS.includes(p)), ...PLATFORM_CARDS.filter((p) => !fav.includes(p))];
+  const chosen = SUPPORT_CHIPS.filter((p) => !fav.includes(p));
+  return [...fav.filter((p) => SUPPORT_CHIPS.includes(p)), ...chosen];
 };
 
 function renderChips() {
@@ -80,8 +86,11 @@ function renderChips() {
 
 function renderStatic() {
   renderChips();
-  $('#featuresGrid').innerHTML = FEATURES.map(([ic, k]) => `
-    <div class="feature"><div class="fi">${icon(ic)}</div><h3>${esc(t(k + '.t'))}</h3><p>${esc(t(k + '.d'))}</p></div>`).join('');
+  $('#featuresGrid').innerHTML = FEATURES.map(([ic, title, desc, href]) => {
+    const body = ic.startsWith('brand:') ? brandIcon(ic.slice(6)) : icon(ic);
+    const cls = ic.startsWith('brand:') ? ` pf-${ic.slice(6)}` : '';
+    return `<a class="feature premium-feature${cls}" href="${href}"><div class="fi">${body}</div><div><h3>${esc(t(title))}</h3><p>${esc(t(desc))}</p></div><span class="feature-arrow" aria-hidden="true">${icon('arrow-right')}</span></a>`;
+  }).join('');
   $('#platformGrid').innerHTML = PLATFORM_CARDS.map((p) => `
     <div class="pcard" data-pf="${p}"><div class="picon pf-${p}">${brandIcon(p)}</div><h3>${esc(pname(p))}</h3>
       <p>${esc(t('pc.' + p + '.d'))}</p>
