@@ -9,7 +9,7 @@ import secrets
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-VERSION = "3.1.1"
+VERSION = "3.4.0"
 
 
 def _env_int(name: str, default: int) -> int:
@@ -52,6 +52,10 @@ class Settings:
         # Limits
         self.file_ttl_minutes: int = _env_int("FILE_TTL_MINUTES", 30)
         self.max_concurrent_downloads: int = _env_int("MAX_CONCURRENT_DOWNLOADS", 3)
+        # Metadata extraction is the expensive, network-bound step; one per download slot keeps a burst of
+        # pasted links from opening far more upstream connections than Render can back. Ordering is FIFO:
+        # a download that already has a metadata request in flight jumps the queue (see ExtractGate).
+        self.max_concurrent_extract: int = _env_int("MAX_CONCURRENT_EXTRACT", max(2, self.max_concurrent_downloads))
         self.max_jobs_per_ip: int = _env_int("MAX_JOBS_PER_IP", 25)
         self.max_filesize_mb: int = _env_int("MAX_FILESIZE_MB", 2048)
         self.max_duration_minutes: int = _env_int("MAX_DURATION_MINUTES", 240)  # 0 = unlimited

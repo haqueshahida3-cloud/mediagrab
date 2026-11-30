@@ -1,12 +1,15 @@
 # ---- MediaGrab: FastAPI + yt-dlp + FFmpeg + Deno (for YouTube JS challenges)
 FROM python:3.12-slim
 
+# MAX_CONCURRENT_EXTRACT: metadata extractions in flight at once. Keep it equal to the download slots on a
+# small instance — extraction is network-bound, so more parallelism mostly means more upstream rate-limiting.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     DATA_DIR=/data \
-    PORT=8000
+    PORT=8000 \
+    MAX_CONCURRENT_EXTRACT=3
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ffmpeg ca-certificates tini \

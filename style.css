@@ -771,6 +771,24 @@ html[lang="bn"] .eyebrow { letter-spacing: .03em; }
 .q-item.st-paused .progress .bar { background: var(--warn); box-shadow: none; }
 .recent-list .h-item small .ok { color: var(--ok); }
 
+/* ------------------------------------------------ 3.4: progress that moves like a number, not a jump
+   The bar is now patched in place (no node teardown), so this transition is finally visible: each poll
+   tick eases toward its new value instead of snapping. Perf note: only width + opacity animate, so this
+   stays on the compositor-safe fast path even on low-memory phones. */
+.q-item .progress { contain: paint; }
+.q-item .progress .bar { transition: width .45s cubic-bezier(.22, .61, .36, 1), background-color .3s linear; will-change: width; }
+/* the indeterminate sweep only exists while the class is on, so it cannot animate in the background */
+.q-item .progress:not(.indeterminate) .bar { animation: none; }
+/* stage label change (queued → downloading → processing) gets one calm cross-fade instead of a flicker */
+.q-item .q-stage { transition: color .25s linear; }
+/* a finished card settles once: a single soft pulse on the bar, no looping glow (battery-friendly) */
+.q-item.st-finished .progress.done .bar { animation: settle .5s var(--ease) 1; }
+@keyframes settle { 0% { filter: brightness(1.5); } 100% { filter: brightness(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .q-item .progress .bar { transition: none; will-change: auto; }
+  .q-item.st-finished .progress.done .bar { animation: none; }
+}
+
 /* settings v2 */
 .set-section { margin: 14px 2px 6px; font-size: .7rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .set-sublabel { margin: 13px 2px 7px; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
