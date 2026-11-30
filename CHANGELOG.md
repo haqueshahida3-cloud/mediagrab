@@ -1,5 +1,70 @@
 # Changelog
 
+## 3.1.1 — 2026-11-30
+
+Audit-driven release. Every item below was reproduced against a running instance before it was fixed,
+and each fix is pinned by a test in `test_regressions.py`.
+
+### Fixed
+
+- **`HEAD` answered `405 Method Not Allowed` on every page and API route.** Starlette only adds `HEAD`
+  to bare `Route` objects, so every `@app.get(...)` endpoint rejected it — and the `405` carried a JSON
+  *body*, which is itself invalid in a `HEAD` response. `HEAD` now runs through the `GET` path with the
+  payload stripped, so uptime monitors (`render.yaml → healthCheckPath`), link checkers, proxies and
+  CDNs see a correct `200` with `Content-Type`/`Content-Length` and zero bytes. Affects `<a download>`
+  pre-flight in Safari and any monitoring built on `HEAD`.
+- **Landing page (`/`) had no navigation below 900 px.** `style.css` hides `.nav-links` at
+  `max-width: 900px` and only the *app shell* had a hamburger, so phones and tablets lost Downloader,
+  Tools, Platforms, How-to-use and FAQ on the marketing page. Added a real mobile menu (button, sheet,
+  outside-click/Escape dismissal, `aria-expanded`, reduced-motion aware).
+- **`/tools?tool=…` deep links were ignored.** Tab routing preferred the `#hash` fallback, so a link to
+  a specific tool always landed on the Audio tab. The query now wins, the hash still works, and
+  `/tools#image` deep links are unaffected.
+- **Platform deep links did nothing.** `/platforms#instagram` did not scroll or highlight anything.
+  Platform cards are now scroll/highlight targets (and reduced-motion safe).
+- **Raw extractor text could reach users.** Errors such as `[generic] 'x' is not a valid URL` were
+  shown verbatim. They now map to a friendly `invalid_url` message.
+- **Unhandled exceptions produced an unexplained `500`.** A catch-all handler now logs to the monitor
+  (and therefore to Render's log stream) and returns the standard JSON error shape.
+
+### Changed
+
+- **Sidebar navigation rebuilt into the five requested groups** — Home, Tools, Platforms, Library,
+  More — on both desktop and mobile, with an animated active indicator. Every entry points at a route
+  that exists and is covered by `test_every_menu_destination_exists`. "Download History" opens the
+  history drawer, "Dashboard"/"MediaVault" scroll to the live dashboard, per-platform entries deep-link
+  into the platforms page. New `/dashboard` route redirects to the dashboard section.
+- **Removed the fake "Go Premium / Upgrade Now" card.** It promised features and limits that do not
+  exist and merely linked to `/contact`. The same slot now hosts the working PWA install action, which
+  already had a correct fallback for browsers without an install prompt.
+- **Production error visibility.** The in-memory error log was only readable through `/admin`, which is
+  disabled unless `ADMIN_TOKEN` is set. Failures are now mirrored to stderr as well.
+- Version bumped to `3.1.1` (it was still reporting `3.0.0`).
+
+### Added
+
+- `test_regressions.py` — 25 tests pinning the fixes above (HEAD across 15 routes, navigation groups and
+  destinations, deep links, error humanisation, image probing, version).
+- `.github/workflows/ci.yml` — the CI workflow referenced by the 2.0.0 notes but missing from the repo.
+
+### Verified
+
+- 100 tests pass (`pytest`), including the 75 pre-existing ones.
+- All 22 menu destinations return `200`.
+- Media Tools end-to-end with real FFmpeg: upload → probe → convert to MP3/M4A/WAV/FLAC/Opus → download,
+  with correct MIME types, RFC 5987 filenames and bitrate (`mp3,320000`).
+- Range requests (`206`), `inline` disposition, job cancel/retry/delete and rate limiting (`429` with
+  `Retry-After`) behave correctly.
+- SSRF guards reject loopback, link-local, `file://` and forged thumbnail signatures; oversized JSON
+  bodies get `413`.
+- Every page and every JS module loads with no console or module errors.
+
+### Known limitations (unchanged by this release)
+
+- YouTube, Facebook, Instagram, TikTok and X could **not** be exercised end-to-end: this environment has
+  no route to those hosts. Their code paths are covered by unit tests and the existing error-mapping
+  suite, but live downloads were not re-verified here.
+
 ## 2.0.0 — 2026-11-11
 
 ### Fixed (root causes found on the live site)

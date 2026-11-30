@@ -68,6 +68,27 @@ function setLang(l) {
   renderThemeMenu();
 }
 document.getElementById('lLangBtn')?.addEventListener('click', () => setLang(lang === 'bn' ? 'en' : 'bn'));
+
+/* ---------------- mobile menu ---------------- */
+const lMenuBtn = document.getElementById('lMenuBtn');
+const lMenu = document.getElementById('lMenu');
+const setMenu = (open) => {
+  if (!lMenu || !lMenuBtn) return;
+  lMenu.classList.toggle('open', open);
+  lMenu.setAttribute('aria-hidden', String(!open));
+  lMenuBtn.setAttribute('aria-expanded', String(open));
+};
+lMenuBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setMenu(!lMenu?.classList.contains('open'));
+});
+lMenu?.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
+document.addEventListener('click', (e) => {
+  if (!lMenu?.classList.contains('open')) return;
+  if (!e.target.closest('#lMenu, #lMenuBtn')) setMenu(false);
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+window.addEventListener('resize', () => { if (window.innerWidth > 900) setMenu(false); }, { passive: true });
 applyLang();
 ui.lang = lang;
 renderThemeMenu();

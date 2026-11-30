@@ -586,6 +586,7 @@ function setupPWA() {
   };
   $('#installBtn')?.addEventListener('click', install);
   $('#installBtn2')?.addEventListener('click', install);
+  $('#installBtn3')?.addEventListener('click', install);
   window.addEventListener('appinstalled', () => toast(t('pwa.done'), 'ok'));
 }
 
@@ -623,4 +624,30 @@ export function initChrome({ spa = false, onKey } = {}) {
     else if (k === 'm' && location.pathname !== '/tools') location.href = '/tools';
   });
   setupPWA();
+}
+
+/* ------------------------------------------------------------------ deep links */
+/**
+ * Honour `#hash` deep links: scroll the target into view and, for platform cards, flash it briefly.
+ * Used by /platforms#instagram and /app#dashboard so menu entries land on the right content.
+ */
+export function initDeepLinks(root = document) {
+  const jump = () => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (!id) return;
+    const el = root.getElementById(id) || root.querySelector(`[data-pf="${CSS.escape(id)}"], [name="${CSS.escape(id)}"]`);
+    if (!el) return;
+    const reduced = document.documentElement.dataset.motion === 'reduce'
+      || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    if (el.classList.contains('platform-detail') || el.hasAttribute('data-pf')) {
+      el.classList.remove('mg-flash');
+      void el.offsetWidth;           // restart the animation if the same link is used twice
+      el.classList.add('mg-flash');
+      setTimeout(() => el.classList.remove('mg-flash'), 1800);
+    }
+  };
+  // let the page paint (and lazy sections mount) before measuring scroll positions
+  requestAnimationFrame(() => setTimeout(jump, 60));
+  window.addEventListener('hashchange', jump, { passive: true });
 }

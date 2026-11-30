@@ -1,5 +1,35 @@
-{% set links = [("home", "/app", t.nav_home, "nav.downloader", "download"), ("tools", "/tools", t.nav_tools, "nav.tools", "tool"), ("platforms", "/platforms", t.nav_platforms, "nav.platforms", "grid"), ("faq", "/faq", t.nav_faq, "nav.faq", "help")] %}
-{% set more = [("about", "/about", t.about, "nav.about"), ("contact", "/contact", t.contact, "nav.contact"), ("api-docs", "/api-docs", t.api, "nav.api"), ("privacy", "/privacy", t.privacy, "nav.privacy"), ("terms", "/terms", t.terms, "nav.terms"), ("dmca", "/dmca", t.dmca, "nav.dmca")] %}
+{% set groups = [
+  ("home", "nav.groupHome", "Home", [
+    ("home", "/app", t.nav_home, "nav.downloader", "download", "Download a link"),
+    ("dashboard", "/app#dashboard", "Dashboard", "lib.dashboard", "activity", "Download statistics")
+  ]),
+  ("tools", "nav.groupTools", "Tools", [
+    ("tools", "/tools?tool=image", "Image Tools", "tl.image", "image", "Convert · resize · metadata"),
+    ("tools-video", "/tools?tool=frame", "Video Tools", "tl.frame", "film", "Frames · thumbnails"),
+    ("tools-audio", "/tools?tool=audio", "Audio Tools", "tl.audio", "music", "Video → MP3 · M4A · FLAC")
+  ]),
+  ("platforms", "nav.groupPlatforms", "Platforms", [
+    ("platforms", "/platforms#youtube", "YouTube", "nav.pfYoutube", "youtube", "Videos · Shorts · MP3"),
+    ("platforms-fb", "/platforms#facebook", "Facebook", "nav.pfFacebook", "facebook", "Videos · Reels · photos"),
+    ("platforms-ig", "/platforms#instagram", "Instagram", "nav.pfInstagram", "instagram", "Photos · Reels · carousels"),
+    ("platforms-tt", "/platforms#tiktok", "TikTok", "nav.pfTiktok", "tiktok", "No-watermark video"),
+    ("platforms-x", "/platforms#twitter", "X / Twitter", "nav.pfTwitter", "twitter", "Videos · photos")
+  ]),
+  ("library", "nav.groupLibrary", "Library", [
+    ("history", "/app?open=downloads", "Download History", "lib.history", "clock", "Everything you saved"),
+    ("dashboard2", "/app#dashboard", "MediaVault", "lib.vault", "archive", "Stats for this device")
+  ]),
+  ("more", "nav.groupMore", "More", [
+    ("how-to-use", "/how-to-use", t.nav_how, "nav.howto", "help", "3-step guide"),
+    ("faq", "/faq", t.nav_faq, "nav.faq", "message", "Answers & troubleshooting"),
+    ("about", "/about", t.about, "nav.about", "info", "Why MediaGrab exists"),
+    ("contact", "/contact", t.contact, "nav.contact", "mail", "Support & copyright"),
+    ("api-docs", "/api-docs", t.api, "nav.api", "code", "REST API reference"),
+    ("privacy", "/privacy", t.privacy, "nav.privacy", "shield", "Privacy policy"),
+    ("terms", "/terms", t.terms, "nav.terms", "file", "Terms of service"),
+    ("dmca", "/dmca", t.dmca, "nav.dmca", "lock", "Copyright requests")
+  ])
+] %}
 <aside class="side-nav" id="sideNav" aria-label="Primary navigation">
   <a class="logo side-logo" href="/" aria-label="{{ app_name }} — home">
     <span class="logo-mark"><i data-icon="logo"></i></span>
@@ -8,20 +38,23 @@
 
   <nav class="side-links" aria-label="Main">
     <a href="/" class="side-link side-link-home"><i data-icon="home"></i><span data-i18n="nav.home">Home</span></a>
-    {% for k, href, label, i18n, icon_name in links %}<a href="{{ href }}" class="side-link{% if key == k %} active{% endif %}"{% if key == k %} aria-current="page"{% endif %} data-i18n="{{ i18n }}"><i data-icon="{{ icon_name }}"></i><span>{{ label }}</span></a>{% endfor %}
-    <details class="side-more">
-      <summary class="side-link"><i data-icon="list"></i><span data-i18n="nav.more">{{ t.nav_more }}</span><i data-icon="chevron-down" class="side-more-caret"></i></summary>
-      <div class="side-more-panel">
-        {% for k, href, label, i18n in more %}<a href="{{ href }}"{% if key == k %} aria-current="page"{% endif %} data-i18n="{{ i18n }}">{{ label }}</a>{% endfor %}
-      </div>
-    </details>
+    {% for gid, gkey, glabel, items in groups %}
+    <div class="side-group" data-group="{{ gid }}">
+      <span class="side-group-label" data-i18n="{{ gkey }}">{{ glabel }}</span>
+      {% for k, href, label, i18n, icon_name, hint in items %}
+      <a href="{{ href }}" class="side-link{% if key == k %} active{% endif %}"{% if key == k %} aria-current="page"{% endif %} data-i18n-title="{{ hint }}" title="{{ hint }}">
+        <i data-icon="{{ icon_name }}"></i><span data-i18n="{{ i18n }}">{{ label }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endfor %}
   </nav>
 
   <div class="go-premium">
-    <span class="gp-crown"><i data-icon="crown"></i></span>
-    <b data-i18n="nav.premiumTitle">Go Premium</b>
-    <p data-i18n="nav.premiumBody">Unlock more features and remove limits.</p>
-    <a class="btn btn-primary gp-btn" href="/contact"><span data-i18n="nav.premiumBtn">Upgrade Now</span><i data-icon="arrow-right"></i></a>
+    <span class="gp-crown"><i data-icon="smartphone"></i></span>
+    <b data-i18n="nav.installTitle">Install MediaGrab</b>
+    <p data-i18n="nav.installBody">Add it to your home screen and share links straight from other apps.</p>
+    <button class="btn btn-primary gp-btn" type="button" id="installBtn3"><span data-i18n="nav.installBtn">Install app</span><i data-icon="download"></i></button>
   </div>
 
   <div class="side-bottom">
@@ -53,8 +86,9 @@
     <div class="mm-head"><a class="logo" href="/"><span class="logo-mark"><i data-icon="logo"></i></span><span class="logo-text">Media<b>Grab</b></span></a>
       <button class="icon-btn" type="button" data-close-menu aria-label="Close"><i data-icon="x"></i></button></div>
     <a href="/"><i data-icon="home"></i><span data-i18n="nav.home">Home</span></a>
-    {% for k, href, label, i18n, icon_name in links %}<a href="{{ href }}"{% if key == k %} class="active"{% endif %}><i data-icon="{{ icon_name }}"></i><span data-i18n="{{ i18n }}">{{ label }}</span></a>{% endfor %}
-    <div class="mm-group" data-i18n="nav.more">{{ t.nav_more }}</div>
-    {% for k, href, label, i18n in more %}<a href="{{ href }}"{% if key == k %} class="active"{% endif %}><span data-i18n="{{ i18n }}">{{ label }}</span></a>{% endfor %}
+    {% for gid, gkey, glabel, items in groups %}
+    <div class="mm-group" data-i18n="{{ gkey }}">{{ glabel }}</div>
+    {% for k, href, label, i18n, icon_name, hint in items %}<a href="{{ href }}"{% if key == k %} class="active"{% endif %}><i data-icon="{{ icon_name }}"></i><span data-i18n="{{ i18n }}">{{ label }}</span></a>{% endfor %}
+    {% endfor %}
   </nav>
 </div>

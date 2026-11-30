@@ -4,7 +4,7 @@
 {% set Y = "✓" %}
 {% block main %}
 {{ m.page_hero("সমর্থিত প্ল্যাটফর্ম" if bn else "Supported platforms", "প্রতিটি প্ল্যাটফর্ম থেকে ঠিক কী কী ডাউনলোড করা যায়।" if bn else "Exactly what you can download from each platform — no exaggeration.") }}
-<section class="container page-body" style="padding-top:6px">
+<section class="container page-body" id="platform-list" style="padding-top:6px">
   {% set plats = [
     ("youtube", "YouTube", "8K", "Videos, Shorts, music & full playlists — subtitles, chapters, SponsorBlock and trim.", "ভিডিও, শর্টস, মিউজিক ও পুরো প্লেলিস্ট — সাবটাইটেল, চ্যাপ্টার, SponsorBlock ও ট্রিম।", ["Videos & Shorts", "Playlists & batch", "MP3 / M4A / FLAC", "Thumbnails"]),
     ("facebook", "Facebook", "1080p", "Public videos, Reels and Watch in HD, plus post & album photos.", "পাবলিক ভিডিও, রিলস ও Watch HD-তে, সাথে পোস্ট ও অ্যালবামের ছবি।", ["Videos & Reels", "Watch videos", "Post & album photos", "MP3 audio"]),

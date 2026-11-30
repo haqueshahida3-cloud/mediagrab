@@ -1455,3 +1455,33 @@ html[lang="bn"] .page-home .hero-title { letter-spacing: -.01em; line-height: 1.
 .topbar.scrolled { background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 92%, transparent), color-mix(in srgb, var(--bg) 74%, transparent)); }
 /* reference hero: the monolith is the hero artwork — the old floating brand orbs would sit on the left-aligned copy */
 .page-home .hero-orbs { display: none; }
+
+/* deep-link highlight for /platforms#<platform> and in-page anchors */
+.platform-detail.mg-flash { animation: mg-flash 1.6s var(--ease) 1; }
+@keyframes mg-flash {
+  0%, 100% { box-shadow: none; }
+  25% { box-shadow: 0 0 0 2px var(--accent, #b06ab3), 0 18px 50px -18px rgba(176, 106, 179, .6); }
+}
+[data-motion="reduce"] .platform-detail.mg-flash { animation: none; box-shadow: 0 0 0 2px var(--accent, #b06ab3); }
+
+/* ---------- grouped sidebar navigation (Home / Tools / Platforms / Library / More) ---------- */
+.side-group { display: grid; gap: 5px; }
+.side-group + .side-group { margin-top: 10px; }
+.side-group-label {
+  padding: 6px 16px 2px; font-size: .68rem; font-weight: 700; letter-spacing: .13em;
+  text-transform: uppercase; color: var(--muted); opacity: .85;
+}
+.side-group .side-link { min-height: 42px; font-size: .91rem; }
+.side-group .side-link::after {
+  content: ""; margin-left: auto; width: 5px; height: 5px; border-radius: 50%;
+  background: currentColor; opacity: 0; transition: opacity .2s var(--ease);
+}
+.side-group .side-link.active::after { opacity: .9; }
+@media (max-width: 980px) {
+  /* the sidebar collapses to a drawer on tablets/phones: keep the groups readable inside it */
+  .side-group + .side-group { margin-top: 6px; }
+  .side-group-label { font-size: .66rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .side-group .side-link::after { transition: none; }
+}

@@ -5,6 +5,7 @@ and no IP addresses are stored — everything disappears on restart.
 """
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
@@ -15,6 +16,8 @@ from collections import Counter, deque
 from pathlib import Path
 
 from .config import settings
+
+log = logging.getLogger("mediagrab.monitor")
 
 
 def _read(path: str) -> str:
@@ -68,6 +71,11 @@ class Monitor:
             "url": _redact_url(url),
             "details": [re.sub(r"\s+", " ", d)[:300] for d in (details or [])][-6:],
         }
+        # The in-memory log is only visible through the admin dashboard (which is disabled unless
+        # ADMIN_TOKEN is set). Mirror it to stderr so Render's log stream captures real failures —
+        # this is how a production incident is diagnosed without shell access to the container.
+        log.warning("[%s/%s] %s: %s%s", entry["area"], entry["platform"], entry["code"], entry["message"],
+                    f" ({entry['url']})" if entry.get("url") else "")
         with self.lock:
             self.errors.appendleft(entry)
 

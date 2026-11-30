@@ -46,3 +46,30 @@
   .l-cta { padding: 36px 22px; }
   .l-nav-cta span { display: none; }
 }
+
+/* ---------- mobile navigation (the desktop links are hidden below 900px, so this replaces them) ---------- */
+.l-menu-btn { display: none; }
+.l-menu {
+  display: none; position: absolute; left: 12px; right: 12px; top: calc(100% + 8px);
+  padding: 10px; border-radius: 20px; z-index: 40;
+  background: var(--surface-2, #14101f); border: 1px solid var(--border, #2a2440);
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .7);
+}
+.l-menu.open { display: grid; gap: 2px; animation: l-menu-in .18s var(--ease, ease-out) both; }
+.l-menu a {
+  padding: 13px 16px; border-radius: 14px; font-weight: 600; color: var(--text, #fff);
+  text-decoration: none; display: flex; align-items: center; min-height: 46px;
+}
+.l-menu a:hover, .l-menu a:focus-visible { background: var(--surface-3, #1f1930); }
+.l-menu-btn[aria-expanded="true"] svg { transform: rotate(90deg); }
+.l-menu-btn svg { transition: transform .2s var(--ease, ease-out); }
+@keyframes l-menu-in { from { opacity: 0; transform: translateY(-6px) scale(.99); } to { opacity: 1; transform: none; } }
+@media (max-width: 900px) {
+  .l-menu-btn { display: inline-grid; }
+  .nav-inner { position: relative; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .l-menu.open { animation: none; }
+  .l-menu-btn svg { transition: none; }
+}
+

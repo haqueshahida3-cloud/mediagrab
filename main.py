@@ -126,6 +126,19 @@ async def http_error_handler(request: Request, exc: StarletteHTTPException):
                         status_code=exc.status_code, headers=getattr(exc, "headers", None))
 
 
+@app.exception_handler(Exception)
+async def unhandled_error_handler(request: Request, exc: Exception):
+    """Last line of defence: log the failure for operators and answer with the JSON error shape.
+
+    Without this, an unexpected exception leaves a bare 500 that the UI cannot explain and that
+    leaves nothing in the Render log stream beyond an ASGI traceback.
+    """
+    monitor.error("request", request.url.path, "unhandled", f"{type(exc).__name__}: {exc}",
+                  request.url.path, [repr(exc)[:300]])
+    return JSONResponse({"error": "Something went wrong on our side. Please try again in a moment.",
+                         "code": "server_error"}, status_code=500)
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(_: Request, exc: RequestValidationError):
     first = (exc.errors() or [{}])[0]
@@ -547,4 +560,33 @@ app.include_router(pages.router)
 
 
 app.mount("/static", StaticFiles(directory=settings.static_dir), name="static")
+
+
+def _enable_head() -> None:
+    """Allow `HEAD` on every GET route.
+
+    Starlette adds HEAD automatically only for bare `Route` objects, not for FastAPI `APIRoute`s, so
+    HEAD used to answer 405 on every page and API endpoint (health checks, link checkers and HTTP
+    clients built on HEAD). Registering it keeps HEAD cheap: `FileResponse`/`StreamingResponse` send
+    headers only, so a HEAD on a multi-gigabyte download never reads the file.
+    """
+    def walk(routes) -> None:
+        for route in routes:
+            methods = getattr(route, "methods", None)
+            if methods and "GET" in methods:
+                methods.add("HEAD")
+            children = getattr(route, "routes", None)
+            if children:
+                walk(children)
+                continue
+            # FastAPI >= 0.116 keeps `include_router` routes inside an ``_IncludedRouter`` wrapper
+            router = getattr(route, "original_router", None) or getattr(route, "router", None)
+            inner = getattr(router, "routes", None) if router is not None else None
+            if inner:
+                walk(inner)
+
+    walk(app.routes)
+
+
+_enable_head()
 monitor.count("boot")

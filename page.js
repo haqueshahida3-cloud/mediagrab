@@ -1,7 +1,8 @@
 // Content pages (About, FAQ, legal, API docs…): shared chrome + small enhancements.
-import { initChrome, $$, icon, toast, t } from './core.js';
+import { initChrome, initDeepLinks, $$, icon, toast, t } from './core.js';
 
 initChrome();
+initDeepLinks();
 
 // copy buttons on code samples (API docs)
 $$('.prose pre').forEach((pre) => {
