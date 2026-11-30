@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FFmpeg (output verification + Media Tools)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Reproduce the container's flat-upload layout
+        run: python unflatten.py
+
+      - name: Run the test suite
+        run: python -m pytest -q
+
+      - name: Byte-compile every module
+        run: python -m compileall -q app
+
+  assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Reproduce the flat-upload layout
+        run: python unflatten.py
+
+      - name: Every static asset referenced by the templates must exist
+        run: |
+          python - <<'PY'
+          import pathlib, re, sys
+          root = pathlib.Path(".")
+          missing = []
+          files = list((root / "templates").rglob("*.html")) + [root / "static/landing/index.html"]
+          for f in files:
+              text = f.read_text()
+              for url in re.findall(r'(?:href|src)="(/static/[^"?]+)', text):
+                  if not (root / url.lstrip("/")).is_file():
+                      missing.append(f"{f}: {url}")
+          # every icon name used by a template must exist in the icon set
+          icons = (root / "static/js/icons.js").read_text()
+          known = set(re.findall(r"^\s{2}'?([A-Za-z0-9_-]+)'?:\s*['\"<]", icons, re.M))
+          for f in files:
+              for name in re.findall(r'data-icon="([^"{}]+)"', f.read_text()):
+                  if name not in known:
+                      missing.append(f"{f}: unknown icon '{name}'")
+          if missing:
+              print("\n".join(missing)); sys.exit(1)
+          print(f"checked {len(files)} templates — all assets and icons resolve")
+          PY

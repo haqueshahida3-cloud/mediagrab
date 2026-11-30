@@ -431,7 +431,9 @@ function initMeta() {
 initChrome();
 api('/api/config').then((c) => { config = c; }).catch(() => {}).finally(() => {
   $$('.tools-tabs [data-tool]').forEach((b) => b.addEventListener('click', () => showTool(b.dataset.tool)));
-  showTool((location.hash || '#audio').slice(1));
+  // deep link: /tools#image (tabs) or /tools?tool=image (menu entries) — the query wins when both are present
+  const wantedTool = new URLSearchParams(location.search).get('tool') || (location.hash || '').slice(1) || 'audio';
+  showTool(wantedTool);
   hydrateIcons();
 });
 window.addEventListener('hashchange', () => showTool(location.hash.slice(1)));

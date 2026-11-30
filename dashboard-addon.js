@@ -114,10 +114,11 @@
 
   /* ------------------------------------------------ markup */
   const root = document.createElement('section'); root.id = 'mgDashAddon'; root.className = 'mgda container';
+  root.setAttribute('aria-labelledby', 'mgdaTitle');
   const card = (key, icon, tone) => `<article class="mgda-card" data-card="${key}" data-tone="${tone}"><span class="mgda-ic">${ic(icon)}</span><small data-l="${key}"></small><strong id="mgda${key[0].toUpperCase() + key.slice(1)}">0</strong><span class="mgda-card-sub" data-l="${key}D"></span></article>`;
   root.innerHTML = `
   <div class="mgda-head">
-    <div><h2 data-l="title"></h2><p data-l="sub"></p></div>
+    <div><h2 id="mgdaTitle" data-l="title"></h2><p data-l="sub"></p></div>
     <div class="mgda-actions">
       <span class="mgda-live"><span></span><span data-l="live"></span></span>
       <button class="mgda-btn mgda-icon-btn" id="mgdaRefresh" type="button" aria-label="Refresh">${ic('refresh')}<span class="hide-tiny" data-l="refresh"></span></button>

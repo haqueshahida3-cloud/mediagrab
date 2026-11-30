@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from fastapi import Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
 from . import botguard
 from .config import settings
@@ -52,6 +52,25 @@ def csp(https: bool) -> str:
     return "; ".join(parts)
 
 
+def _head_safe(response) -> Response:
+    """Rebuild a response as a body-less HEAD response, keeping status, Content-Type and Content-Length."""
+    if not isinstance(response, (Response, StreamingResponse, FileResponse)):
+        return response
+    try:
+        length = response.headers.get("content-length") or str(len(response.body))
+    except (AttributeError, TypeError):
+        length = response.headers.get("content-length")
+    out = Response(status_code=response.status_code, media_type=None)
+    out.raw_headers = [
+        (k, v) for k, v in response.raw_headers
+        if k.lower() not in (b"content-length", b"transfer-encoding")
+    ]
+    if length:
+        out.raw_headers.append((b"content-length", str(length).encode("latin-1")))
+    out.body = b""  # HTTP: a HEAD response never carries a payload
+    return out
+
+
 async def security_middleware(request: Request, call_next):
     path = request.url.path
     # 1) Optional HTTPS redirect — only when the proxy explicitly says the request came over plain HTTP
@@ -75,7 +94,14 @@ async def security_middleware(request: Request, call_next):
     if botguard.blocks(request):
         return botguard.blocked_response()
 
+    # Starlette only adds HEAD to a route's allowed methods (bare `Route` objects), so GET-only endpoints
+    # answered HEAD with 405 — and a 405 carries a JSON body, which is itself invalid for HEAD. `HEAD` is
+    # registered on every GET route at startup (see `main.HEAD_READY`), so the endpoint runs normally and
+    # `FileResponse`/`StreamingResponse` send headers only — the file is never read. `_head_safe` then
+    # guarantees no payload for plain `Response` objects. Uptime monitors, proxies and CDNs rely on this.
     response = await call_next(request)
+    if request.method == "HEAD":
+        response = _head_safe(response)
 
     h = response.headers
     h.setdefault("X-Content-Type-Options", "nosniff")

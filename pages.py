@@ -183,7 +183,14 @@ async def landing_alias():
 
 @router.get("/app")
 async def home(request: Request):
+    # The download dashboard lives inside the app shell (scroll target) — one canonical URL, no duplicate page.
     return render(request, "index.html", "home")
+
+
+@router.get("/dashboard")
+async def dashboard_alias():
+    """Stable alias for the dashboard section of the app shell."""
+    return RedirectResponse("/app#dashboard", status_code=301)
 
 
 @router.get("/tools")
