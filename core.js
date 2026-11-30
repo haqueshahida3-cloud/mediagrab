@@ -254,7 +254,7 @@ export const ACCENTS = {
   mono: ['#64748b', '#94a3b8', '#cbd5e1'],
 };
 export const BACKGROUNDS = ['aurora', 'mesh', 'grid', 'solid', 'image'];
-const THEME_COLORS = { light: '#f6f2f6', dark: '#07050a', amoled: '#000000', gray: '#15131a' };
+const THEME_COLORS = { light: '#f6f2f6', dark: '#05000f', amoled: '#000000', gray: '#15131a' };
 const media = window.matchMedia('(prefers-color-scheme: light)');
 
 export const themePref = () => store.raw('theme') || 'system';
@@ -600,6 +600,8 @@ export function initChrome({ spa = false, onKey } = {}) {
   if (bgPref() === 'image') loadBgImage();
 
   $('#langBtn')?.addEventListener('click', () => setLang(ui.lang === 'bn' ? 'en' : 'bn'));
+  $('#sideLightBtn')?.addEventListener('click', () => setTheme('light'));
+  $('#sideDarkBtn')?.addEventListener('click', () => setTheme('dark'));
 
   const mm = $('#mobileMenu'), mb = $('#menuBtn');
   const setMenu = (open) => { mm?.classList.toggle('open', open); mm?.setAttribute('aria-hidden', String(!open)); mb?.setAttribute('aria-expanded', String(open)); };

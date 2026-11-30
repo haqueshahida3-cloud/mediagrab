@@ -2,7 +2,8 @@
    All numbers come from real data: the existing /api/jobs endpoint + this device's download
    records (localStorage). Nothing is simulated. Polling pauses while the tab is hidden. */
 (() => {
-  if (document.body.dataset.page !== 'home' || document.getElementById('mgDashAddon')) return;
+  const isHome = document.body.dataset.page === 'home';
+  if (document.getElementById('mgDashAddon')) return;
   const $ = (s, r = document) => r.querySelector(s);
   const store = (k, d) => { try { return JSON.parse(localStorage.getItem('mg.' + k)) ?? d; } catch { return d; } };
   const setStore = (k, v) => { try { localStorage.setItem('mg.' + k, JSON.stringify(v)); } catch {} };
@@ -14,11 +15,11 @@
   /* ------------------------------------------------ i18n (EN / BN) */
   const L = {
     en: {
-      eyebrow: 'MEDIA GRAB · LIVE', title: 'Download Dashboard', sub: 'Activity and download stats in one place.',
-      refresh: 'Refresh', customize: 'Customize',
-      active: 'Active downloads', activeD: 'Currently processing', queue: 'Download queue', queueD: 'Waiting or paused',
-      completed: 'Completed', completedD: 'Recent saved media', failed: 'Failed', failedD: 'Needs attention',
-      files: 'Total downloaded files', filesD: 'Saved download records', bytes: 'Data downloaded', bytesD: 'Estimated from available records',
+      eyebrow: 'DOWNLOAD DASHBOARD', title: 'Download Dashboard', sub: 'Track your downloads in real-time.',
+      refresh: 'Refresh', customize: 'Customize', live: 'Live',
+      active: 'Active downloads', activeD: 'Downloaded now', queue: 'In queue', queueD: 'Waiting to start',
+      completed: 'Completed', completedD: 'Recently finished', failed: 'Failed', failedD: 'Needs attention',
+      files: 'Total downloaded files', filesD: 'saved download records', bytes: 'Data downloaded', bytesD: 'Estimated from available records',
       speed: 'Download speed', speedD: 'Live transfer rate', activity: 'Recent activity', activityD: 'Latest download events',
       openHistory: 'Open history', noActivity: 'No activity yet', noActivityD: 'Paste a media link to start your first download.',
       noActive: 'No active downloads', noActiveD: 'Queued items will appear here.', downloads: 'Downloads',
@@ -26,17 +27,17 @@
       accent: 'Accent color', sound: 'Sound effects', mobileNav: 'Show mobile navigation',
       cmdPlaceholder: 'Search commands… (Esc to close)', noCmds: 'No commands found',
       cmdFocus: 'Focus link box', cmdFocusD: 'Jump to download input', cmdOpen: 'Open downloads', cmdOpenD: 'Show download queue',
-      cmdTools: 'Open tools', cmdToolsD: 'Browse Media Tools', cmdSettings: 'Dashboard settings', cmdSettingsD: 'Customize dashboard',
+      cmdTools: 'Open tools', cmdToolsD: 'Browse Media Tools', cmdOpenApp: 'Open Downloader', cmdOpenAppD: 'Paste and fetch media', cmdPlatforms: 'Browse platforms', cmdPlatformsD: 'See every supported site', cmdSettings: 'Dashboard settings', cmdSettingsD: 'Customize dashboard',
       cmdRefresh: 'Refresh dashboard', cmdRefreshD: 'Update live statistics', cmdMini: 'Toggle mini downloads', cmdMiniD: 'Show/hide floating panel',
       navDash: 'Dashboard', navGrab: 'Grab', navTools: 'Tools', navDownloads: 'Downloads',
       justNow: 'just now', mAgo: 'm ago', hAgo: 'h ago', dAgo: 'd ago', linkOpened: 'Link opened', downloaded: 'Downloaded', failedT: 'Failed', media: 'Media', activityW: 'Activity',
     },
     bn: {
-      eyebrow: 'মিডিয়া গ্র্যাব · লাইভ', title: 'ডাউনলোড ড্যাশবোর্ড', sub: 'অ্যাক্টিভিটি ও ডাউনলোড পরিসংখ্যান এক জায়গায়।',
-      refresh: 'রিফ্রেশ', customize: 'কাস্টমাইজ',
-      active: 'সক্রিয় ডাউনলোড', activeD: 'এখন প্রসেস হচ্ছে', queue: 'ডাউনলোড সারি', queueD: 'অপেক্ষমাণ বা পজ করা',
-      completed: 'সম্পন্ন', completedD: 'সম্প্রতি সেভ করা মিডিয়া', failed: 'ব্যর্থ', failedD: 'মনোযোগ প্রয়োজন',
-      files: 'মোট ডাউনলোড ফাইল', filesD: 'সেভ করা ডাউনলোড রেকর্ড', bytes: 'ডাউনলোড করা ডেটা', bytesD: 'উপলব্ধ রেকর্ড থেকে অনুমান',
+      eyebrow: 'ডাউনলোড ড্যাশবোর্ড', title: 'ডাউনলোড ড্যাশবোর্ড', sub: 'আপনার ডাউনলোড লাইভ ট্র্যাক করুন।',
+      refresh: 'রিফ্রেশ', customize: 'কাস্টমাইজ', live: 'লাইভ',
+      active: 'সক্রিয় ডাউনলোড', activeD: 'এখন চলছে', queue: 'সারিতে আছে', queueD: 'শুরুর অপেক্ষায়',
+      completed: 'সম্পন্ন', completedD: 'সম্প্রতি শেষ হয়েছে', failed: 'ব্যর্থ', failedD: 'মনোযোগ প্রয়োজন',
+      files: 'মোট ডাউনলোড ফাইল', filesD: 'টি ডাউনলোড রেকর্ড', bytes: 'ডাউনলোড করা ডেটা', bytesD: 'উপলব্ধ রেকর্ড থেকে অনুমান',
       speed: 'ডাউনলোড গতি', speedD: 'লাইভ ট্রান্সফার রেট', activity: 'সাম্প্রতিক অ্যাক্টিভিটি', activityD: 'সর্বশেষ ডাউনলোড ইভেন্ট',
       openHistory: 'হিস্ট্রি খুলুন', noActivity: 'এখনো কোনো অ্যাক্টিভিটি নেই', noActivityD: 'প্রথম ডাউনলোড শুরু করতে একটি মিডিয়া লিংক পেস্ট করুন।',
       noActive: 'কোনো সক্রিয় ডাউনলোড নেই', noActiveD: 'সারিতে থাকা আইটেম এখানে দেখাবে।', downloads: 'ডাউনলোড',
@@ -44,7 +45,7 @@
       accent: 'অ্যাকসেন্ট রং', sound: 'সাউন্ড ইফেক্ট', mobileNav: 'মোবাইল নেভিগেশন দেখান',
       cmdPlaceholder: 'কমান্ড খুঁজুন… (Esc দিয়ে বন্ধ)', noCmds: 'কোনো কমান্ড পাওয়া যায়নি',
       cmdFocus: 'লিংক বক্সে যান', cmdFocusD: 'ডাউনলোড ইনপুটে যান', cmdOpen: 'ডাউনলোড খুলুন', cmdOpenD: 'ডাউনলোড সারি দেখুন',
-      cmdTools: 'টুলস খুলুন', cmdToolsD: 'মিডিয়া টুলস দেখুন', cmdSettings: 'ড্যাশবোর্ড সেটিংস', cmdSettingsD: 'ড্যাশবোর্ড কাস্টমাইজ',
+      cmdTools: 'টুলস খুলুন', cmdToolsD: 'মিডিয়া টুলস দেখুন', cmdOpenApp: 'ডাউনলোডার খুলুন', cmdOpenAppD: 'মিডিয়া লিংক পেস্ট করে ফেচ করুন', cmdPlatforms: 'প্ল্যাটফর্ম দেখুন', cmdPlatformsD: 'সমর্থিত সব সাইট এক জায়গায়', cmdSettings: 'ড্যাশবোর্ড সেটিংস', cmdSettingsD: 'ড্যাশবোর্ড কাস্টমাইজ',
       cmdRefresh: 'ড্যাশবোর্ড রিফ্রেশ', cmdRefreshD: 'লাইভ পরিসংখ্যান হালনাগাদ', cmdMini: 'মিনি ডাউনলোড টগল', cmdMiniD: 'ভাসমান প্যানেল দেখান/লুকান',
       navDash: 'ড্যাশবোর্ড', navGrab: 'গ্র্যাব', navTools: 'টুলস', navDownloads: 'ডাউনলোড',
       justNow: 'এইমাত্র', mAgo: ' মি আগে', hAgo: ' ঘ আগে', dAgo: ' দি আগে', linkOpened: 'লিংক খোলা হয়েছে', downloaded: 'ডাউনলোড', failedT: 'ব্যর্থ', media: 'মিডিয়া', activityW: 'অ্যাক্টিভিটি',
@@ -75,20 +76,58 @@
   };
   const ic = (n, cls = '') => `<svg class="mgda-svg ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || IC.activity}</svg>`;
 
+  /* ------------------------------------------------ shared command palette (all pages; powers Ctrl+K / top search) */
+  const homeActions = {};
+  const palette = document.createElement('div'); palette.id = 'mgdaPalette'; palette.className = 'mgda-palette hidden';
+  palette.innerHTML = `<div class="mgda-palette-box"><input id="mgdaCmdInput" autocomplete="off" aria-label="Command search"><div id="mgdaCmdList"></div></div>`;
+  document.body.append(palette);
+  const commands = [
+    ['cmdOpenApp', 'cmdOpenAppD', () => { if (document.querySelector('#urlInput')) document.querySelector('#urlInput').focus(); else location.href = '/app'; }],
+    ['cmdOpen', 'cmdOpenD', () => { const btn = document.querySelector('#queueBtn'); btn ? btn.click() : (location.href = '/app'); }],
+    ['cmdTools', 'cmdToolsD', () => { location.href = '/tools'; }],
+    ['cmdPlatforms', 'cmdPlatformsD', () => { location.href = '/platforms'; }],
+    ['cmdFocus', 'cmdFocusD', () => { if (document.querySelector('#urlInput')) document.querySelector('#urlInput').focus(); else location.href = '/app'; }],
+    ...(isHome ? [
+      ['cmdSettings', 'cmdSettingsD', () => homeActions.openSettings?.()],
+      ['cmdRefresh', 'cmdRefreshD', () => homeActions.refresh?.()],
+      ['cmdMini', 'cmdMiniD', () => homeActions.toggleMini?.()],
+    ] : []),
+  ];
+  function openPalette() { palette.classList.remove('hidden'); const input = document.getElementById('mgdaCmdInput'); input.value = ''; input.placeholder = t('cmdPlaceholder'); drawCommands(''); input.focus(); }
+  function drawCommands(q) {
+    const list = document.getElementById('mgdaCmdList');
+    const items = commands.filter(c => (t(c[0]) + ' ' + t(c[1])).toLowerCase().includes(q.toLowerCase()));
+    list.innerHTML = items.map((c, i) => `<button class="mgda-command" data-command="${i}" type="button"><b>${esc(t(c[0]))}</b><small>${esc(t(c[1]))}</small></button>`).join('') || `<p class="mgda-empty">${esc(t('noCmds'))}</p>`;
+    list.querySelectorAll('[data-command]').forEach(b => b.onclick = () => { const c = items[+b.dataset.command]; palette.classList.add('hidden'); c[2](); });
+  }
+  document.getElementById('mgdaCmdInput').addEventListener('input', e => drawCommands(e.target.value));
+  palette.addEventListener('click', e => { if (e.target === palette) palette.classList.add('hidden'); });
+  document.getElementById('globalSearchBtn')?.addEventListener('click', openPalette);
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
+    if (e.key === 'Escape') palette.classList.add('hidden');
+    if (palette.classList.contains('hidden')) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); document.querySelector('#mgdaCmdList button')?.focus(); }
+    if (e.key === 'Enter' && document.activeElement === document.getElementById('mgdaCmdInput')) document.querySelector('#mgdaCmdList button')?.click();
+  });
+  if (!isHome) return;
+
   /* ------------------------------------------------ markup */
   const root = document.createElement('section'); root.id = 'mgDashAddon'; root.className = 'mgda container';
   const card = (key, icon, tone) => `<article class="mgda-card" data-card="${key}" data-tone="${tone}"><span class="mgda-ic">${ic(icon)}</span><small data-l="${key}"></small><strong id="mgda${key[0].toUpperCase() + key.slice(1)}">0</strong><span class="mgda-card-sub" data-l="${key}D"></span></article>`;
   root.innerHTML = `
   <div class="mgda-head">
-    <div><span class="mgda-eyebrow" data-l="eyebrow"></span><h2 data-l="title"></h2><p data-l="sub"></p></div>
+    <div><h2 data-l="title"></h2><p data-l="sub"></p></div>
     <div class="mgda-actions">
-      <button class="mgda-btn" id="mgdaRefresh" type="button">${ic('refresh')}<span data-l="refresh"></span></button>
+      <span class="mgda-live"><span></span><span data-l="live"></span></span>
+      <button class="mgda-btn mgda-icon-btn" id="mgdaRefresh" type="button" aria-label="Refresh">${ic('refresh')}<span class="hide-tiny" data-l="refresh"></span></button>
       <button class="mgda-btn" id="mgdaCustomize" type="button">${ic('sliders')}<span data-l="customize"></span></button>
     </div>
   </div>
   <div class="mgda-grid" id="mgdaCards">
     ${card('active', 'activity', 'info')}${card('queue', 'clock', 'warn')}${card('completed', 'check', 'ok')}
-    ${card('failed', 'alert', 'err')}${card('files', 'file', 'a1')}${card('bytes', 'database', 'a2')}
+    ${card('failed', 'alert', 'err')}
+    <article class="mgda-card mgda-card-bytes" data-card="bytes" data-tone="a2"><span class="mgda-ic">${ic('database')}</span><small data-l="bytes"></small><strong id="mgdaBytes">0</strong><span class="mgda-card-sub mgda-files-line"><b id="mgdaFilesMini">0</b> <span data-l="filesD"></span></span></article>
   </div>
   <div class="mgda-panels">
     <article class="mgda-panel" data-panel="speed">
@@ -107,17 +146,13 @@
   recentPanel.innerHTML = `<button id="mgdaMiniToggle" class="mgda-mini-toggle" type="button">${ic('download')}<span data-l="downloads"></span><b id="mgdaMiniCount">0</b></button><div id="mgdaMiniBody" class="mgda-mini-body"></div>`;
   document.body.append(recentPanel);
 
-  const palette = document.createElement('div'); palette.id = 'mgdaPalette'; palette.className = 'mgda-palette hidden';
-  palette.innerHTML = `<div class="mgda-palette-box"><input id="mgdaCmdInput" autocomplete="off"><div id="mgdaCmdList"></div></div>`;
-  document.body.append(palette);
-
   const modal = document.createElement('div'); modal.id = 'mgdaSettings'; modal.className = 'mgda-settings hidden';
   modal.innerHTML = `<div class="mgda-settings-box"><div class="mgda-panel-head"><b data-l="settings"></b><button id="mgdaSettingsClose" class="mgda-btn" type="button" aria-label="Close">✕</button></div><p data-l="settingsD"></p><div id="mgdaSettingsOptions"></div><label class="mgda-setting-row"><span data-l="accent"></span><input type="color" id="mgdaAccent" value="#a855f7"></label><label class="mgda-setting-row"><span data-l="sound"></span><input type="checkbox" id="mgdaSound"></label><label class="mgda-setting-row"><span data-l="mobileNav"></span><input type="checkbox" id="mgdaMobileNav" checked></label></div>`;
   document.body.append(modal);
 
   /* ------------------------------------------------ settings */
   const settings = Object.assign({ hiddenCards: [], accent: '#a855f7', sounds: false, mobileNav: true }, store('mgda-settings', {}));
-  const cardKeys = ['active', 'queue', 'completed', 'failed', 'files', 'bytes'];
+  const cardKeys = ['active', 'queue', 'completed', 'failed', 'bytes'];
   const options = $('#mgdaSettingsOptions');
   function renderOptions() { options.innerHTML = cardKeys.map(k => `<label class="mgda-setting-row"><span data-l="${k}"></span><input type="checkbox" data-card-toggle="${k}" ${settings.hiddenCards.includes(k) ? '' : 'checked'}></label>`).join(''); applyL(options); }
   function applySettings() {
@@ -131,7 +166,8 @@
   $('#mgdaAccent').addEventListener('input', e => { settings.accent = e.target.value; setStore('mgda-settings', settings); applySettings(); });
   $('#mgdaSound').addEventListener('change', e => { settings.sounds = e.target.checked; setStore('mgda-settings', settings); });
   $('#mgdaMobileNav').addEventListener('change', e => { settings.mobileNav = e.target.checked; setStore('mgda-settings', settings); applySettings(); });
-  $('#mgdaCustomize').onclick = () => modal.classList.remove('hidden');
+  homeActions.openSettings = () => modal.classList.remove('hidden');
+  $('#mgdaCustomize').onclick = homeActions.openSettings;
   $('#mgdaSettingsClose').onclick = () => modal.classList.add('hidden');
   modal.addEventListener('click', e => { if (e.target === modal) modal.classList.add('hidden'); });
 
@@ -176,7 +212,8 @@
     speedSamples.push(speed); if (speedSamples.length > 32) speedSamples.shift();
     setNum($('#mgdaActive'), active.length); setNum($('#mgdaQueue'), queued.length);
     setNum($('#mgdaCompleted'), done.length); setNum($('#mgdaFailed'), failed.length);
-    setNum($('#mgdaFiles'), totalFiles); setNum($('#mgdaBytes'), totalBytes, v => loc(fmtBytes(v)));
+    const filesMini = $('#mgdaFilesMini'); if (filesMini) filesMini.textContent = loc(totalFiles);
+    setNum($('#mgdaBytes'), totalBytes, v => loc(fmtBytes(v)));
     $('#mgdaSpeed').textContent = speed ? loc(fmtSpeed(speed)) : '—';
     renderGraph(); renderActivity(recent, hist, jobs); renderMini(active, queued); lastJobs = jobs;
   }
@@ -214,13 +251,15 @@
 
   /* ------------------------------------------------ activity timeline */
   function renderActivity(recent, history, jobs) {
+    const activeJobs = jobs.filter(j => activeStatuses.has(j.status));
     const rows = [
-      ...recent.map(r => ({ title: r.filename || r.title, platform: r.platform, ts: r.ts, detail: r.size ? fmtBytes(r.size) : (r.label || t('downloaded')), ok: true })),
+      ...activeJobs.map(j => ({ title: j.title || j.platform, platform: j.platform, ts: (j.created || 0) * 1000, detail: `${j.status} · ${loc(Math.round(j.progress || 0))}%`, ok: true, progress: j.progress, thumb: j.thumbnail })),
+      ...recent.map(r => ({ title: r.filename || r.title, platform: r.platform, ts: r.ts, detail: r.size ? fmtBytes(r.size) : (r.label || t('downloaded')), ok: true, thumb: r.thumb })),
       ...jobs.filter(j => j.status === 'error' || j.status === 'cancelled').map(j => ({ title: j.title || j.url, platform: j.platform, ts: (j.created || 0) * 1000, detail: j.error || t('failedT'), ok: false })),
-      ...history.slice(0, 8).map(h => ({ title: h.title, platform: h.platform, ts: h.ts, detail: t('linkOpened'), ok: true })),
+      ...history.slice(0, 8).map(h => ({ title: h.title, platform: h.platform, ts: h.ts, detail: t('linkOpened'), ok: true, thumb: h.thumb })),
     ].sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 8);
     $('#mgdaActivity').innerHTML = rows.length
-      ? `<div class="mgda-timeline">${rows.map(r => `<div class="mgda-activity-row${r.ok ? '' : ' is-err'}"><span class="mgda-dot" style="--platform:${platformColor(r.platform)}"></span><div class="mgda-activity-body"><b>${esc(r.title || t('media'))}</b><small>${esc(r.platform || t('media'))} · ${esc(r.detail || t('activityW'))}</small></div><time>${esc(timeAgo(r.ts))}</time></div>`).join('')}</div>`
+      ? `<div class="mgda-timeline">${rows.map(r => `<div class="mgda-activity-row${r.ok ? '' : ' is-err'}${r.progress != null ? ' is-live' : ''}">${r.thumb ? `<span class="mgda-thumb"><span class="mgda-dot" style="--platform:${platformColor(r.platform)}"></span><img src="${esc(r.thumb)}" alt="" loading="lazy" data-fallback></span>` : `<span class="mgda-dot" style="--platform:${platformColor(r.platform)}"></span>`}<div class="mgda-activity-body"><b>${esc(r.title || t('media'))}</b><small>${esc(r.platform || t('media'))} · ${esc(r.detail || t('activityW'))}</small>${r.progress != null ? `<span class="mgda-row-progress"><i style="width:${Math.max(0, Math.min(100, r.progress || 0))}%"></i></span>` : ''}</div><time>${esc(timeAgo(r.ts))}</time></div>`).join('')}</div>`
       : `<div class="mgda-empty-illustration">${ic('activity')}<b>${esc(t('noActivity'))}</b><small>${esc(t('noActivityD'))}</small></div>`;
   }
   function renderMini(a, q) {
@@ -232,35 +271,11 @@
       : `<div class="mgda-empty-illustration">${ic('download')}<b>${esc(t('noActive'))}</b><small>${esc(t('noActiveD'))}</small></div>`;
     recentPanel.classList.toggle('has-active', count > 0);
   }
-  $('#mgdaMiniToggle').onclick = () => recentPanel.classList.toggle('open');
+  homeActions.toggleMini = () => recentPanel.classList.toggle('open');
+  $('#mgdaMiniToggle').onclick = homeActions.toggleMini;
+  homeActions.refresh = refresh;
   $('#mgdaRefresh').onclick = refresh;
   $('#mgdaHistory').onclick = () => { $('#queueBtn')?.click(); setTimeout(() => document.querySelector('[data-dtab=history]')?.click(), 120); };
-
-  /* ------------------------------------------------ command palette */
-  const commands = [
-    ['cmdFocus', 'cmdFocusD', () => $('#urlInput')?.focus()],
-    ['cmdOpen', 'cmdOpenD', () => $('#queueBtn')?.click()],
-    ['cmdTools', 'cmdToolsD', () => location.href = '/tools'],
-    ['cmdSettings', 'cmdSettingsD', () => modal.classList.remove('hidden')],
-    ['cmdRefresh', 'cmdRefreshD', refresh],
-    ['cmdMini', 'cmdMiniD', () => recentPanel.classList.toggle('open')],
-  ];
-  function openPalette() { palette.classList.remove('hidden'); const input = $('#mgdaCmdInput'); input.value = ''; input.placeholder = t('cmdPlaceholder'); input.focus(); drawCommands(''); }
-  function drawCommands(q) {
-    const list = $('#mgdaCmdList');
-    const items = commands.filter(c => (t(c[0]) + ' ' + t(c[1])).toLowerCase().includes(q.toLowerCase()));
-    list.innerHTML = items.map((c, i) => `<button class="mgda-command" data-command="${i}" type="button"><b>${esc(t(c[0]))}</b><small>${esc(t(c[1]))}</small></button>`).join('') || `<p class="mgda-empty">${esc(t('noCmds'))}</p>`;
-    list.querySelectorAll('[data-command]').forEach(b => b.onclick = () => { const c = items[+b.dataset.command]; palette.classList.add('hidden'); c[2](); });
-  }
-  $('#mgdaCmdInput').addEventListener('input', e => drawCommands(e.target.value));
-  palette.addEventListener('click', e => { if (e.target === palette) palette.classList.add('hidden'); });
-  document.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
-    if (e.key === 'Escape') { palette.classList.add('hidden'); modal.classList.add('hidden'); }
-    if (palette.classList.contains('hidden')) return;
-    if (e.key === 'ArrowDown') { e.preventDefault(); $('#mgdaCmdList button')?.focus(); }
-    if (e.key === 'Enter' && document.activeElement === $('#mgdaCmdInput')) $('#mgdaCmdList button')?.click();
-  });
 
   /* ------------------------------------------------ drag & drop onto the search box */
   const input = $('#urlInput'); const dropZone = $('.search-wrap');
