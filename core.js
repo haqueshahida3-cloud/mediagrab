@@ -254,7 +254,7 @@ export const ACCENTS = {
   mono: ['#64748b', '#94a3b8', '#cbd5e1'],
 };
 export const BACKGROUNDS = ['aurora', 'mesh', 'grid', 'solid', 'image'];
-const THEME_COLORS = { light: '#faf7fa', dark: '#0b0710', amoled: '#000000', gray: '#1b161d' };
+const THEME_COLORS = { light: '#f6f2f6', dark: '#07050a', amoled: '#000000', gray: '#15131a' };
 const media = window.matchMedia('(prefers-color-scheme: light)');
 
 export const themePref = () => store.raw('theme') || 'system';
