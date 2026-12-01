@@ -1789,3 +1789,22 @@ a.cv-name:hover { text-decoration: underline; }
 .ci-how .ci-fine { padding: 0 12px 10px; }
 .ci-feat-item.pending { color: var(--muted); }
 .ci-feat-item.pending svg { opacity: .7; }
+
+/* Post preview inside an unavailable panel: proves the link is a real post without any credential. */
+.ci-prev { display: flex; gap: 14px; align-items: flex-start; margin: 14px 0 4px; padding: 12px;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); }
+.ci-prev-img { width: 108px; height: 108px; flex: 0 0 108px; object-fit: cover; border-radius: 10px;
+  background: var(--surface-3, rgba(0,0,0,.05)); }
+.ci-prev-body { min-width: 0; }
+.ci-prev-title { margin: 0 0 6px; font-size: .86rem; font-weight: 600; line-height: 1.45;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 560px) { .ci-prev { flex-direction: column; } .ci-prev-img { width: 100%; flex: none; height: 160px; } }
+
+/* What a credential can and cannot reach — the honest answer, not a promise. */
+.ci-third { margin: 12px 0 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface-2); }
+.ci-third p { margin: 0 0 6px; font-size: .84rem; line-height: 1.55; }
+.ci-third.no { border-color: color-mix(in srgb, #f59e0b 45%, transparent); }
+.ci-third.ok { border-color: color-mix(in srgb, #22c55e 40%, transparent); }
+.ci-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 2px; }
+.chip-btn.done { color: #16a34a; border-color: color-mix(in srgb, #16a34a 45%, transparent); }

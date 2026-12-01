@@ -107,14 +107,34 @@ function renderUnavailable(res, { title } = {}) {
     comments_inaccessible: 'ci.noCommentsApiTitle', needs_credentials: 'ci.needsCredTitle',
   };
   const head = title || (titles[kind] ? t(titles[kind]) : t('ci.unsupportedTitle'));
+  // If a credential cannot reach this post, listing seven locked capabilities would promise them anyway.
+  const reach = res.third_party && res.third_party.works_for_third_party === false;
+  const blockedByPost = needs && reach;
   $('#ciOut').innerHTML = `
     <div class="card ci-block ${needs ? 'ci-block-cred' : ''}">
       <div class="ci-block-ico">${icon(needs ? 'lock' : 'alert')}</div>
       <div class="ci-block-body">
         <h2>${esc(head)}</h2>
+        ${res.preview && (res.preview.src || res.preview.title) ? `<div class="ci-prev">
+          ${res.preview.src ? `<img class="ci-prev-img" src="${esc(res.preview.src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}
+          <div class="ci-prev-body">
+            ${res.preview.title ? `<p class="ci-prev-title">${esc(res.preview.title)}</p>` : ''}
+            <p class="ci-fine">${esc(t('ci.previewOf', { site: res.preview.site || '' }))}</p>
+          </div>
+        </div>` : ''}
         ${res.content_label ? `<p class="ci-fine">${esc(t('ci.contentType'))}: <b>${esc(res.content_label)}</b></p>` : ''}
         ${res.resolved_url ? `<p class="ci-fine">${esc(t('ci.resolved'))} <a href="${esc(res.resolved_url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(res.resolved_url)}</a></p>` : ''}
         <p>${esc(res.reason || support.reason || '')}</p>
+        ${res.third_party ? `<div class="ci-third ${res.third_party.works_for_third_party ? 'ok' : 'no'}">
+          <p><b>${esc(res.third_party.works_for_third_party ? t('ci.tpWorks') : t('ci.tpNoWorks'))}</b></p>
+          <p class="ci-fine">${esc(t(res.third_party.works_for_third_party ? 'ci.tpRange' : 'ci.tpOnlyOwn', {
+            works: res.third_party.works_for, fails: res.third_party.fails_for }))}</p>
+          <p class="ci-fine">${esc(res.third_party.why)}</p>
+        </div>` : ''}
+        ${(res.resolved_url || res.preview && res.preview.title) ? `<div class="ci-actions">
+          <button class="chip-btn" type="button" data-copy-post="${esc(res.resolved_url || '')}">${icon('copy')}${esc(t('ci.copyPostLink'))}</button>
+          <a class="chip-btn" href="${esc(res.resolved_url || '#')}" target="_blank" rel="noopener noreferrer nofollow">${icon('external')}${esc(t('ci.openPost'))}</a>
+        </div>` : ''}
         ${required ? `<p class="ci-req"><b>${esc(t('ci.required'))}:</b> ${required}</p>` : ''}
         ${needs ? `<details class="ci-how"><summary>${esc(t('ci.howToConnect'))}</summary>
           <ol class="ci-how-list">
@@ -123,12 +143,26 @@ function renderUnavailable(res, { title } = {}) {
             <li>${esc(t('ci.how3'))}</li>
           </ol>
           <p class="ci-fine">${esc(t('ci.howNote'))}</p></details>
-          <p class="ci-fine">${esc(t('ci.afterCreds'))}</p>` : ''}
-        ${support.features && needs ? `<div class="ci-feat">${Object.entries(support.features).map(([f, ok]) =>
+          <p class="ci-fine">${esc(reach ? t('ci.afterCredsOwn') : t('ci.afterCreds'))}</p>` : ''}
+        ${support.features && needs && !blockedByPost ? `<div class="ci-feat">${Object.entries(support.features).map(([f, ok]) =>
           `<span class="ci-feat-item ${ok ? 'ok' : 'pending'}" title="${esc(ok ? t('ci.availableNow') : t('ci.afterCredShort'))}">${icon(ok ? 'check' : 'lock')}${esc(t('ci.f.' + f))}</span>`).join('')}</div>` : ''}
         <p class="ci-fine">${esc(closing)}</p>
       </div>
     </div>`;
+  // The preview/action block is markup, so its handlers are attached once, after insertion.
+  hydrateIcons($('#ciOut'));
+  $('#ciOut').querySelectorAll('[data-copy-post]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const value = b.dataset.copyPost || location.href;
+      try {
+        await navigator.clipboard.writeText(value);
+        b.classList.add('done');
+        setTimeout(() => b.classList.remove('done'), 1200);
+      } catch {
+        /* clipboard blocked: the link stays selectable in the panel either way */
+      }
+    });
+  });
 }
 
 function renderError(e) {
