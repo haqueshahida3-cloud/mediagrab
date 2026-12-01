@@ -84,6 +84,15 @@ function render(d) {
           <dt>Limits / min / IP</dt><dd>info ${esc(d.rate_limit.limits.info)} · download ${esc(d.rate_limit.limits.download)} · tools ${esc(d.rate_limit.limits.tools)}</dd>
           <dt>Tracked clients</dt><dd>${esc(d.rate_limit.tracked_clients)}</dd>
           <dt>Blocked requests</dt><dd>${Object.keys(d.rate_limit.blocked).length ? Object.entries(d.rate_limit.blocked).map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ') : 'none'}</dd></dl></div>
+        <div class="panel"><h3>${icon('message')}Comment providers</h3>
+          <div class="row">${Object.entries(d.comments || {}).map(([p, c]) =>
+            `<span title="${esc(c.missing.length ? 'Missing: ' + c.missing.join(', ') : 'All set')}">${esc(p)} ${pill(c.configured, 'ready', 'no token', true)}</span>`).join('')}</div>
+          <p class="muted" style="font-size:.8rem;margin:10px 0 0">Comment retrieval is read-only here: set
+          <code>META_ACCESS_TOKEN</code>, <code>INSTAGRAM_ACCESS_TOKEN</code>, <code>TIKTOK_CLIENT_KEY</code> +
+          <code>TIKTOK_CLIENT_SECRET</code> or <code>X_BEARER_TOKEN</code> as Render environment variables and
+          redeploy. Tokens are never entered in this dashboard, so they cannot leak from it.</p>
+          ${Object.entries(d.comments || {}).filter(([, c]) => !c.configured).map(([p, c]) =>
+            `<p class="muted" style="font-size:.78rem;margin:4px 0 0"><b>${esc(p)}</b> needs ${c.missing.map((v) => `<code>${esc(v)}</code>`).join(' + ')}</p>`).join('')}</div>
         <div class="panel"><h3>${icon('lock')}Cookies</h3><div class="row">${Object.entries(d.cookies).map(([p, ok]) => `<span>${esc(p)} ${pill(ok, 'loaded', 'none', true)}</span>`).join('')}</div>
           <p class="muted" style="font-size:.8rem;margin:10px 0 0">Add cookie files as Render “Secret Files” named <code>youtube.txt</code>, <code>facebook.txt</code>… — see cookies/README.md.</p></div>
         <div class="panel"><h3>${icon('sliders')}Limits</h3><dl class="kv">${Object.entries(d.limits).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>

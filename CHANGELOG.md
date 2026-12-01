@@ -1,5 +1,39 @@
 # Changelog
 
+## 3.6.1 — 2026-11-30
+
+### Fixed — share / short links (Instagram, TikTok, X, Facebook)
+A link like `facebook.com/share/p/19iqxsw4Du/` has no post id in it: the code is opaque until the platform
+redirects. MediaGrab was treating that as a generic "Facebook post" and asking for `META_ACCESS_TOKEN`, which
+could never have worked, while `fb.watch`, `vm.tiktok.com` and `t.co` links were misread as *profiles*.
+
+- **Short links are resolved before anything else is decided.** `needs_redirect()` recognises
+  `facebook.com/share/*`, `fb.watch`, `fb.me`, `tiktok.com/t/*`, `vm.tiktok.com`, `vt.tiktok.com`, `t.co` and
+  `instagram.com/share/*`; `resolve_short_link()` follows the platform's own `Location:` header and the
+  **resolved** URL decides the platform and content type. The post id is never guessed from an opaque code.
+- `/api/comments/support`, `/api/comments` and `/api/comments/analytics` all resolve first and return
+  `resolved_url`, so the page and the viewer can show the post that was actually opened.
+- Short links are now classified as `share` (never `profile`), so they are never offered as a profile-post link.
+- An expired link reports `not_found`; a redirect to a profile, login wall or album reports `unsupported_kind`.
+  Neither asks for a credential, because no credential can fix them.
+
+### Fixed — the "Unavailable" panel contradicted itself
+- The panel showed an × **Unavailable** chip next to "These are only the comments this request retrieved"
+  even when zero comments existed. There are now three distinct closing lines: nothing *can* be retrieved yet
+  (missing credential), nothing can be retrieved at all (unsupported type/expired link), and the partial-data
+  notice that only ever appears beside actual retrieved records.
+- The headline names the real situation — missing credential, invalid/expired link, or no response from the
+  platform — instead of using the credential wording for every failure.
+- Capability chips are shown as *pending* (lock) rather than failed (×), since an unconfigured token is not a
+  failure of that post.
+- Unresolved share links are labelled "Facebook share link" etc., never "Facebook post".
+- Added a collapsed "How do I connect a platform?" section explaining the environment variable, the redeploy,
+  and that no secret is ever entered in the browser.
+
+### Added
+- `/api/admin/overview` returns read-only `comments` provider status (configured / missing variable **names**
+  only — never values), and the dashboard shows which comment provider still needs a token.
+
 ## 3.6.0 — 2026-12-01
 
 ### Comment Viewer: all eligible public post types

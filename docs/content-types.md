@@ -1,4 +1,4 @@
-# Content-type coverage — audit & implementation (MediaGrab 3.6.0)
+# Content-type coverage — audit & implementation (MediaGrab 3.6.0 → 3.6.1)
 
 The brief asks for comment retrieval on **every eligible public post type**, with honest answers where a type
 cannot be read. This document is the audit that decided those answers, then the implementation that enforces
@@ -128,4 +128,52 @@ credentials should spot-check one photo, one carousel, one Reel and one video pe
 type echoed in analytics), `comments-viewer.js` (content label in the header, hint from the result panel),
 `comments.js` (content chip + type in the unavailable state), `comments-i18n.js` (2 new bilingual keys),
 `app.js` (`contentHint(d)` passed to the button), `test_comment_viewer.py` (import fix), `CHANGELOG.md`,
-`config.py` (`VERSION = "3.6.0"`).
+`config.py` (`VERSION = "3.6.0"` (3.6.1 for share-link resolution)).
+
+---
+
+## 3.6.1 — short / share links
+
+Some links carry no post id at all: `facebook.com/share/p/<code>`, `fb.watch/<code>`, `fb.me/<code>`,
+`tiktok.com/t/<code>`, `vm.tiktok.com` / `vt.tiktok.com`, `t.co/<code>`, `instagram.com/share/<type>/<code>`.
+The code is opaque — only the platform knows where it points, and it says so with a redirect.
+
+| Step | What happens | Why |
+| --- | --- | --- |
+| `needs_redirect(url)` | recognises the nine short-link shapes | detection must not pretend an opaque code is an id |
+| `media_ref(url)` | marks them `kind="share"`, `profile=None` | otherwise they fell through to "Facebook post", and some (`fb.watch`, `vm.tiktok.com`, `t.co`) were read as **profiles** |
+| `resolve_short_link(url)` | GETs the link, follows the platform's `Location:`, re-runs `media_ref` on the result | the redirect target is the only source of truth for platform + content type + id |
+| failure | `not_found` (expired) or `unsupported_kind` (profile / login wall / album) | a credential cannot fix either, so none is requested |
+| success | `resolved_url` in the support, page and analytics responses | the page and viewer show the post that was actually opened |
+
+Unresolved share links are labelled **"Facebook share link"**, never "Facebook post". No id is ever derived from
+the short code, and no network call happens for a normal post URL.
+
+The unavailable panel now separates three situations that used to share one contradictory template:
+
+1. **needs_credentials** — "No comments can be retrieved until the credential above is configured", with a
+   collapsed *How do I connect a platform?* section (env var → redeploy → refresh) and capability chips shown
+   as *pending* (lock), not failed (×).
+2. **unsupported_kind / excluded** — the platform's reason, plus "Nothing is shown rather than a partial guess".
+3. **not_found / network** — the headline names the real failure instead of asking for a token.
+
+The "These are only the comments this request retrieved" line appears **only** beside retrieved records; with
+zero comments it reads "This request retrieved no comments, so nothing is shown rather than an empty summary."
+
+### Verification (3.6.1)
+
+- **314 tests pass** in a clean `git archive` checkout (221 → 294 in 3.6.0 → 314 here; +20 short-link/admin tests).
+- Harnesses: `cv` 40, `cv-mobile` 22, `ci` 22, `ci-mobile` 15, **`ci-states` 22 (new)**, `check` 6, `reqlayer` 5,
+  `rendertest` 11, `dedupe` 8 — all passing. `ci-states.mjs` reproduces the reported screenshot and asserts the
+  dead-link, network, refusal and zero-comment states separately.
+- Live server (3.6.1): all nine short-link shapes across FB/IG/TikTok/X report the honest state and request **no**
+  credential; normal post URLs still resolve their real type (`Instagram photo`, `X post`).
+- **Unverified here:** the actual redirect resolution, because this sandbox has no platform egress. The mocked
+  tests cover success, expiry, login-wall and no-redirect paths; real-world codes were not followed.
+
+**New:** `.dev/harness/ci-states.mjs`.
+**Modified:** `comments.py` (`_SHORT_LINKS`, `needs_redirect`, `resolve_short_link`, `media_ref`, share label),
+`main.py` (resolution + `resolved_url` in support/page/analytics), `admin.py` (read-only provider status),
+`admin.js` (provider panel), `comments.js` (panel rewrite, pending chips, how-to), `comments-i18n.js` (13 new
+bilingual keys — `assertParity()` 156), `comments-viewer.js` (resolved target in the header), `style.css`,
+`test_content_types.py`, `CHANGELOG.md`, `config.py` (`VERSION = "3.6.1"`).

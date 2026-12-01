@@ -83,20 +83,40 @@ function setStatus(html, kind = '') {
 
 /** A platform that cannot be read is a first-class state, not an error toast. */
 function renderUnavailable(res, { title } = {}) {
+  // The headline names the actual situation: an expired link is not a missing credential, and neither is a
+  // link we cannot read at all. Saying "needs credentials" for a dead link sends people to fix the wrong thing.
   const support = res.support || {};
   const needs = support.status === 'needs_credentials';
   const required = (support.required || []).map((r) => `<code>${esc(r)}</code>`).join(' ');
+  // Three genuinely different situations, each with its own honest closing line:
+  //   needs_credentials → what to configure, and that nothing was retrieved *yet*
+  //   unsupported_kind  → the type cannot be read at all; a token would not help, so we never ask for one
+  //   other             → the platform's own explanation
+  const kind = support.status || res.status || '';
+  const blocked = kind === 'unsupported_kind' || kind === 'excluded' || kind === 'unsupported';
+  const closing = needs ? t('ci.noRecordsNeeded') : (blocked ? t('ci.noRecordsBlocked') : t('ci.noRecordsNothing'));
+  const kindOf = { not_found: 'ci.deadTitle', network: 'ci.networkTitle', invalid: 'ci.badUrlTitle' }[kind];
+  const head = title || (needs ? t('ci.needsCredTitle') : kindOf ? t(kindOf) : t('ci.unsupportedTitle'));
   $('#ciOut').innerHTML = `
     <div class="card ci-block ${needs ? 'ci-block-cred' : ''}">
       <div class="ci-block-ico">${icon(needs ? 'lock' : 'alert')}</div>
       <div class="ci-block-body">
-        <h2>${esc(title || (needs ? t('ci.needsCredTitle') : t('ci.unsupportedTitle')))}</h2>
+        <h2>${esc(head)}</h2>
         ${res.content_label ? `<p class="ci-fine">${esc(t('ci.contentType'))}: <b>${esc(res.content_label)}</b></p>` : ''}
+        ${res.resolved_url ? `<p class="ci-fine">${esc(t('ci.resolved'))} <a href="${esc(res.resolved_url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(res.resolved_url)}</a></p>` : ''}
         <p>${esc(res.reason || support.reason || '')}</p>
         ${required ? `<p class="ci-req"><b>${esc(t('ci.required'))}:</b> ${required}</p>` : ''}
-        ${support.features ? `<div class="ci-feat">${Object.entries(support.features).map(([f, ok]) =>
-          `<span class="ci-feat-item ${ok ? 'ok' : 'no'}">${icon(ok ? 'check' : 'x')}${esc(f)}</span>`).join('')}</div>` : ''}
-        <p class="ci-fine">${label('unavailable')} ${esc(t('ci.notice'))}</p>
+        ${needs ? `<details class="ci-how"><summary>${esc(t('ci.howToConnect'))}</summary>
+          <ol class="ci-how-list">
+            <li>${esc(t('ci.how1'))}</li>
+            <li>${esc(t('ci.how2'))}</li>
+            <li>${esc(t('ci.how3'))}</li>
+          </ol>
+          <p class="ci-fine">${esc(t('ci.howNote'))}</p></details>
+          <p class="ci-fine">${esc(t('ci.afterCreds'))}</p>` : ''}
+        ${support.features && needs ? `<div class="ci-feat">${Object.entries(support.features).map(([f, ok]) =>
+          `<span class="ci-feat-item ${ok ? 'ok' : 'pending'}" title="${esc(ok ? t('ci.availableNow') : t('ci.afterCredShort'))}">${icon(ok ? 'check' : 'lock')}${esc(t('ci.f.' + f))}</span>`).join('')}</div>` : ''}
+        <p class="ci-fine">${esc(closing)}</p>
       </div>
     </div>`;
 }
@@ -185,7 +205,7 @@ function render() {
   const empty = d.retrieved === 0;
   $('#ciOut').innerHTML = `
     <div class="ci-note card">${icon('info')}<div>
-      <p>${esc(t('ci.notice'))}</p>
+      <p>${esc(empty ? t('ci.nothingRetrieved') : t('ci.notice'))}</p>
       ${d.reply_records_note ? `<p>${esc(d.reply_records_note)}</p>` : ''}
       <p class="muted">${esc(t('ci.analysisOnly', { n: num(d.retrieved) }))} · ${esc(fmtDate(d.fetched_at))}</p>
     </div></div>

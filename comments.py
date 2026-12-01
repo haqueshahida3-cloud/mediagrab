@@ -219,9 +219,67 @@ _FB_PATH_KINDS = (
     (re.compile(r"/posts/(\d{6,})"), "page_post"),
 )
 _FB_STORY = re.compile(r"/stories/(\d{6,})")
+# Short share links: the id is opaque, the real target only appears after a redirect. These are NOT profiles.
+_SHORT_LINKS = (
+    re.compile(r"^/share/[a-z]/?$"),                 # facebook.com/share/p/<opaque>/ , /share/r/…
+    re.compile(r"^/(?:t|share)/[A-Za-z0-9_-]{4,}/?$"),   # tiktok.com/t/<code>, instagram.com/share/…
+    re.compile(r"^/[A-Za-z0-9_-]{4,}/?$"),            # fb.watch/<code>, t.co/<code>, vm.tiktok.com/<code>
+)
+_SHORT_HOSTS = {"fb.watch", "fb.me", "t.co", "vm.tiktok.com", "vt.tiktok.com", "bit.ly", "instagr.am"}
+_STORY_HOST_SHORT = re.compile(r"^(?:/r/|/reel/|/p/)?$")
 _IG_KIND = {"p": "photo", "reel": "reel", "reels": "reel", "tv": "video"}
 _IG_STORY = re.compile(r"/stories/([A-Za-z0-9_.]+)/(\d{6,})")
 _X_MEDIA = re.compile(r"/status(?:es)?/(\d{6,})/(photo|video)/(\d+)")
+
+
+def needs_redirect(url: str) -> bool:
+    """True when the URL is a short/share link whose real target is only knowable after a redirect."""
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    path = parsed.path or "/"
+    if host in ("vm.tiktok.com", "vt.tiktok.com"):
+        return True
+    if host in ("fb.watch", "t.co", "fb.me"):
+        return True
+    if "facebook.com" in host and re.match(r"^/share/", path):
+        return True
+    if "tiktok.com" in host and re.match(r"^/t/", path):
+        return True
+    if "instagram.com" in host and re.match(r"^/share/", path):
+        return True
+    return False
+
+
+def resolve_short_link(url: str) -> dict:
+    """Follow a platform short/share link to its canonical post URL.
+
+    The redirect is performed by the platform itself (`Location:` header) — we do not interpret the short code.
+    If it cannot be resolved, the caller says so; we never guess a post id from an opaque code.
+    """
+    key = f"short:{url}"
+    if (hit := cache.get(key)):
+        return hit
+    if not needs_redirect(url):
+        return {"ok": True, "url": url, "resolved": False}
+    try:
+        with _client() as c:
+            r = c.get(url, headers={"Accept": "text/html"})
+        final = str(r.url)
+    except httpx.HTTPError as exc:
+        raise ProviderError("network", "Could not follow this short link — the platform did not respond.",
+                            detail=str(exc)) from None
+    if r.status_code >= 400:
+        raise ProviderError("not_found", "This short link is invalid or has expired.")
+    ref = media_ref(final)
+    if not ref.get("id"):
+        raise ProviderError("unsupported_kind",
+                            "This short link does not point to a single post we can read comments for "
+                            "(it may open a profile, a login wall or an album). Open the post itself and "
+                            "paste its full link instead.")
+    out = {"ok": True, "url": final, "resolved": True, "ref": ref,
+           "notice": "Short link resolved to the post it points to."}
+    cache.set(key, out)
+    return out
 
 
 def refine_content(ref: dict, info: dict | None) -> dict:
@@ -278,6 +336,7 @@ def media_ref(url: str) -> dict:
             out.update(kind="story", content_type="story")
         elif _FB_SHARE.search(path):
             out["kind"] = "share"      # needs a redirect resolve; done at retrieval time
+            out["short_link"] = True
         else:
             for rx, kind in _FB_PATH_KINDS:
                 m = rx.search(url if "?" in rx.pattern else path)
@@ -307,7 +366,11 @@ def media_ref(url: str) -> dict:
             out.update(id=m.group(1), kind="post", content_type="text_post")
             if media:
                 out.update(content_type=f"{media.group(2)}_post", media_index=int(media.group(3)))
-    if not out["id"] and out["kind"] in ("post", "unknown") and platform in ("facebook", "instagram", "tiktok", "twitter"):
+    if needs_redirect(url):
+        # A short/share link is a pointer to a post, never a person. Mark it so nothing offers "profile posts".
+        out.update(kind="share", profile=None)
+        out["short_link"] = True
+    elif not out["id"] and out["kind"] in ("post", "unknown") and platform in ("facebook", "instagram", "tiktok", "twitter"):
         # No post id → this is a profile link. Record the handle so the caller can say what it can do,
         # instead of mislabelling it as a broken post link.
         segments = [seg for seg in path.split("/") if seg]
@@ -407,6 +470,13 @@ def content_support(ref: dict) -> dict:
         return {"content_type": ctype, "label": label, "eligible": True,
                 "requires": CONTENT_SUPPORT.get(platform, {}).get("photo", {}).get("requires", []),
                 "why": "Unrecognised link shape: the platform will tell us whether it has comments."}
+    if ref.get("kind") == "share" and ctype in ("unknown", "share"):
+        # An opaque share code: we cannot say what it opens until the platform's redirect tells us, and saying
+        # "Facebook post" would be a guess presented as a detection.
+        return {"content_type": "share", "label": f"{str(platform or '').title()} share link" if platform else "Share link",
+                "eligible": False, "requires": [],
+                "why": "This is a shortened share link, not a post address — its real target is only known once "
+                       "the platform redirects it."}
     if row is None:
         return {"content_type": ctype, "label": label, "eligible": False, "requires": [],
                 "why": f"{label} links are not recognised by MediaGrab's Comment Viewer."}

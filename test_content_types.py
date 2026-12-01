@@ -265,3 +265,123 @@ def test_profile_urls_are_never_treated_as_group_or_story():
         ref = comments.media_ref(url)
         assert ref["kind"] == "profile"
         assert comments.content_support(ref)["eligible"] is True
+
+
+# ---------------------------------------------------------------- short / share links
+SHORT_URLS = [
+    "https://www.facebook.com/share/p/19iqxsw4Du/",
+    "https://www.facebook.com/share/r/1AbCdEfGh/",
+    "https://fb.watch/abcdEFG123/",
+    "https://fb.me/xyz",
+    "https://www.tiktok.com/t/ZTabc123/",
+    "https://vm.tiktok.com/ZMabc123/",
+    "https://vt.tiktok.com/ZSabc123/",
+    "https://t.co/aBcDeF1234",
+    "https://www.instagram.com/share/reel/BAabc123/",
+]
+
+
+@pytest.mark.parametrize("url", SHORT_URLS)
+def test_short_links_are_flagged_for_resolution(url):
+    assert comments.needs_redirect(url) is True
+    ref = comments.media_ref(url)
+    assert ref["kind"] == "share"
+    assert ref["profile"] is None          # never offered as a profile-post link
+    assert ref["short_link"] is True
+
+
+@pytest.mark.parametrize("url", [
+    "https://www.facebook.com/reel/123456789012345",
+    "https://www.facebook.com/watch/?v=1234567890",
+    "https://www.instagram.com/p/CxYz1234567/",
+    "https://www.tiktok.com/@user/video/7300000000000000000",
+    "https://x.com/user/status/1700000000000000000",
+])
+def test_normal_post_urls_need_no_redirect(url):
+    assert comments.needs_redirect(url) is False
+    assert comments.media_ref(url).get("short_link") in (None, False)
+
+
+def test_a_share_link_is_never_labelled_as_a_plain_post(monkeypatch):
+    """The screenshot bug: an opaque share code was shown as a generic 'Facebook post' with a token demand."""
+    monkeypatch.setattr(comments, "resolve_short_link", lambda u: (_ for _ in ()).throw(
+        comments.ProviderError("not_found", "This share link is invalid or has expired.")))
+    client = TestClient(app)
+    res = client.get("/api/comments/support", params={"url": "https://www.facebook.com/share/p/19iqxsw4Du/"})
+    body = res.json()
+    assert res.status_code == 200
+    assert body["status"] == "not_found"
+    assert body["supported"] is False
+    assert body["required"] == []                   # no credential can fix an expired link
+    assert body["content_type"] == "unknown"
+
+
+def test_a_short_link_resolves_to_the_real_post(monkeypatch):
+    monkeypatch.setattr(comments, "needs_redirect", lambda u: True)
+    monkeypatch.setattr(comments, "resolve_short_link",
+                        lambda u: {"ok": True, "url": "https://www.instagram.com/reel/CxYz1234567/",
+                                   "resolved": True, "ref": comments.media_ref(
+                                       "https://www.instagram.com/reel/CxYz1234567/"), "notice": None})
+    client = TestClient(app)
+    body = client.get("/api/comments/support",
+                      params={"url": "https://www.instagram.com/share/reel/BAabc123/"}).json()
+    assert body["content_type"] == "reel"
+    assert body["resolved_url"] == "https://www.instagram.com/reel/CxYz1234567/"
+
+
+def test_resolution_follows_the_platform_redirect_then_detects_the_type(monkeypatch):
+    """The redirect target — not the opaque code — decides the content type."""
+    final = "https://www.facebook.com/reel/123456789012345"
+    seen = {}
+
+    class FakeClient:                     # httpx follows redirects itself, so .url is already the target
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def get(self, url, **kw):
+            seen["url"] = url
+            return httpx.Response(200, request=httpx.Request("GET", final))
+
+    monkeypatch.setattr(comments, "_client", lambda: FakeClient())
+    info = comments.resolve_short_link("https://fb.watch/abcdEFG123/")
+    assert seen["url"] == "https://fb.watch/abcdEFG123/"      # we only ever ask the platform
+    assert info["resolved"] is True
+    assert info["url"] == final
+    assert info["ref"]["kind"] == "reel"
+
+
+def test_resolution_never_invents_an_id_when_the_redirect_is_missing(monkeypatch):
+    class FakeClient:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def get(self, url, **kw):
+            return httpx.Response(200, headers={}, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(comments, "_client", lambda: FakeClient())
+    with pytest.raises(comments.ProviderError):
+        comments.resolve_short_link("https://t.co/aBcDeF1234")
+
+
+def test_resolution_refuses_a_redirect_to_a_login_wall(monkeypatch):
+    class FakeClient:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def get(self, url, **kw):
+            return httpx.Response(302, headers={"location": "https://www.facebook.com/login/?next=x"},
+                                  request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(comments, "_client", lambda: FakeClient())
+    with pytest.raises(comments.ProviderError) as err:
+        comments.resolve_short_link("https://www.facebook.com/share/p/19iqxsw4Du/")
+    assert err.value.status == "unsupported_kind"
+
+
+def test_comment_provider_status_never_leaks_values(monkeypatch):
+    from app import admin
+    monkeypatch.setenv("X_BEARER_TOKEN", "super-secret-value")
+    monkeypatch.delenv("META_ACCESS_TOKEN", raising=False)
+    monkeypatch.delenv("FACEBOOK_ACCESS_TOKEN", raising=False)
+    status = admin.comment_provider_status()
+    assert status["twitter"]["configured"] is True
+    assert status["facebook"]["configured"] is False
+    assert status["facebook"]["missing"] == ["META_ACCESS_TOKEN", "FACEBOOK_ACCESS_TOKEN"]
+    assert "super-secret-value" not in repr(status)

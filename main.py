@@ -503,8 +503,26 @@ async def job_file(job_id: str, inline: int = 0):
 # API, from public retrieval, or not at all; nothing is generated to fill a gap.
 @app.get("/api/comments/support", tags=["comments"])
 async def comments_support(request: Request, url: str = Query(..., min_length=4, max_length=2048)):
-    """What can be done with this exact link — answered without any network call."""
-    return comments.support_for(url)
+    """What can be done with this exact link.
+
+    Normally answered without a network call. A short/share link is the one exception: its real target is only
+    knowable by following the platform's own redirect, so we do that (and say so) instead of mistaking an
+    opaque code for a post or a profile.
+    """
+    target = url
+    resolved = None
+    if comments.needs_redirect(url):
+        try:
+            info = await run_in_threadpool(comments.resolve_short_link, url)
+            target = info.get("url") or url
+            resolved = target if info.get("resolved") else None
+        except comments.ProviderError as exc:
+            return {"platform": comments.media_ref(url)["platform"], "supported": False,
+                    "status": exc.status, "reason": exc.reason, "required": [], "features": {},
+                    "content_type": "unknown", "content_label": None, "resolved_url": None}
+    out = comments.support_for(target)
+    out["resolved_url"] = resolved
+    return out
 
 
 def _hint_to_info(hint) -> dict | None:
@@ -528,6 +546,11 @@ async def comments_page(body: CommentsRequest, request: Request):
     """One page of real comments (cursor pagination)."""
     limiter.enforce(f"cm:{client_ip(request)}", settings.rate_limit_info)
     url = await run_in_threadpool(validate_public_url, body.url)
+    if comments.needs_redirect(url):
+        try:
+            url = (await run_in_threadpool(comments.resolve_short_link, url)).get("url") or url
+        except comments.ProviderError:
+            pass    # the provider below reports the same failure with the platform's own wording
     info = _hint_to_info(body.hint)
     return await run_in_threadpool(
         lambda: comments.fetch(url, cursor=body.cursor, limit=body.limit, refresh=body.refresh, info=info))
@@ -562,6 +585,18 @@ async def comments_analytics(request: Request,
     """The seven-feature report over the comments that were actually retrieved."""
     limiter.enforce(f"cm:{client_ip(request)}", settings.rate_limit_info)
     target = await run_in_threadpool(validate_public_url, url)
+    resolved_url = None
+    # Resolve a short/share link first: the platform's redirect is the only source of truth for the post id.
+    if comments.needs_redirect(target):
+        try:
+            short = await run_in_threadpool(comments.resolve_short_link, target)
+            target = short.get("url") or target
+            resolved_url = target
+        except comments.ProviderError as exc:
+            return JSONResponse({"ok": False, "status": exc.status, "reason": exc.reason,
+                                 "platform": comments.media_ref(target)["platform"], "support": None,
+                                 "content_type": "unknown", "content_label": None, "retrieved": 0,
+                                 "comments": [], "report": None, "resolved_url": None})
     if comments.media_ref(target)["kind"] == "profile":
         # A profile has no single comment list — list its readable posts instead of pretending it failed.
         profile = await run_in_threadpool(lambda: comments.resolve_profile(target))
@@ -577,7 +612,7 @@ async def comments_analytics(request: Request,
             "ok": False, "status": payload.get("status"), "reason": payload.get("reason"),
             "platform": payload.get("platform"), "support": payload.get("support"),
             "content_type": payload.get("content_type"), "content_label": payload.get("content_label"),
-            "retrieved": 0, "comments": [], "report": None,
+            "retrieved": 0, "comments": [], "report": None, "resolved_url": resolved_url,
         })
     report = comment_analytics.build_report(
         payload["comments"], days=days, top_metric=metric,
@@ -596,6 +631,7 @@ async def comments_analytics(request: Request,
         "notice": payload.get("notice"),
         "reply_records_note": payload.get("reply_records_note"),
         "fetched_at": payload.get("fetched_at"),
+        "resolved_url": resolved_url,
         "comments": payload["comments"],
         "report": report,
     }
