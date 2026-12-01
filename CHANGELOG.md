@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.6.0 — 2026-12-01
+
+### Comment Viewer: all eligible public post types
+
+Content types are now detected instead of assumed, and eligibility is decided per type.
+
+- **Detection** from the URL path (Reel / video / photo / carousel / album / page post / group post / story /
+  TikTok photo / X photo-video-text post) and then refined from the post metadata the downloader already has.
+  A photo URL is never reported as a Reel; a carousel is only called a carousel when the media list says so.
+- **Eligibility registry** (`CONTENT_SUPPORT`): Instagram Reels, photos, videos and carousels; Facebook Reels,
+  videos, photos and public page posts; TikTok videos and photo posts; X text, photo, video and media posts are
+  readable with the documented credentials.
+- **Refused, with a reason, before any credential check**: Facebook albums (no album-comments edge), Facebook
+  group posts (members-only; reading them would bypass a group's rules) and Facebook/Instagram stories
+  (ephemeral, audience-restricted). A token would not help, and the UI says so instead of asking for one.
+- Every response now carries `content_type` / `content_label`; the viewer header reads e.g.
+  “Comments · Instagram carousel”, and the /comments page shows the type as a chip.
+- A bounded client hint (`media_type`, `entries`, `has_video`, `ext`) can refine the label only — tested not to
+  alter records or counts.
+- YouTube remains excluded from the type registry entirely.
+
+Tests: 289 pytest (68 new in `test_content_types.py`), Comment Viewer 40/40, /comments 22/22, mobile/a11y
+22/15, downloader suites 6/5/11/8. Live platform retrieval still unverified (no egress/accounts); see
+`docs/content-types.md`.
+
 ## 3.5.1 — 2026-12-01
 
 ### Comment Viewer inside the download result panel

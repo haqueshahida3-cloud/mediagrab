@@ -1,0 +1,245 @@
+"""Content-type coverage for the Public Comment Viewer (3.6).
+
+Every (platform, content type) pair in the brief is asserted here: what the URL detector concludes, whether the
+type is eligible for comment retrieval, and — for eligible types — that the request reaches the platform with
+the right id. Ineligible types must be refused *before* any credential check, because a token would not help.
+"""
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app import comments
+from app.main import app
+from test_comments import _mock_client
+
+
+@pytest.fixture()
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture(autouse=True)
+def _clean(monkeypatch):
+    for var in ("META_ACCESS_TOKEN", "FACEBOOK_ACCESS_TOKEN", "INSTAGRAM_ACCESS_TOKEN",
+                "TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "X_BEARER_TOKEN", "TWITTER_BEARER_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(comments, "_ig_cookie_header", lambda: "")
+    comments.cache.clear()
+    yield
+    comments.cache.clear()
+
+
+# ---------------------------------------------------------------- the brief, one row per content type
+INSTAGRAM = [
+    ("https://www.instagram.com/reel/AbCdEf12345/", "reel", "AbCdEf12345"),
+    ("https://www.instagram.com/p/CxYzAbC123/", "photo", "CxYzAbC123"),
+    ("https://www.instagram.com/tv/CxYzAbC123/", "video", "CxYzAbC123"),
+]
+FACEBOOK = [
+    ("https://www.facebook.com/reel/987654321098765", "reel", "987654321098765"),
+    ("https://www.facebook.com/watch/?v=1234567890123456", "video", "1234567890123456"),
+    ("https://www.facebook.com/videos/1234567890123456/", "video", "1234567890123456"),
+    ("https://www.facebook.com/photo.php?fbid=1234567890123456", "photo", "1234567890123456"),
+    # NOTE: albums are detected but deliberately NOT eligible (no album-comments edge) — see INELIGIBLE.
+    ("https://www.facebook.com/somepage/posts/1234567890123456", "page_post", "1234567890123456"),
+]
+TIKTOK = [
+    ("https://www.tiktok.com/@someone/video/7300000000000000000", "video", "7300000000000000000"),
+    ("https://www.tiktok.com/@someone/photo/7300000000000000001", "photo", "7300000000000000001"),
+]
+X = [
+    ("https://x.com/someone/status/1234567890123456789", "text_post", "1234567890123456789"),
+    ("https://x.com/someone/status/1234567890123456789/photo/1", "photo_post", "1234567890123456789"),
+    ("https://x.com/someone/status/1234567890123456789/video/1", "video_post", "1234567890123456789"),
+]
+ALL_ROWS = ([("instagram", *r) for r in INSTAGRAM] + [("facebook", *r) for r in FACEBOOK]
+            + [("tiktok", *r) for r in TIKTOK] + [("twitter", *r) for r in X])
+
+
+@pytest.mark.parametrize("platform,url,ctype,media_id", ALL_ROWS)
+def test_content_type_is_detected_from_the_url(platform, url, ctype, media_id):
+    ref = comments.media_ref(url)
+    assert ref["platform"] == platform
+    assert ref["content_type"] == ctype, f"{url} → {ref['content_type']}"
+    assert ref["id"] == media_id
+
+
+@pytest.mark.parametrize("url,ctype", [
+    ("https://www.instagram.com/reel/AbCdEf12345/", "reel"),
+    ("https://www.instagram.com/p/CxYzAbC123/", "photo"),
+])
+def test_a_photo_is_never_reported_as_a_reel(url, ctype):
+    """The exact mistake the brief calls out: same /p/ vs /reel/ shape must not be conflated."""
+    ref = comments.media_ref(url)
+    assert ref["content_type"] == ctype
+    assert comments.describe_content(ref) == ("Instagram Reel" if ctype == "reel" else "Instagram photo")
+
+
+def test_verified_metadata_corrects_a_url_guess():
+    """A carousel is only knowable from the media list; the URL alone says "photo"."""
+    ref = comments.media_ref("https://www.instagram.com/p/CxYzAbC123/")
+    assert ref["content_type"] == "photo"
+    refined = comments.refine_content(ref, {"entries": [{}, {}, {}]})
+    assert refined["content_type"] == "carousel"
+    assert comments.content_support(refined)["eligible"] is True
+    assert comments.describe_content(refined) == "Instagram carousel"
+
+
+def test_album_is_detected_but_not_eligible():
+    ref = comments.media_ref("https://www.facebook.com/media/set/?set=a.1234567890123456")
+    assert ref["content_type"] == "album" and ref["id"] == "1234567890123456"
+    support = comments.content_support(ref)
+    assert support["eligible"] is False
+    assert "album" in support["why"].lower()
+
+
+def test_metadata_marks_instagram_video_vs_photo():
+    photo = comments.media_ref("https://www.instagram.com/p/CxYzAbC123/")
+    assert comments.refine_content(photo, {"formats": [{"vcodec": "avc1"}]})["content_type"] == "video"
+    assert comments.refine_content(photo, {"ext": "jpg"})["content_type"] == "photo"
+
+
+# ---------------------------------------------------------------- eligibility matrix
+@pytest.mark.parametrize("platform,url,ctype,_id", ALL_ROWS)
+def test_eligible_types_are_marked_eligible(platform, url, ctype, _id):
+    support = comments.content_support(comments.media_ref(url))
+    assert support["eligible"] is True, f"{ctype}: {support['why']}"
+    assert support["requires"], "an eligible type must name the credential it needs"
+
+
+INELIGIBLE = [
+    ("https://www.facebook.com/media/set/?set=a.1234567890123456", "album"),
+    ("https://www.facebook.com/groups/123456/posts/987654321098765", "group_post"),
+    ("https://www.facebook.com/stories/1234567890123456/", "story"),
+    ("https://www.instagram.com/stories/nasa/3123456789012345678/", "story"),
+]
+
+
+@pytest.mark.parametrize("url,ctype", INELIGIBLE)
+def test_ineligible_types_say_why_and_stop(url, ctype):
+    ref = comments.media_ref(url)
+    assert ref["content_type"] == ctype
+    support = comments.content_support(ref)
+    assert support["eligible"] is False
+    assert len(support["why"]) > 40, "the user must get a real explanation, not a code"
+
+    out = comments.fetch(url)                            # no credentials configured
+    assert out["ok"] is False
+    assert out["status"] == "unsupported_kind", "eligibility is decided before credentials, not after"
+    assert out["comments"] == [] and out["retrieved"] == 0
+    assert "token" not in (out["reason"] or "").lower(), "a token would not make this readable"
+
+
+def test_groups_and_stories_never_become_profile_links():
+    """A group/story URL has no post id; it must not silently degrade into "profile" mode."""
+    for url in ("https://www.facebook.com/groups/123456/posts/987654321098765",
+                "https://www.instagram.com/stories/nasa/3123456789012345678/"):
+        assert comments.media_ref(url)["kind"] not in ("profile",)
+
+
+@pytest.mark.parametrize("platform,url,ctype,_id", [r for r in ALL_ROWS if r[0] in ("instagram", "facebook")])
+def test_meta_types_reach_the_right_graph_node(client, monkeypatch, platform, url, ctype, _id):
+    """A photo post and a Reel must both query the post id — never a fabricated or wrong node."""
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    monkeypatch.setenv("INSTAGRAM_ACCESS_TOKEN", "ig")
+    monkeypatch.setattr(comments, "_ig_cookie_header", lambda: "sessionid=abc")
+    seen = {}
+
+    def handler(request):
+        seen["url"] = str(request.url)
+        return httpx.Response(200, json={"data": [], "paging": {}}, request=request)
+    _mock_client(monkeypatch, None, handler=handler)
+
+    out = comments.fetch(url)
+    assert out["ok"] is True
+    assert out["content_type"] == ctype
+    assert out["content_label"]
+    assert f"/{_id}/comments" in seen["url"] or f"/{_id}/media" in seen["url"] or _id in seen["url"]
+
+
+@pytest.mark.parametrize("url,ctype", [
+    ("https://x.com/someone/status/1234567890123456789", "text_post"),
+    ("https://x.com/someone/status/1234567890123456789/photo/1", "photo_post"),
+])
+def test_x_post_types_use_the_same_reply_endpoint(monkeypatch, url, ctype):
+    monkeypatch.setenv("X_BEARER_TOKEN", "x")
+    seen = {}
+
+    def handler(request):
+        seen["url"] = str(request.url)
+        return httpx.Response(200, json={"data": [], "meta": {}}, request=request)
+    _mock_client(monkeypatch, None, handler=handler)
+    out = comments.fetch(url)
+    assert out["ok"] is True and out["content_type"] == ctype
+    assert "/2/tweets/1234567890123456789/replies" in seen["url"]
+
+
+def test_tiktok_photo_and_video_use_the_same_endpoint(monkeypatch):
+    monkeypatch.setenv("TIKTOK_CLIENT_KEY", "k")
+    monkeypatch.setenv("TIKTOK_CLIENT_SECRET", "s")
+    bodies = []
+
+    def handler(request):
+        bodies.append(str(request.url))
+        if "oauth/token" in str(request.url):
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 3600}, request=request)
+        return httpx.Response(200, json={"data": {"comments": [], "has_more": False}}, request=request)
+    _mock_client(monkeypatch, None, handler=handler)
+    for url, ctype in (("https://www.tiktok.com/@a/video/7300000000000000000", "video"),
+                       ("https://www.tiktok.com/@a/photo/7300000000000000001", "photo")):
+        comments.cache.clear()
+        out = comments.fetch(url)
+        assert out["ok"] is True and out["content_type"] == ctype
+
+
+# ---------------------------------------------------------------- API surface
+@pytest.mark.parametrize("platform,url,ctype,_id", ALL_ROWS)
+def test_support_endpoint_reports_the_content_type(client, platform, url, ctype, _id):
+    body = client.get("/api/comments/support", params={"url": url}).json()
+    assert body["content_type"] == ctype
+    assert body["content_label"]
+    assert body["status"] in ("ok", "needs_credentials")
+
+
+@pytest.mark.parametrize("url,ctype", INELIGIBLE)
+def test_support_endpoint_explains_ineligible_types(client, url, ctype):
+    body = client.get("/api/comments/support", params={"url": url}).json()
+    assert body["supported"] is False and body["status"] == "unsupported_kind"
+    assert body["content_type"] == ctype and len(body["reason"]) > 40
+
+
+def test_analytics_echoes_the_content_type_and_refuses_ineligible(client, monkeypatch):
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    _mock_client(monkeypatch, {"data": [{"id": "1", "message": "hi", "from": {"id": "7", "name": "A"}}],
+                               "paging": {}, "summary": {"total_count": 1}})
+    ok = client.get("/api/comments/analytics",
+                    params={"url": "https://www.facebook.com/photo.php?fbid=1234567890123456"}).json()
+    assert ok["ok"] is True and ok["content_type"] == "photo" and ok["content_label"] == "Facebook photo"
+
+    bad = client.get("/api/comments/analytics",
+                     params={"url": "https://www.facebook.com/groups/123456/posts/987654321098765"}).json()
+    assert bad["ok"] is False and bad["status"] == "unsupported_kind" and bad["report"] is None
+
+
+def test_client_hint_can_only_refine_the_label_not_the_records(client, monkeypatch):
+    """A hint is untrusted input: it must not be able to invent records or change counts."""
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    _mock_client(monkeypatch, {"data": [], "paging": {}, "summary": {"total_count": 0}})
+    a = client.post("/api/comments", json={"url": "https://www.facebook.com/watch/?v=1234567890123456",
+                                           "hint": {"entries": 5}}).json()
+    b = client.post("/api/comments", json={"url": "https://www.facebook.com/watch/?v=1234567890123456"}).json()
+    assert a["retrieved"] == b["retrieved"] == 0
+    assert a["comments"] == b["comments"] == []
+
+
+def test_hint_is_length_bounded(client):
+    r = client.post("/api/comments", json={"url": "https://www.facebook.com/watch/?v=1234567890123456",
+                                          "hint": {"entries": 100000}})
+    assert r.status_code == 422
+
+
+def test_youtube_still_absent_from_the_content_matrix():
+    assert "youtube" not in comments.CONTENT_SUPPORT
+    for url in ("https://youtu.be/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"):
+        assert comments.fetch(url)["status"] == "excluded"

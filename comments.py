@@ -201,33 +201,112 @@ _IG_CODE = re.compile(r"/(?:p|reel|reels|tv)/([A-Za-z0-9_-]{5,})")
 _TIKTOK_ID = re.compile(r"/(?:video|photo)/(\d{6,})")
 _X_ID = re.compile(r"/status(?:es)?/(\d{6,})")
 
+# --- content-type detection (3.6). The URL path is the only signal a server gets before fetching, so the
+# detection is deliberately narrow: a path segment we recognise maps to a type, everything else stays
+# "unknown" and is reported as such instead of being guessed.
+_FB_PATH_KINDS = (
+    (re.compile(r"/reel/(\d{6,})"), "reel"),
+    (re.compile(r"/videos/(\d{6,})"), "video"),
+    (re.compile(r"/watch/?\?v=(\d{6,})"), "video"),
+    (re.compile(r"/[?&]v=(\d{6,})"), "video"),
+    (re.compile(r"/video\.php\?v=(\d{6,})"), "video"),
+    (re.compile(r"/(?:photo|photos)(?:\.php)?[/?].*?(?:fbid=|/)(\d{6,})"), "photo"),
+    (re.compile(r"/media/set/\?set=(?:a\.)?(\d{6,})"), "album"),
+    (re.compile(r"/albums?/(\d{6,})"), "album"),
+    (re.compile(r"/groups/(\d+)/(?:permalink|posts)/(\d{6,})"), "group_post"),
+    (re.compile(r"/permalink\.php\?story_fbid=(\d{6,})"), "page_post"),
+    (re.compile(r"/(\d{6,})/posts/(\d{6,})"), "page_post"),
+    (re.compile(r"/posts/(\d{6,})"), "page_post"),
+)
+_FB_STORY = re.compile(r"/stories/(\d{6,})")
+_IG_KIND = {"p": "photo", "reel": "reel", "reels": "reel", "tv": "video"}
+_IG_STORY = re.compile(r"/stories/([A-Za-z0-9_.]+)/(\d{6,})")
+_X_MEDIA = re.compile(r"/status(?:es)?/(\d{6,})/(photo|video)/(\d+)")
+
+
+def refine_content(ref: dict, info: dict | None) -> dict:
+    """Correct a URL-derived guess using the metadata the downloader already has.
+
+    A photo post and a Reel can share the same /p/ or /reel/ path shape on some platforms, and a carousel is
+    only knowable from its media list — so the verified type comes from the extractor when available and the
+    URL guess stays only as a fallback. This is why a photo URL is never reported as a video.
+    """
+    if not info:
+        return ref
+    out = dict(ref)
+    entries = info.get("entries") or []
+    if len(entries) > 1:
+        out["content_type"] = "carousel"
+    else:
+        has_video = bool(info.get("vcodec") and info.get("vcodec") != "none") or bool(info.get("video_url"))
+        if isinstance(info.get("formats"), list) or isinstance(info.get("requested_formats"), list):
+            has_video = has_video or any((f or {}).get("vcodec") not in (None, "none") for f in (info.get("formats") or []))
+        has_image = bool(info.get("ext") in ("jpg", "jpeg", "png", "webp")) or bool(info.get("thumbnails"))
+        platform = ref.get("platform")
+        if platform == "instagram":
+            if len(entries) > 1:
+                out["content_type"] = "carousel"
+            elif has_video:
+                out["content_type"] = "video" if ref.get("kind") != "reel" else "reel"
+            elif ref.get("content_type") in ("unknown", "photo"):
+                out["content_type"] = "photo"
+        elif platform == "twitter":
+            if len(entries) > 1 or (info.get("_type") == "playlist"):
+                out["content_type"] = "media_post" if len(entries) > 1 else "video_post"
+            elif has_video:
+                out["content_type"] = "video_post"
+            elif has_image:
+                out["content_type"] = "photo_post"
+        elif platform == "facebook":
+            if len(entries) > 1:
+                out["content_type"] = "album"
+            elif ref.get("content_type") in ("unknown", "photo", "video", "reel") and has_video:
+                out["content_type"] = ref.get("content_type") if ref.get("content_type") in ("reel", "video") else "video"
+    out["label"] = describe_content(out)
+    return out
+
 
 def media_ref(url: str) -> dict:
     """Extract the platform + post identifier from a URL. ``None`` id means it cannot be resolved statically."""
     platform = detect_platform(url)
     path = urlparse(url).path
     qs = urlparse(url).query
-    out = {"platform": platform, "id": None, "kind": "post", "profile": None}
+    out = {"platform": platform, "id": None, "kind": "post", "content_type": "unknown",
+           "content_label": None, "profile": None, "media_index": None}
     if platform == "facebook":
-        m = _FB_ID.search(url)
-        if m:
-            out.update(id=m.group(1), kind="video")
+        if _FB_STORY.search(path):
+            out.update(kind="story", content_type="story")
         elif _FB_SHARE.search(path):
             out["kind"] = "share"      # needs a redirect resolve; done at retrieval time
         else:
-            out["kind"] = "unknown"
+            for rx, kind in _FB_PATH_KINDS:
+                m = rx.search(url if "?" in rx.pattern else path)
+                if m:
+                    out.update(id=m.group(m.lastindex), kind=kind, content_type=kind)
+                    break
+            else:
+                out["kind"] = "unknown"
     elif platform == "instagram":
+        story = _IG_STORY.search(path)
         m = _IG_CODE.search(path)
-        if m:
-            out.update(id=m.group(1), kind="media")
+        if story:
+            out.update(kind="story", content_type="story")
+        elif m:
+            kind = _IG_KIND.get(m.group(0).split("/")[1], "photo")
+            out.update(id=m.group(1), kind=kind, content_type=kind)
     elif platform == "tiktok":
         m = _TIKTOK_ID.search(path)
         if m:
-            out.update(id=m.group(1), kind="video")
+            # /video/ and /photo/ are different post types on TikTok; keep them apart.
+            kind = "photo" if "/photo/" in path else "video"
+            out.update(id=m.group(1), kind=kind, content_type=kind)
     elif platform == "twitter":
+        media = _X_MEDIA.search(path)
         m = _X_ID.search(path)
         if m:
-            out.update(id=m.group(1), kind="post")
+            out.update(id=m.group(1), kind="post", content_type="text_post")
+            if media:
+                out.update(content_type=f"{media.group(2)}_post", media_index=int(media.group(3)))
     if not out["id"] and out["kind"] in ("post", "unknown") and platform in ("facebook", "instagram", "tiktok", "twitter"):
         # No post id → this is a profile link. Record the handle so the caller can say what it can do,
         # instead of mislabelling it as a broken post link.
@@ -240,6 +319,104 @@ def media_ref(url: str) -> dict:
         if handle:
             out.update(kind="profile", profile=handle)
     return out
+
+
+CONTENT_LABELS = {
+    "instagram": {"reel": "Instagram Reel", "photo": "Instagram photo", "video": "Instagram video",
+                  "carousel": "Instagram carousel", "story": "Instagram story"},
+    "facebook": {"reel": "Facebook Reel", "video": "Facebook video", "photo": "Facebook photo",
+                 "album": "Facebook album", "page_post": "Facebook page post",
+                 "group_post": "Facebook group post", "story": "Facebook story"},
+    "tiktok": {"video": "TikTok video", "photo": "TikTok photo post"},
+    "twitter": {"text_post": "X post", "photo_post": "X photo post", "video_post": "X video post",
+                "media_post": "X media post"},
+}
+
+
+# ---------------------------------------------------------------------------- content-type eligibility
+# One row per (platform, content type). This is the answer to "which post types can we really read?", kept as
+# data so the API and the UI cannot disagree:
+#   eligible=True,  requires=[]            → comments readable with a platform token
+#   eligible=True,  requires=[...]         → readable, but needs the listed credentials (or the account that
+#                                            owns the post) — the platform itself imposes that
+#   eligible=False                         → no permitted way to read this type; we say so and stop
+# Nothing here enables a workaround: a False row is final.
+CONTENT_SUPPORT: dict[str, dict[str, dict]] = {
+    "facebook": {
+        "reel":       {"eligible": True, "requires": ["META_ACCESS_TOKEN"], "why": "Graph API video/Reel comments."},
+        "video":      {"eligible": True, "requires": ["META_ACCESS_TOKEN"], "why": "Graph API video comments."},
+        "photo":      {"eligible": True, "requires": ["META_ACCESS_TOKEN"], "why": "Graph API post comments."},
+        "page_post":  {"eligible": True, "requires": ["META_ACCESS_TOKEN"], "why": "Graph API post comments."},
+        "album":      {"eligible": False, "requires": ["META_ACCESS_TOKEN"],
+                       "why": "Facebook album URLs are collections: comments live on each photo's own post, and "
+                              "the Graph API has no album-comments edge. Open a photo from the album and use "
+                              "its own link."},
+        "group_post": {"eligible": False, "requires": [],
+                       "why": "Group posts are visible to members only, and the Graph API exposes group content "
+                              "to approved apps alone. Reading them from here would bypass a group's access "
+                              "rules, so this is not supported."},
+        "story":      {"eligible": False, "requires": [],
+                       "why": "Facebook stories are ephemeral and restricted to the audience chosen by the "
+                              "poster. No permitted endpoint exposes their comments."},
+        "share":      {"eligible": True, "requires": ["META_ACCESS_TOKEN"],
+                       "why": "A share link is a redirect: resolve it to the underlying post first."},
+    },
+    "instagram": {
+        "reel":     {"eligible": True, "requires": ["INSTAGRAM_ACCESS_TOKEN"],
+                     "why": "Graph API media comments (public Reels also need the session cookie)."},
+        "photo":    {"eligible": True, "requires": ["INSTAGRAM_ACCESS_TOKEN"],
+                     "why": "Graph API media comments (public photos also need the session cookie)."},
+        "video":    {"eligible": True, "requires": ["INSTAGRAM_ACCESS_TOKEN"],
+                     "why": "Graph API media comments (IGTV / feed video)."},
+        "carousel": {"eligible": True, "requires": ["INSTAGRAM_ACCESS_TOKEN"],
+                     "why": "A carousel is one media item: the Graph API returns its comments on the post, not "
+                            "per slide."},
+        "story":    {"eligible": False, "requires": [],
+                     "why": "Instagram stories are ephemeral and reach only the poster's chosen audience; there "
+                            "is no permitted comment endpoint for them."},
+    },
+    "tiktok": {
+        "video": {"eligible": True, "requires": ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"],
+                  "why": "Research API comment list for a public video."},
+        "photo": {"eligible": True, "requires": ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"],
+                  "why": "Photo posts are videos in TikTok's data model and are served by the same endpoint."},
+    },
+    "twitter": {
+        "text_post":  {"eligible": True, "requires": ["X_BEARER_TOKEN"],
+                       "why": "X API v2 reply lookup."},
+        "photo_post": {"eligible": True, "requires": ["X_BEARER_TOKEN"],
+                       "why": "Replies on a photo post use the same API endpoint."},
+        "video_post": {"eligible": True, "requires": ["X_BEARER_TOKEN"],
+                       "why": "Replies on a video post use the same API endpoint."},
+        "media_post": {"eligible": True, "requires": ["X_BEARER_TOKEN"],
+                       "why": "A multi-photo post is one post on X: its replies use the same endpoint."},
+    },
+}
+
+
+def content_support(ref: dict) -> dict:
+    """Eligibility for the detected content type, with a reason when it is not readable."""
+    platform = ref.get("platform")
+    ctype = ref.get("content_type") or "unknown"
+    row = (CONTENT_SUPPORT.get(platform) or {}).get(ctype)
+    label = describe_content(ref)
+    if ref.get("kind") == "profile":
+        return {"content_type": "profile", "label": label, "eligible": True, "requires": [],
+                "why": "Profile link: its readable posts are listed instead of a single comment list."}
+    if ref.get("kind") in ("share", "unknown") and not row:
+        return {"content_type": ctype, "label": label, "eligible": True,
+                "requires": CONTENT_SUPPORT.get(platform, {}).get("photo", {}).get("requires", []),
+                "why": "Unrecognised link shape: the platform will tell us whether it has comments."}
+    if row is None:
+        return {"content_type": ctype, "label": label, "eligible": False, "requires": [],
+                "why": f"{label} links are not recognised by MediaGrab's Comment Viewer."}
+    return {"content_type": ctype, "label": label, **row}
+
+
+def describe_content(ref: dict) -> str:
+    """Human label for a detected content type — never claims a type we did not detect."""
+    labels = CONTENT_LABELS.get(ref.get("platform"), {})
+    return labels.get(ref.get("content_type")) or f"{str(ref.get('platform', '')).title()} post"
 
 
 # ---------------------------------------------------------------------------- HTTP
@@ -695,12 +872,19 @@ def _json(r: httpx.Response) -> Any:
         return {}
 
 
+def _content_block(ref: dict) -> dict:
+    c = content_support(ref)
+    return {"content_type": c["content_type"], "content_label": c["label"], "content_why": c["why"],
+            "content_eligible": c["eligible"]}
+
+
 def _page(ref: dict, cap: Capability, comments: list[dict], *, cursor: str | None, next_cursor: str | None,
           platform_total: int | None) -> dict:
     return {
         "ok": True,
         "platform": ref["platform"],
         "media_id": ref.get("id"),
+        **_content_block(ref),
         "comments": comments,
         "retrieved": len(comments),
         "platform_total": platform_total,
@@ -720,6 +904,7 @@ def _empty(ref: dict, cap: Capability, *, cursor: str | None) -> dict:
         "ok": False,
         "platform": ref["platform"],
         "media_id": ref.get("id"),
+        **_content_block(ref),
         "comments": [],
         "retrieved": 0,
         "platform_total": None,
@@ -896,6 +1081,7 @@ def support_for(url: str) -> dict:
     """Capability report for a URL without any network call (used by the UI to explain the state up front)."""
     ref = media_ref(url)
     platform = ref["platform"]
+    content = content_support(ref)
     if platform == "youtube":
         return {"platform": "youtube", "supported": False, "status": "excluded",
                 "reason": "Comment Intelligence covers Facebook, Instagram, TikTok and X. YouTube is out of scope "
@@ -905,16 +1091,37 @@ def support_for(url: str) -> dict:
         return {"platform": platform, "supported": False, "status": "unsupported",
                 "reason": "Comment Intelligence doesn't cover this site. It supports Facebook, Instagram, TikTok "
                           "and X.", "required": [], "features": _all_features(False), "media_id": None}
-    cap = {"facebook": lambda: _fb_capability(ref), "instagram": lambda: _ig_capability(ref),
-           "tiktok": lambda: _tiktok_capability(), "twitter": lambda: _x_capability(ref)}[platform]()
-    out = cap.as_dict()
-    out.update(platform=platform, media_id=ref.get("id"), kind=ref.get("kind"))
+    # A content type with no permitted retrieval path is decided here, before any credential check: paying
+    # for a token would not make a group post or a story readable.
+    if ref.get("kind") != "profile" and not content["eligible"]:
+        out = {"supported": False, "status": "unsupported_kind", "reason": content["why"],
+               "required": content.get("requires") or [], "features": _all_features(False)}
+    else:
+        cap = {"facebook": lambda: _fb_capability(ref), "instagram": lambda: _ig_capability(ref),
+               "tiktok": lambda: _tiktok_capability(), "twitter": lambda: _x_capability(ref)}[platform]()
+        out = cap.as_dict()
+        if cap.supported and content.get("requires") and not all(os.getenv(v) for v in content["requires"]):
+            pass  # credentials are already reported by the platform capability above
+    out.update(platform=platform, media_id=ref.get("id"), kind=ref.get("kind"),
+               content_type=content["content_type"], content_label=content["label"],
+               content_eligible=content["eligible"], content_why=content["why"])
     return out
 
 
-def fetch(url: str, *, cursor: str | None = None, limit: int = 25, refresh: bool = False) -> dict:
-    """One page of comments for ``url``. Raises ProviderError only for transport/API failures."""
-    ref = media_ref(url)
+def fetch(url: str, *, cursor: str | None = None, limit: int = 25, refresh: bool = False,
+          info: dict | None = None) -> dict:
+    """One page of comments for ``url``. Raises ProviderError only for transport/API failures.
+
+    ``info`` is the downloader's metadata for the same link when the caller already has it: it upgrades the
+    content type (carousel / photo / video) before the eligibility check runs.
+    """
+    ref = refine_content(media_ref(url), info)
+    content = content_support(ref)
+    if (ref["platform"] in PROVIDERS and ref["kind"] != "profile" and not content["eligible"]):
+        return {"ok": False, "platform": ref["platform"], "comments": [], "retrieved": 0,
+                "status": "unsupported_kind", "reason": content["why"],
+                "support": support_for(url), "platform_total": None, "has_more": False,
+                "next_cursor": None, **_content_block(ref)}
     provider = PROVIDERS.get(ref["platform"])
     if provider is None:
         if ref["platform"] == "youtube":
@@ -927,19 +1134,21 @@ def fetch(url: str, *, cursor: str | None = None, limit: int = 25, refresh: bool
     return provider(ref, cursor=cursor, limit=limit, refresh=refresh)
 
 
-def fetch_all(url: str, *, limit: int = 25, max_pages: int = 4, refresh: bool = False) -> dict:
+def fetch_all(url: str, *, limit: int = 25, max_pages: int = 4, refresh: bool = False,
+              info: dict | None = None) -> dict:
     """Collect up to ``max_pages`` pages (bounded by COMMENTS_MAX_RECORDS) for the analysis view."""
     with _SingleFlight(f"all:{url}", enabled=not refresh):
-        return _fetch_all(url, limit=limit, max_pages=max_pages, refresh=refresh)
+        return _fetch_all(url, limit=limit, max_pages=max_pages, refresh=refresh, info=info)
 
 
-def _fetch_all(url: str, *, limit: int, max_pages: int, refresh: bool) -> dict:
+def _fetch_all(url: str, *, limit: int, max_pages: int, refresh: bool, info: dict | None = None) -> dict:
     pages, comments, seen = 0, [], set()
     cursor: str | None = None
     first: dict | None = None
     platform_total = None
     while pages < max_pages and len(comments) < settings.comments_max_records:
-        page = fetch(url, cursor=cursor, limit=limit, refresh=refresh and pages == 0)
+        page = fetch(url, cursor=cursor, limit=limit, refresh=refresh and pages == 0,
+                     info=info if pages == 0 else None)
         first = first or page
         if not page.get("ok"):
             return {**page, "comments": comments, "retrieved": len(comments), "pages": pages}
