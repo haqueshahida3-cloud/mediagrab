@@ -168,11 +168,17 @@ def test_x_post_types_use_the_same_reply_endpoint(monkeypatch, url, ctype):
 
     def handler(request):
         seen["url"] = str(request.url)
-        return httpx.Response(200, json={"data": [], "meta": {}}, request=request)
+        # The parent post lookup and the conversation search share one client; both must be honoured.
+        if "/2/tweets/search/recent" in str(request.url):
+            return httpx.Response(200, json={"data": [], "meta": {"result_count": 0}}, request=request)
+        return httpx.Response(200, json={"data": {"id": "1234567890123456789",
+                                                  "conversation_id": "1234567890123456789",
+                                                  "public_metrics": {"reply_count": 3}}}, request=request)
     _mock_client(monkeypatch, None, handler=handler)
     out = comments.fetch(url)
     assert out["ok"] is True and out["content_type"] == ctype
-    assert "/2/tweets/1234567890123456789/replies" in seen["url"]
+    # Every X content type reads replies the documented way: conversation search, never a /replies endpoint.
+    assert "/2/tweets/search/recent" in seen["url"]
 
 
 def test_tiktok_photo_and_video_use_the_same_endpoint(monkeypatch):

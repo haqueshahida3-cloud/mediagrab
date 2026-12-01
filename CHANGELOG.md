@@ -1,5 +1,43 @@
 # Changelog
 
+## 3.7.1 — 2026-11-30
+
+### Fixed — backend defects that made comments impossible to retrieve
+These were request/parse bugs, not wording. No credential could have worked around them.
+
+- **X called an endpoint that does not exist.** The adapter used `GET /2/tweets/:id/replies`; X API v2 has no
+  such endpoint. Replies are now read the documented way: fetch the post for its `conversation_id`, then
+  `GET /2/tweets/search/recent?query=conversation_id:<id>`.
+- **X reported the page size as the total.** The parent post's `public_metrics.reply_count` is now the
+  reported total, with the retrieved count kept separate.
+- **Facebook never asked for `summary=true`**, so the Graph API never returned `summary.total_count` and no
+  total was shown. It is requested now.
+- **X 403 bodies were unreadable** (recent search answers with `detail`/`title`, not `error.message`), so a
+  missing paid tier looked like an invalid token. It is now `insufficient_permission` with the paid-tier reason.
+- **Facebook's "no id" message said *video* id** for every post type; it is now `id_missing`.
+
+### Fixed — the viewer could not tell three empty states apart
+Zero records rendered as an empty list. It now says which case it is: the post has no comments (total 0), the
+platform reports a total but returned none of it, or the platform returned nothing for another reason — plus
+the server's own notice (for example X's 7-day recent-search window).
+
+### Clarified — what each platform genuinely allows for third-party posts
+Capability text now states the real limit instead of implying general access:
+
+- **Facebook** — a Page token that administers the Page, or an app approved for *Page Public Content Access*.
+- **Instagram** — Meta serves the comments edge only for media owned by the token's professional account;
+  Business Discovery returns a count, never the thread.
+- **TikTok** — the Research API is granted to approved non-profit academic researchers, not to apps.
+- **X** — replies are reachable for the last 7 days on a paid tier.
+- **YouTube** — still excluded.
+
+`docs/public-comment-access.md` records the per-platform matrix, the test results and how to verify each
+platform on Render.
+
+### Tests
+**383 pass** (+6 regression tests for the bugs above). Harnesses: `cv` **43**, `cv-mobile` 22, `ci` 22,
+`ci-mobile` 15, `ci-states` 41, `check` 6, `reqlayer` 5, `rendertest` 11, `dedupe` 8.
+
 ## 3.7.0 — 2026-11-30
 
 ### Root cause — one shared fallback rejected valid post links
