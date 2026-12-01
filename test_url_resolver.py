@@ -405,3 +405,20 @@ def test_every_platform_adapter_requests_an_author_and_a_text_field():
     assert "from{id,username,profile_picture_url}" in src   # Instagram
     assert "username,display_name" in src              # TikTok
     assert '"name,username,profile_image_url' in src   # X
+
+
+def test_analytics_failure_carries_fix_and_title():
+    """The page decides its wording from `fix`; a failure without it falls back to the generic credential text."""
+    body = TestClient(app).get("/api/comments/analytics",
+                               params={"url": "https://www.tiktok.com/@user/video/7300000000000000000"}).json()
+    assert body["ok"] is False
+    assert body["fix"] == "credentials" and body["title"]
+    assert "Research API" in body["reason"]
+
+
+def test_x_capability_text_no_longer_cites_the_dead_endpoint():
+    from app import comments as c
+    out = c.support_for("https://x.com/user/status/1700000000000000000")
+    reason = out.get("reason") or ""
+    assert "/2/tweets/:id/replies" not in reason
+    assert "search/recent" in reason and "7 days" in reason

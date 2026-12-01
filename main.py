@@ -610,7 +610,9 @@ async def comments_analytics(request: Request,
     if not payload.get("ok"):
         # A platform that cannot be read is reported as such — never as an empty analysis.
         return JSONResponse({
+            # `fix` travels with every failure so the page can tell a credential problem from a dead link.
             "ok": False, "status": payload.get("status"), "reason": payload.get("reason"),
+            "fix": payload.get("fix"), "title": payload.get("title"),
             "platform": payload.get("platform"), "support": payload.get("support"),
             "content_type": payload.get("content_type"), "content_label": payload.get("content_label"),
             "retrieved": 0, "comments": [], "report": None, "resolved_url": resolved_url,

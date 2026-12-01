@@ -71,7 +71,7 @@ This sandbox has **no outbound access to any platform and no credentials**, so:
 
 ### 3.3 How to verify on Render (5 minutes per platform)
 
-1. `GET /api/health` → `"version": "3.7.1"`.
+1. `GET /api/health` → `"version": "3.7.2"`.
 2. Configure the variables for one platform only.
 3. `GET /api/comments/analytics?url=<post>` and check:
    - **X**: `platform_total` equals the reply count X shows on the post itself; `comments[].author` and
