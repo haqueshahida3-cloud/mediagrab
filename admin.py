@@ -89,6 +89,31 @@ async def logout(response: Response):
     return {"ok": True}
 
 
+# ------------------------------------------------------------------ comment providers
+# Read-only status only. Tokens are never returned, stored or echoed: the only way to change them is to set an
+# environment variable on the service and redeploy, which keeps them out of this app's data and logs entirely.
+_PROVIDER_ENV = {
+    "facebook": ("META_ACCESS_TOKEN", "FACEBOOK_ACCESS_TOKEN"),
+    "instagram": ("INSTAGRAM_ACCESS_TOKEN", "META_ACCESS_TOKEN"),
+    "tiktok": ("TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"),
+    "twitter": ("X_BEARER_TOKEN",),
+}
+
+
+def comment_provider_status() -> dict:
+    import os
+    out = {}
+    for platform, vars_ in _PROVIDER_ENV.items():
+        present = [v for v in vars_ if (os.getenv(v) or "").strip()]
+        out[platform] = {
+            "configured": len(present) == len(vars_),
+            "vars": list(vars_),                    # names only — never values
+            "set": present,
+            "missing": [v for v in vars_ if v not in present],
+        }
+    return out
+
+
 @router.get("/overview")
 async def overview(request: Request):
     require_admin(request)
@@ -120,6 +145,7 @@ async def overview(request: Request):
                        "limits": {"info": settings.rate_limit_info, "download": settings.rate_limit_download,
                                   "tools": settings.rate_limit_tools}},
         "cookies": {p: has_cookies(p) for p in PLATFORMS},
+        "comments": comment_provider_status(),
         "notices": snap["notices"],
         "errors": snap["errors"][:100],
         "cache": {"info": len(info_cache), "gallery": len(gallery_cache)},

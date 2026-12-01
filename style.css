@@ -1779,3 +1779,13 @@ a.cv-name:hover { text-decoration: underline; }
   .cv-overlay, .cv-sheet, .cv-comment { animation: none; }
   .cv-sk-avatar { animation: none; }
 }
+
+/* "How do I connect a platform?" — collapsed by default so the unavailable state stays short. */
+.ci-how { margin: 10px 0 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.ci-how summary { cursor: pointer; padding: 9px 12px; font-size: .82rem; font-weight: 600; color: var(--text-2); }
+.ci-how[open] summary { border-bottom: 1px solid var(--border); }
+.ci-how-list { margin: 10px 0; padding-left: 34px; font-size: .8rem; line-height: 1.6; color: var(--text-2); }
+.ci-how-list li { margin-bottom: 6px; }
+.ci-how .ci-fine { padding: 0 12px 10px; }
+.ci-feat-item.pending { color: var(--muted); }
+.ci-feat-item.pending svg { opacity: .7; }

@@ -200,6 +200,7 @@ export function open(url, platform, hint) {
   state.sort = 'newest'; state.query = '';
   state.hint = hint || null;
   state.contentLabel = '';
+  state.resolvedUrl = null;
   state.replies = new Map(); state.profiles = new Map();
   const search = $('#cvSearch', el);
   if (search) search.value = '';
@@ -260,6 +261,7 @@ async function load({ refresh = false } = {}) {
       return;
     }
     state.contentLabel = data.content_label || '';
+    state.resolvedUrl = data.resolved_url || null;   // a share link's real target, shown in the header
     if (!data.ok) {
       state.status = 'unavailable';
       state.reason = data.reason || V('unavailable');
@@ -359,7 +361,9 @@ function summaryLine() {
 }
 
 function headerTitle() {
-  return state.contentLabel ? `${V('title')} · ${state.contentLabel}` : V('title');
+  const base = state.contentLabel ? `${V('title')} · ${state.contentLabel}` : V('title');
+  // A share link is labelled by what it actually opened, never by the opaque code that was pasted.
+  return state.resolvedUrl ? `${base} · ${V('resolved')}` : base;
 }
 
 function renderBody() {
