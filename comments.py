@@ -213,7 +213,7 @@ _FB_PATH_KINDS = (
     (re.compile(r"/(?:photo|photos)(?:\.php)?[/?].*?(?:fbid=|/)(\d{6,})"), "photo"),
     (re.compile(r"/media/set/\?set=(?:a\.)?(\d{6,})"), "album"),
     (re.compile(r"/albums?/(\d{6,})"), "album"),
-    (re.compile(r"/groups/(\d+)/(?:permalink|posts)/(\d{6,})"), "group_post"),
+    (re.compile(r"/groups/(?:\d+|[A-Za-z0-9_.\-]+)/(?:permalink|posts)/?([\d]*)"), "group_post"),
     (re.compile(r"/permalink\.php\?story_fbid=(\d{6,})"), "page_post"),
     (re.compile(r"/(\d{6,})/posts/(\d{6,})"), "page_post"),
     (re.compile(r"/posts/(\d{6,})"), "page_post"),
