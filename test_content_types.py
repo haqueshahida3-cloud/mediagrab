@@ -243,3 +243,25 @@ def test_youtube_still_absent_from_the_content_matrix():
     assert "youtube" not in comments.CONTENT_SUPPORT
     for url in ("https://youtu.be/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"):
         assert comments.fetch(url)["status"] == "excluded"
+
+
+# ---------------------------------------------------------------- group URLs, short ids, slug ids
+@pytest.mark.parametrize("url", [
+    "https://www.facebook.com/groups/1/posts/2",
+    "https://www.facebook.com/groups/123456/posts/987654321098765",
+    "https://www.facebook.com/groups/somegroup/permalink/987654321098765/",
+    "https://www.facebook.com/groups/somegroup/posts/",
+])
+def test_any_group_url_is_classified_as_a_group_post(url):
+    """A short or slug group id used to slip through as a generic "post" and reach the token check."""
+    support = comments.content_support(comments.media_ref(url))
+    assert support["content_type"] == "group_post"
+    assert support["eligible"] is False
+    assert "members" in support["why"].lower()
+
+
+def test_profile_urls_are_never_treated_as_group_or_story():
+    for url in ("https://www.facebook.com/zuck/", "https://www.instagram.com/nasa/"):
+        ref = comments.media_ref(url)
+        assert ref["kind"] == "profile"
+        assert comments.content_support(ref)["eligible"] is True
