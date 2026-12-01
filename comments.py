@@ -207,7 +207,7 @@ def media_ref(url: str) -> dict:
     platform = detect_platform(url)
     path = urlparse(url).path
     qs = urlparse(url).query
-    out = {"platform": platform, "id": None, "kind": "post"}
+    out = {"platform": platform, "id": None, "kind": "post", "profile": None}
     if platform == "facebook":
         m = _FB_ID.search(url)
         if m:
@@ -228,6 +228,17 @@ def media_ref(url: str) -> dict:
         m = _X_ID.search(path)
         if m:
             out.update(id=m.group(1), kind="post")
+    if not out["id"] and out["kind"] in ("post", "unknown") and platform in ("facebook", "instagram", "tiktok", "twitter"):
+        # No post id → this is a profile link. Record the handle so the caller can say what it can do,
+        # instead of mislabelling it as a broken post link.
+        segments = [seg for seg in path.split("/") if seg]
+        reserved = {"p", "reel", "reels", "tv", "watch", "video", "videos", "share", "photo", "photos",
+                    "status", "statuses", "i", "www", "m", "pages", "profile.php", "explore", "stories"}
+        handle = next((seg for seg in segments if seg not in reserved and not seg.isdigit()), None)
+        if platform == "facebook" and "profile.php" in path:
+            handle = None
+        if handle:
+            out.update(kind="profile", profile=handle)
     return out
 
 
@@ -326,6 +337,17 @@ def fetch_facebook(ref: dict, *, cursor: str | None = None, limit: int = 25, ref
     return out
 
 
+def _fb_profile_url(user_id: str | None) -> str | None:
+    """Only build a link we can stand behind.
+
+    A purely numeric id maps to the canonical profile URL. Facebook app-scoped ids (like ``101500…``) are also
+    numeric, but a legacy ``u1``-style id is not a profile slug — inventing ``facebook.com/u1`` would send the
+    user somewhere arbitrary, so those stay unlinked.
+    """
+    uid = str(user_id or "").strip()
+    return f"https://www.facebook.com/{uid}" if uid.isdigit() else None
+
+
 def _fb_comment(raw: dict) -> dict:
     frm = raw.get("from") or {}
     picture = ((frm.get("picture") or {}).get("data") or {}).get("url")
@@ -335,6 +357,7 @@ def _fb_comment(raw: dict) -> dict:
         "text": (raw.get("message") or "").strip() or None,
         "author": frm.get("name"),
         "author_handle": None,
+        "profile_url": _fb_profile_url(frm.get("id")),
         "avatar": picture,
         "created_at": raw.get("created_time"),
         "likes": raw.get("like_count"),
@@ -454,6 +477,7 @@ def _fetch_instagram_web(ref: dict, *, cursor: str | None, limit: int, refresh: 
             "text": (i.get("text") or "").strip() or None,
             "author": (i.get("user") or {}).get("username"),
             "author_handle": (i.get("user") or {}).get("username"),
+            "profile_url": _ig_profile_url((i.get("user") or {}).get("username")),
             "avatar": (i.get("user") or {}).get("profile_pic_url"),
             "created_at": i.get("created_at_utc") or i.get("created_at"),
             "likes": i.get("comment_like_count"),
@@ -475,6 +499,11 @@ def _fetch_instagram_web(ref: dict, *, cursor: str | None, limit: int, refresh: 
     return out
 
 
+def _ig_profile_url(username: str | None) -> str | None:
+    name = (username or "").strip().lstrip("@")
+    return f"https://www.instagram.com/{quote(name, safe='')}/" if name else None
+
+
 def _ig_comment(raw: dict, parent: str | None) -> dict:
     frm = raw.get("from") or {}
     return {
@@ -482,6 +511,7 @@ def _ig_comment(raw: dict, parent: str | None) -> dict:
         "text": (raw.get("text") or "").strip() or None,
         "author": frm.get("username"),
         "author_handle": frm.get("username"),
+        "profile_url": _ig_profile_url(frm.get("username")),
         "avatar": frm.get("profile_picture_url"),
         "created_at": raw.get("timestamp"),
         "likes": raw.get("like_count"),
@@ -571,6 +601,8 @@ def fetch_tiktok(ref: dict, *, cursor: str | None = None, limit: int = 25, refre
             "text": (i.get("text") or "").strip() or None,
             "author": i.get("display_name") or i.get("username"),
             "author_handle": i.get("username"),
+            "profile_url": (f"https://www.tiktok.com/@{quote(str(i['username']).lstrip('@'), safe='')}"
+                            if i.get("username") else None),
             "avatar": None,
             "created_at": i.get("create_time"),
             "likes": i.get("like_count"),
@@ -635,6 +667,7 @@ def fetch_twitter(ref: dict, *, cursor: str | None = None, limit: int = 25, refr
             "text": (i.get("text") or "").strip() or None,
             "author": u.get("name") or (f"@{u['username']}" if u.get("username") else None),
             "author_handle": u.get("username"),
+            "profile_url": f"https://x.com/{quote(u['username'], safe='')}" if u.get("username") else None,
             "avatar": u.get("profile_image_url"),
             "created_at": i.get("created_at"),
             "likes": metrics.get("like_count"),
@@ -699,6 +732,156 @@ def _empty(ref: dict, cap: Capability, *, cursor: str | None) -> dict:
         "source": None,
         "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
+
+
+# ---------------------------------------------------------------------------- per-post replies
+# A comment's own replies live at `{comment-id}/comments` on the two Meta surfaces. X returns flat replies
+# (already fetched), TikTok's Research API has no per-comment replies endpoint, so both report why.
+_META_REPLY_CAP = 50
+
+
+def _post_surface(ref: dict) -> tuple[str, str] | None:
+    """(graph path, platform) for the endpoint that serves a comment's replies, or None if there is none."""
+    if not ref.get("id"):
+        return None
+    if ref["platform"] == "facebook":
+        return (f"{FB_GRAPH}/{ref['id']}/comments", "facebook")
+    if ref["platform"] == "instagram" and instagram_token():
+        return (f"{IG_GRAPH}/{ref['id']}/comments", "instagram")
+    return None
+
+
+def fetch_comment_replies(url: str, comment_id: str, *, limit: int = 25, refresh: bool = False) -> dict:
+    """Replies *to one comment*, i.e. one level down. Never invents the ones we cannot read."""
+    ref = media_ref(url)
+    surface = _post_surface(ref)
+    platform = ref["platform"]
+    base = {"platform": platform, "parent_id": comment_id, "replies": [], "retrieved": 0}
+
+    if platform == "twitter":
+        return {**base, "ok": False, "status": "unsupported",
+                "reason": ("X returns replies as a flat list, so they are already included in the main view "
+                           "and cannot be grouped under one comment by the API.")}
+    if platform == "tiktok":
+        return {**base, "ok": False, "status": "unsupported",
+                "reason": ("The TikTok Research API does not expose per-comment reply lists, only the reply "
+                           "count on each comment.")}
+    if platform == "instagram" and surface is None:
+        return {**base, "ok": False, "status": "needs_credentials",
+                "reason": ("Instagram reply records require the Graph API credentials "
+                           "(INSTAGRAM_ACCESS_TOKEN / META_ACCESS_TOKEN).")}
+    if surface is None:
+        return {**base, "ok": False, "status": "unsupported",
+                "reason": "Replies are not available for this link."}
+
+    token = instagram_token() if platform == "instagram" else meta_token()
+    if not token:
+        return {**base, "ok": False, "status": "needs_credentials",
+                "reason": f"{platform.title()} replies need an access token on the server."}
+
+    key = f"replies:{platform}:{comment_id}:{limit}"
+    if not refresh and (hit := cache.get(key)):
+        return hit
+    params = {"fields": "id,message,created_time,like_count,comment_count,from{id,name,picture},"
+                        "permalink_url,parent{id}",
+              "limit": str(min(limit, 100)), "access_token": token}
+    headers = {}
+    if platform == "instagram":
+        params["fields"] = ("id,text,timestamp,like_count,from{id,username,profile_picture_url},"
+                            "parent_id,permalink")
+        headers = {"Cookie": _ig_cookie_header(), "X-IG-App-ID": "936619743392459"}
+    endpoint = (f"{FB_GRAPH}/{quote(str(comment_id), safe='')}/comments" if platform == "facebook"
+                else f"{IG_GRAPH}/{quote(str(comment_id), safe='')}/replies")
+    try:
+        with _client(headers) as c:
+            r = c.get(endpoint, params=params)
+            payload = _json(r)
+            if r.status_code >= 400:
+                raise _api_error(r.status_code, payload, platform=platform.title())
+    except httpx.HTTPError as exc:
+        raise ProviderError("network", f"Could not reach {platform.title()} from the server.",
+                            detail=str(exc)) from None
+
+    raw_items = payload.get("data") or []
+    out_items = ([_fb_comment(i) for i in raw_items] if platform == "facebook"
+                 else [_ig_comment(i, parent=comment_id) for i in raw_items])
+    paging = payload.get("paging") or {}
+    nxt = (paging.get("cursors") or {}).get("after")
+    result = {
+        **base,
+        "ok": True,
+        "replies": out_items[:_META_REPLY_CAP],
+        "retrieved": len(out_items[:_META_REPLY_CAP]),
+        "has_more": bool(paging.get("next")),
+        "next_cursor": nxt if paging.get("next") else None,
+        "notice": ("Replies are only what this request returned; the platform may hold more."
+                   if nxt else "All replies the platform returned for this comment."),
+    }
+    cache.set(key, result)
+    return result
+
+
+# ---------------------------------------------------------------------------- profile lookup
+# Used when the downloader knows a *profile* URL (not a post). The Graph API can list a page's public posts
+# so we can then read their comments; on other platforms we say plainly that there is no permitted route.
+PROFILE_GRAPH = "https://graph.facebook.com/v21.0"
+
+
+def resolve_profile(url: str) -> dict:
+    """A profile link -> the posts we are allowed to read comments from.
+
+    Facebook: `/me/posts` for the token's own page, or `/{page-id}/posts` when the URL carries a numeric id.
+    Instagram: the token's own media. Both are authenticated endpoints; no scraping.
+    """
+    ref = media_ref(url)
+    platform = ref["platform"]
+    if platform == "youtube":
+        return {"ok": False, "status": "excluded", "platform": "youtube",
+                "reason": "Comment Intelligence covers Facebook, Instagram, TikTok and X."}
+    if platform == "twitter":
+        return {"ok": False, "status": "unsupported", "platform": "twitter",
+                "reason": ("X has no permitted endpoint that lists a profile's posts for comment retrieval "
+                           "without the paid enterprise search tier.")}
+    if platform == "tiktok":
+        return {"ok": False, "status": "needs_credentials", "platform": "tiktok",
+                "reason": ("TikTok comments are only reachable per video (Research API). Open a video link "
+                           "instead of a profile link.")}
+
+    token = instagram_token() if platform == "instagram" else meta_token()
+    if not token:
+        return {"ok": False, "status": "needs_credentials", "platform": platform,
+                "reason": f"{platform.title()} needs an access token on the server.",
+                "support": support_for(url)}
+
+    handle = (urlparse(url).path or "").strip("/").split("/")[0]
+    is_instagram = platform == "instagram"
+    node = "me" if is_instagram else (f"me" if not handle.isdigit() else handle)
+    fields = ("id,caption,media_type,permalink,timestamp,comments_count" if is_instagram
+              else "id,message,created_time,permalink_url,comments{summary=true}")
+    try:
+        with _client({"X-IG-App-ID": "936619743392459"} if is_instagram else {}) as c:
+            r = c.get(f"{PROFILE_GRAPH}/{node}/posts" if not is_instagram else f"{PROFILE_GRAPH}/{node}/media",
+                      params={"fields": fields, "limit": "12", "access_token": token})
+            payload = _json(r)
+            if r.status_code >= 400:
+                raise _api_error(r.status_code, payload, platform=platform.title())
+    except httpx.HTTPError as exc:
+        raise ProviderError("network", f"Could not reach {platform.title()} from the server.",
+                            detail=str(exc)) from None
+
+    posts = []
+    for item in payload.get("data") or []:
+        comments = (item.get("comments") or {}).get("summary") or {}
+        posts.append({
+            "id": str(item.get("id")),
+            "text": (item.get("caption") or item.get("message") or "").strip()[:160] or None,
+            "created_at": item.get("timestamp") or item.get("created_time"),
+            "permalink": item.get("permalink") or item.get("permalink_url"),
+            "comments": comments.get("total_count") if comments else item.get("comments_count"),
+        })
+    return {"ok": True, "status": "ok", "platform": platform, "posts": posts, "retrieved": len(posts),
+            "reason": None if posts else "This account has no posts the token can read.",
+            "notice": ("Only posts this token may read are listed — not the whole profile.")}
 
 
 PROVIDERS = {

@@ -6,6 +6,7 @@ import {
   accentKey, setAccent, bgPref, setBg, setBgImage, motionReduced, setMotion, saveUrl, PLATFORM_META,
   themeCardsHTML, accentPickerHTML, bgCardsHTML, liveStripHTML, bindAccentCustom, bindThemePreview, paintBgPreviews, endThemePreview,
 } from './core.js';
+import { commentStat } from './comments-viewer.js';
 
 const ACTIVE = new Set(['queued', 'preparing', 'downloading', 'processing']);
 const DEFAULT_SETTINGS = {
@@ -353,10 +354,15 @@ function renderVideo(d, keepTab = false) {
   const prevAdv = keepTab ? readAdvancedRaw() : null;
   const first = d.video[0];
   const portrait = first && first.width && first.height && first.height > first.width;
+  // The comment count comes from the platform, but the records behind it are a separate question — so the
+  // count is paired with a "View comments" button that fetches (and explains) what is actually readable.
+  // YouTube is never offered: commentStat() only handles Facebook, Instagram, TikTok and X.
+  const commentPart = commentStat(d.platform, d.webpage_url || d.url || state.infoUrl, d.comment_count);
   const stats = [
     d.view_count != null && stat('eye', t('meta.views', { n: fmtCompact(d.view_count) })),
     d.like_count != null && stat('heart', fmtCompact(d.like_count)),
-    d.comment_count != null && stat('message', fmtCompact(d.comment_count)),
+    d.comment_count != null && !commentPart && stat('message', fmtCompact(d.comment_count)),
+    commentPart,
     d.upload_date && stat('calendar', fmtDate(d.upload_date)),
   ].filter(Boolean).join('');
   const tabs = [

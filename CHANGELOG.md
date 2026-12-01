@@ -1,5 +1,32 @@
 # Changelog
 
+## 3.5.1 — 2026-12-01
+
+### Comment Viewer inside the download result panel
+
+The result panel already showed a platform comment count ("7.1K comments"). That number never meant the
+records behind it are readable, so the count now pairs with a **View comments** button that opens a viewer
+showing only the comments the platform actually returned.
+
+- **Every displayed field has a source**: username/name, text, avatar, timestamp, likes, reply count, verified
+  badge and profile link. A field the platform does not send is not rendered — no zeros, no placeholders.
+- **Interactions**: Load more (real cursor pagination, capped), expand replies per comment, sort by newest or
+  most liked, search within the retrieved comments, copy a comment's text, and open the commenter's profile
+  when the API supplied a link we can stand behind (a numeric Facebook id, an Instagram/TikTok/X handle).
+- **Honest counts**: `Showing 25 of 7,100 comments` appears only when both numbers are genuinely known;
+  otherwise it says how many were retrieved. "No more comments were returned" replaces "all comments".
+- **Unavailable is a first-class state**: "Comments unavailable for this post", with the platform's reason, or
+  the exact credential the server needs. Sample/generated comments are never shown.
+- **Profile links** now list the posts whose comments the server may read, instead of failing as a broken post.
+- YouTube never gets the button — the viewer only knows Facebook, Instagram, TikTok and X.
+
+New endpoints: `POST /api/comments/replies` (one comment's replies) and `POST /api/comments/profile`
+(profile → readable posts). Both rate-limited, cached, and validated the same way as the existing ones.
+
+Tested: 212 pytest (24 new), 35 jsdom viewer checks (open → sort → search → copy → expand → paginate → close),
+22 viewer mobile/a11y checks. Live platform retrieval remains unverified here (no egress, no accounts); see
+`docs/comment-intelligence.md`.
+
 ## 3.5.0 — 2026-11-30
 
 ### Comment Intelligence Center (`/comments`)
