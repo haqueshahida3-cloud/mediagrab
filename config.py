@@ -9,7 +9,7 @@ import secrets
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-VERSION = "3.8.0"
+VERSION = "3.8.1"
 
 
 def _env_int(name: str, default: int) -> int:

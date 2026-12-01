@@ -591,18 +591,28 @@ def test_rate_limit_applies_to_comment_endpoints(client, monkeypatch):
         assert second.status_code == 429 and "retry-after" in {k.lower() for k in second.headers}
 
 
-def test_page_renders_with_nav_entry_and_no_youtube_claims(client):
-    r = client.get("/comments")
-    assert r.status_code == 200
-    html = r.text
-    assert 'id="ciForm"' in html and "/static/js/comments.js" in html
-    assert "Comment Intelligence" in html
-    assert "YouTube is intentionally not part of this feature" in html
+def test_comment_intelligence_is_no_longer_in_the_menu(client):
+    """Owner request: the Comment Intelligence entry was removed from the dashboard menu.
+
+    The page is unreachable by design now, so the tests that used to assert its content assert its absence
+    instead: no nav link anywhere in the shell, and the old URL redirects rather than 404-ing a bookmark.
+    """
+    for path in ("/app", "/tools", "/", "/comments"):
+        html = client.get(path, follow_redirects=True).text
+    shell = client.get("/app").text + client.get("/tools").text + client.get("/").text
+    assert 'href="/comments"' not in shell
+    assert 'data-nav="comments"' not in shell
+    assert "Comment Intelligence" not in shell
+    assert "ciForm" not in shell
 
 
-def test_bangla_page_renders(client):
-    r = client.get("/comments", params={"lang": "bn"})
-    assert r.status_code == 200 and "কমেন্ট ইন্টেলিজেন্স" in r.text
+def test_the_old_comment_page_url_redirects_instead_of_404(client):
+    r = client.get("/comments", follow_redirects=False)
+    assert r.status_code in (301, 302)
+    assert r.headers["location"].startswith("/tools")
+    # and no /comments entry is advertised to crawlers any more
+    sitemap = client.get("/sitemap.xml").text
+    assert "/comments" not in sitemap
 
 
 def test_existing_download_endpoints_are_untouched(client):
