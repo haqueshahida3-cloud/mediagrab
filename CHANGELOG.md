@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.7.2 — 2026-11-30
+
+### Fixed
+- `/api/comments/analytics` dropped the failure classification: a `needs_credentials` answer arrived without
+  `fix` or `title`, so the page fell back to its generic credential headline and the viewer could not tell a
+  dead link from a missing token. Both fields are now passed through (regression test added).
+- The X capability text still cited `GET /2/tweets/:id/replies`, the endpoint that does not exist, and which
+  this release removed. It now describes the real route (conversation search, paid tier, last 7 days).
+
+**385 tests pass.**
+
 ## 3.7.1 — 2026-11-30
 
 ### Fixed — backend defects that made comments impossible to retrieve

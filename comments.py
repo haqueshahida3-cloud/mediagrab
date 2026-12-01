@@ -1059,9 +1059,10 @@ def fetch_tiktok(ref: dict, *, cursor: str | None = None, limit: int = 25, refre
 def _x_capability(ref: dict) -> Capability:
     if not x_token():
         return Capability(False, "needs_credentials",
-                          "X does not make replies public: they require an authenticated API call "
-                          "(GET /2/tweets/:id/replies), which is part of X's paid API tier. Set X_BEARER_TOKEN to "
-                          "enable it. Scraping the web page is not implemented because it defeats access controls.",
+                          "X serves replies only to an authenticated API call: they are read with "
+                          "GET /2/tweets/search/recent?query=conversation_id:<id>, which needs a paid API tier and "
+                          "only covers the last 7 days. Set X_BEARER_TOKEN to enable it. Scraping the web page is "
+                          "not implemented because it defeats access controls.",
                           required=["X_BEARER_TOKEN"], features=_all_features(False))
     if not ref.get("id"):
         cap = Capability(False, "unsupported_kind", "This X link has no post id.", features=_all_features(False))
