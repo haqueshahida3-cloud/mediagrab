@@ -24,7 +24,7 @@ from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddle
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.concurrency import run_in_threadpool
 
-from . import botguard, pages
+from . import botguard, comment_analytics, comments, pages
 from .admin import router as admin_router
 from .config import settings
 from .detect import analyze
@@ -206,6 +206,13 @@ class DownloadRequest(BaseModel):
         if len(v) > TITLE_INPUT_MAX:
             raise ValueError(f"String should have at most {TITLE_INPUT_MAX} characters")
         return normalize_title(v)
+
+
+class CommentsRequest(BaseModel):
+    url: str = Field(..., min_length=4, max_length=2048)
+    cursor: str | None = Field(None, max_length=512)
+    limit: int = Field(25, ge=1, le=100)
+    refresh: bool = False
 
 
 class SubtitleRequest(BaseModel):
@@ -465,6 +472,64 @@ async def job_file(job_id: str, inline: int = 0):
             "Cache-Control": "private, max-age=600",
         },
     )
+
+
+# ---------------------------------------------------------------------------- comment intelligence
+# Scope is deliberately Facebook / Instagram / TikTok / X only — YouTube is excluded from this feature and
+# nothing in the downloader's YouTube path is touched. Every response says whether data came from a platform
+# API, from public retrieval, or not at all; nothing is generated to fill a gap.
+@app.get("/api/comments/support", tags=["comments"])
+async def comments_support(request: Request, url: str = Query(..., min_length=4, max_length=2048)):
+    """What can be done with this exact link — answered without any network call."""
+    return comments.support_for(url)
+
+
+@app.post("/api/comments", tags=["comments"])
+async def comments_page(body: CommentsRequest, request: Request):
+    """One page of real comments (cursor pagination)."""
+    limiter.enforce(f"cm:{client_ip(request)}", settings.rate_limit_info)
+    url = await run_in_threadpool(validate_public_url, body.url)
+    return await run_in_threadpool(
+        lambda: comments.fetch(url, cursor=body.cursor, limit=body.limit, refresh=body.refresh))
+
+
+@app.get("/api/comments/analytics", tags=["comments"])
+async def comments_analytics(request: Request,
+                             url: str = Query(..., min_length=4, max_length=2048),
+                             days: int | None = Query(None, ge=1, le=3650),
+                             metric: str = Query("likes", max_length=16),
+                             refresh: bool = False):
+    """The seven-feature report over the comments that were actually retrieved."""
+    limiter.enforce(f"cm:{client_ip(request)}", settings.rate_limit_info)
+    target = await run_in_threadpool(validate_public_url, url)
+    payload = await run_in_threadpool(
+        lambda: comments.fetch_all(target, limit=settings.comments_page_size,
+                                   max_pages=settings.comments_max_pages, refresh=refresh))
+    if not payload.get("ok"):
+        # A platform that cannot be read is reported as such — never as an empty analysis.
+        return JSONResponse({
+            "ok": False, "status": payload.get("status"), "reason": payload.get("reason"),
+            "platform": payload.get("platform"), "support": payload.get("support"),
+            "retrieved": 0, "comments": [], "report": None,
+        })
+    report = comment_analytics.build_report(
+        payload["comments"], days=days, top_metric=metric,
+        platform_total=payload.get("platform_total"), support=payload.get("support"))
+    return {
+        "ok": True,
+        "platform": payload.get("platform"),
+        "retrieved": payload.get("retrieved"),
+        "platform_total": payload.get("platform_total"),
+        "has_more": payload.get("has_more"),
+        "truncated": payload.get("truncated"),
+        "pages": payload.get("pages"),
+        "support": payload.get("support"),
+        "notice": payload.get("notice"),
+        "reply_records_note": payload.get("reply_records_note"),
+        "fetched_at": payload.get("fetched_at"),
+        "comments": payload["comments"],
+        "report": report,
+    }
 
 
 @app.post("/api/subtitles", tags=["media"])

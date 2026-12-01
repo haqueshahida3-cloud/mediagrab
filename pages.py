@@ -57,6 +57,14 @@ PAGES: dict[str, dict] = {
                "carousels, albums, TikTok photo mode, playlists and more."),
         "bn": ("সমর্থিত প্ল্যাটফর্ম | MediaGrab", "কোন প্ল্যাটফর্ম থেকে কী ডাউনলোড করা যায় — ভিডিও, শর্টস, রিলস, ছবি, "
                "ক্যারোসেল, অ্যালবাম ও আরও অনেক কিছু।")}},
+    "comments": {"path": "/comments", "prio": "0.8", "meta": {
+        "en": ("Comment Intelligence — sentiment, top comments & timeline for Facebook, Instagram, TikTok & X | MediaGrab",
+               "Analyse the comments of a public Facebook, Instagram, TikTok or X post: top comments by real "
+               "engagement, estimated sentiment, emoji frequency, activity timeline and reply breakdown. Only "
+               "comments the platform actually exposes are analysed, and every gap is labelled."),
+        "bn": ("কমেন্ট ইন্টেলিজেন্স — Facebook, Instagram, TikTok ও X-এর মন্তব্য বিশ্লেষণ | MediaGrab",
+               "পাবলিক পোস্টের মন্তব্য বিশ্লেষণ করুন — শীর্ষ মন্তব্য, আনুমানিক সেন্টিমেন্ট, ইমোজি, টাইমলাইন ও "
+               "রিপ্লাই। শুধু প্ল্যাটফর্ম যে মন্তব্য দেয় সেগুলোই বিশ্লেষণ করা হয়।")}},
     "how-to-use": {"path": "/how-to-use", "prio": "0.8", "meta": {
         "en": ("How to Use MediaGrab — Download Videos & Photos in 3 Steps",
                "Step-by-step guide: copy a link, paste it into MediaGrab and choose a genuine quality, MP3 or photos."),
@@ -89,7 +97,7 @@ CHROME = {
     "en": {"nav_home": "Downloader", "nav_tools": "Media Tools", "nav_platforms": "Platforms",
            "nav_how": "How to use", "nav_faq": "FAQ", "nav_more": "More", "about": "About us", "contact": "Contact",
            "privacy": "Privacy Policy", "terms": "Terms of Service", "dmca": "DMCA / Copyright",
-           "api": "API Documentation", "rights": "All rights reserved.", "product": "Product", "company": "Company",
+           "api": "API Documentation", "comments": "Comment Intelligence", "rights": "All rights reserved.", "product": "Product", "company": "Company",
            "legal": "Legal", "skip": "Skip to content", "menu": "Menu", "theme": "Theme", "lang": "বাংলা",
            "disclaimer": "MediaGrab is a tool for saving content you own or have permission to use. Respect "
                          "copyright and each platform's terms. Files are deleted from our server automatically.",
@@ -98,7 +106,7 @@ CHROME = {
     "bn": {"nav_home": "ডাউনলোডার", "nav_tools": "মিডিয়া টুলস", "nav_platforms": "প্ল্যাটফর্ম",
            "nav_how": "ব্যবহারবিধি", "nav_faq": "প্রশ্নোত্তর", "nav_more": "আরও", "about": "আমাদের সম্পর্কে",
            "contact": "যোগাযোগ", "privacy": "প্রাইভেসি পলিসি", "terms": "ব্যবহারের শর্তাবলি",
-           "dmca": "DMCA / কপিরাইট", "api": "API ডকুমেন্টেশন", "rights": "সর্বস্বত্ব সংরক্ষিত।",
+           "dmca": "DMCA / কপিরাইট", "api": "API ডকুমেন্টেশন", "comments": "কমেন্ট ইন্টেলিজেন্স", "rights": "সর্বস্বত্ব সংরক্ষিত।",
            "product": "প্রোডাক্ট", "company": "প্রতিষ্ঠান", "legal": "আইনি", "skip": "মূল কনটেন্টে যান",
            "menu": "মেনু", "theme": "থিম", "lang": "English",
            "disclaimer": "MediaGrab শুধুমাত্র আপনার নিজের বা অনুমতিপ্রাপ্ত কনটেন্ট সংরক্ষণের জন্য। কপিরাইট ও "
@@ -196,6 +204,11 @@ async def dashboard_alias():
 @router.get("/tools")
 async def tools_page(request: Request):
     return render(request, "tools.html", "tools")
+
+
+@router.get("/comments")
+async def comments_page(request: Request):
+    return render(request, "comments.html", "comments")
 
 
 for _key in ("platforms", "how-to-use", "faq", "about", "contact", "privacy", "terms", "dmca", "api-docs"):

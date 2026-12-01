@@ -9,7 +9,7 @@ import secrets
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-VERSION = "3.4.1"
+VERSION = "3.5.0"
 
 
 def _env_int(name: str, default: int) -> int:
@@ -67,6 +67,13 @@ class Settings:
         self.rate_limit_download: int = _env_int("RATE_LIMIT_DOWNLOAD", 30)
         self.rate_limit_tools: int = _env_int("RATE_LIMIT_TOOLS", 20)
         self.info_cache_ttl: int = _env_int("INFO_CACHE_TTL", 900)  # seconds
+
+        # Comment Intelligence (3.5). Credentials are optional: without them the feature reports an honest
+        # "needs credentials" state instead of returning fabricated data. No secret is ever sent to a client.
+        self.comments_cache_ttl: int = _env_int("COMMENTS_CACHE_TTL", 300)  # seconds
+        self.comments_max_records: int = _env_int("COMMENTS_MAX_RECORDS", 300)  # hard cap per analysis
+        self.comments_page_size: int = _env_int("COMMENTS_PAGE_SIZE", 25)
+        self.comments_max_pages: int = _env_int("COMMENTS_MAX_PAGES", 4)
         self.auto_retries: int = _env_int("AUTO_RETRIES", 1)  # automatic job retries on network errors
 
         # Network / auth

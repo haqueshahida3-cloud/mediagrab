@@ -1,5 +1,51 @@
 # Changelog
 
+## 3.5.0 — 2026-11-30
+
+### Comment Intelligence Center (`/comments`)
+
+A new page that analyses the comments of a public **Facebook, Instagram, TikTok or X** post. YouTube is
+deliberately excluded: no extractor, no route, no nav entry, and the existing YouTube download path is
+untouched.
+
+Nothing on this page is fabricated. When a platform will not expose comments to this server, the page says
+exactly what is missing instead of showing sample data:
+
+- **Preview** — real comment records with author, avatar, time, likes, reply counter and a permalink, plus
+  cursor pagination ("Load more") and a "retrieved vs platform-reported" counter.
+- **Top comments** — ranked by likes, replies, or likes + 2 × replies. A metric the platform did not return is
+  excluded from the ranking and stated; a platform-reported zero still ranks.
+- **Sentiment** — lexicon model (`vaderSentiment` 3.3.2: negation, intensifiers, ALL-CAPS and punctuation
+  emphasis) with a mixed/positive/negative/neutral split, mean compound score and example comments. Labelled
+  *estimated* everywhere because it is text analysis, not a platform metric.
+- **Activity** — per-day/week counts, quiet days as explicit zeros, newest/oldest retrieved, 7-day change.
+- **Emoji** — codepoint-level counting: ZWJ families count once, flags once, skin tones stripped, repeats
+  counted individually; share of comments and a positive/negative grouping for unambiguous emoji only.
+- **Timeline** — daily/hourly/weekly buckets, peak day and hour, weekday split, and a 7/30/90-day range filter.
+- **Replies** — retrieved reply *records* are kept strictly separate from the platform's reply *counters*, with
+  thread expansion, replies-per-comment and reply sentiment once enough reply text exists.
+
+Data sources: official APIs only — Facebook/Instagram Graph API (`META_ACCESS_TOKEN` /
+`INSTAGRAM_ACCESS_TOKEN`, Instagram additionally needs the session cookie the downloader already supports),
+TikTok Research API (`TIKTOK_CLIENT_KEY`/`TIKTOK_CLIENT_SECRET`), X API v2 (`X_BEARER_TOKEN`, paid tier).
+No scraping of logged-in sessions, no anti-bot bypass, no private content. Every record carries its
+provenance, and the API reports `retrieved` separately from `platform_total`.
+
+New endpoints (rate-limited, TTL-cached, per-page deduped):
+
+- `POST /api/comments` — one page of comments with cursor
+- `GET /api/comments/analytics` — the seven-feature report
+- `GET /api/comments/support` — what this link can do, answered without a network call
+
+New env vars (all optional): `META_ACCESS_TOKEN`, `FACEBOOK_ACCESS_TOKEN`, `INSTAGRAM_ACCESS_TOKEN`,
+`TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `X_BEARER_TOKEN`, `COMMENTS_CACHE_TTL` (300),
+`COMMENTS_MAX_RECORDS` (300), `COMMENTS_PAGE_SIZE` (25), `COMMENTS_MAX_PAGES` (4). No credential is ever
+sent to the browser or written to a log.
+
+Verification: 69 new tests (183 total pass), 22 jsdom UI checks, and the four pre-existing jsdom suites.
+Not verified here: live platform retrieval — this sandbox has no egress to any platform API, so provider
+tests drive recorded payloads at the provider boundary. See `docs/comment-intelligence.md`.
+
 ## 3.4.1 — 2026-11-30
 
 **Facebook fix: every quality button failed on posts with a long caption.**

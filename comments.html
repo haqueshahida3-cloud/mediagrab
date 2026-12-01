@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% set bn = lang == "bn" %}
+{% macro tr(en, bn_text) %}{{ bn_text if bn else en }}{% endmacro %}
+{% block jsonld %}
+<script type="application/ld+json">{{ ldjson({
+  "@context": "https://schema.org", "@type": "WebApplication", "name": app_name + " Comment Intelligence",
+  "url": base + "/comments", "applicationCategory": "BusinessApplication", "operatingSystem": "Any (web browser)",
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+  "featureList": ["Comment preview with pagination", "Top comments by real engagement",
+                  "Estimated comment sentiment", "Comment activity and timeline",
+                  "Emoji frequency analysis", "Reply analysis"]
+}) }}</script>
+{% endblock %}
+{% block main %}
+<section class="container page-hero">
+  <div class="crumbs"><a href="/app">{{ t.nav_home }}</a><span>/</span><span>{{ t.comments }}</span></div>
+  <h1><span class="grad">{{ t.comments }}</span></h1>
+  <p>{{ tr("Analyse the comments of a public Facebook, Instagram, TikTok or X post — using only what the platform actually returns.",
+           "পাবলিক Facebook, Instagram, TikTok বা X পোস্টের মন্তব্য বিশ্লেষণ করুন — শুধু প্ল্যাটফর্ম যা দেয় তাই দিয়ে।") }}</p>
+  <div class="ci-scope">
+    <span class="ci-pf pf-facebook"><i data-icon="facebook"></i>Facebook</span>
+    <span class="ci-pf pf-instagram"><i data-icon="instagram"></i>Instagram</span>
+    <span class="ci-pf pf-tiktok"><i data-icon="tiktok"></i>TikTok</span>
+    <span class="ci-pf pf-twitter"><i data-icon="twitter"></i>X</span>
+    <span class="ci-scope-note">{{ tr("YouTube is intentionally not part of this feature.", "YouTube ইচ্ছাকৃতভাবে এই ফিচারের বাইরে।") }}</span>
+  </div>
+</section>
+
+<section class="container page-body" style="padding-top:8px">
+  <div class="card ci-input-card">
+    <form class="ci-form" id="ciForm" novalidate>
+      <div class="ci-field">
+        <i data-icon="link" class="ci-field-icon"></i>
+        <input class="input" id="ciUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false"
+               placeholder="{{ tr('Paste a public post link — facebook.com/watch?v=… , instagram.com/p/… , tiktok.com/@user/video/… , x.com/user/status/…', 'পাবলিক পোস্টের লিংক পেস্ট করুন — facebook.com/watch?v=… , instagram.com/p/… , tiktok.com/@user/video/… , x.com/user/status/…') }}"
+               aria-label="{{ tr('Post link', 'পোস্টের লিংক') }}">
+        <button class="icon-btn ci-clear hidden" id="ciClear" type="button" aria-label="{{ tr('Clear', 'মুছুন') }}"><i data-icon="x"></i></button>
+      </div>
+      <button class="btn btn-primary" id="ciGo" type="submit"><i data-icon="search"></i><span>{{ tr("Analyse", "বিশ্লেষণ") }}</span></button>
+      <button class="btn btn-ghost hidden" id="ciRefresh" type="button" title="{{ tr('Re-fetch from the platform', 'প্ল্যাটফর্ম থেকে আবার আনুন') }}"><i data-icon="refresh"></i><span>{{ tr("Refresh", "রিফ্রেশ") }}</span></button>
+    </form>
+    <div class="ci-status" id="ciStatus" role="status" aria-live="polite"></div>
+  </div>
+
+  <div id="ciOut" class="ci-out">
+    <div class="ci-empty card" id="ciEmpty">
+      <div class="ci-empty-ico"><i data-icon="message"></i></div>
+      <b>{{ tr("Nothing analysed yet", "এখনো কিছু বিশ্লেষণ করা হয়নি") }}</b>
+      <p>{{ tr("Paste a link above. If a platform needs credentials to expose comments, you'll see exactly what is missing — never sample data.",
+               "উপরের লিংকটি পেস্ট করুন। কোনো প্ল্যাটফর্মের কমেন্ট দেখতে ক্রেডেনশিয়াল লাগলে ঠিক কী লাগছে তা দেখানো হবে — নমুনা ডেটা নয়।") }}</p>
+    </div>
+  </div>
+</section>
+
+{# chart tooltip (single, reused) #}
+<div class="ci-tip hidden" id="ciTip" role="tooltip"></div>
+{% endblock %}
+{% block scripts %}
+<script type="module" src="/static/js/comments-i18n.js?v={{ version }}"></script>
+<script type="module" src="/static/js/comments.js?v={{ version }}"></script>
+{% endblock %}
