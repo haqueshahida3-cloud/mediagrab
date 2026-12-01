@@ -11,6 +11,8 @@ import sys
 
 MANIFEST = {
  "monitor.py": "app/monitor.py",
+ "comments.py": "app/comments.py",
+ "comment_analytics.py": "app/comment_analytics.py",
  "main.py": "app/main.py",
  "pages.py": "app/pages.py",
  "jobs.py": "app/jobs.py",
@@ -80,7 +82,10 @@ MANIFEST = {
  "account-card.css": "static/css/account-card.css",
  "landing.html": "static/landing/index.html",
  "landing.js": "static/landing/landing.js",
- "landing.css": "static/landing/landing.css"
+ "landing.css": "static/landing/landing.css",
+ "comments.html": "templates/comments.html",
+ "comments.js": "static/js/comments.js",
+ "comments-i18n.js": "static/js/comments-i18n.js"
 }
 
 OPTIONAL_ASSETS = ["static/js/mediagrab-ux-upgrade.js", "static/js/dashboard-addon.js",

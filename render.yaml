@@ -27,5 +27,25 @@ services:
         value: "200"
       - key: YTDLP_AUTO_UPDATE
         value: "true"
+      # ---- Comment Intelligence (all optional). Leave them unset and the feature reports exactly what is
+      # missing per platform instead of returning fabricated data. Never commit real values.
+      - key: META_ACCESS_TOKEN        # Facebook/Instagram Graph API (pages_read_engagement + facebook:comments)
+        sync: false
+      - key: INSTAGRAM_ACCESS_TOKEN   # Instagram professional-account token (falls back to META_ACCESS_TOKEN)
+        sync: false
+      - key: TIKTOK_CLIENT_KEY        # TikTok Research API app (approved developer app required)
+        sync: false
+      - key: TIKTOK_CLIENT_SECRET
+        sync: false
+      - key: X_BEARER_TOKEN           # X API v2, paid tier
+        sync: false
+      - key: COMMENTS_CACHE_TTL
+        value: "300"
+      - key: COMMENTS_MAX_RECORDS
+        value: "300"
+      - key: COMMENTS_PAGE_SIZE
+        value: "25"
+      - key: COMMENTS_MAX_PAGES
+        value: "4"
 # Cookies (optional, e.g. YouTube / Facebook): Dashboard → your service → Environment → Secret Files →
 # add youtube.txt / facebook.txt … They are mounted at /etc/secrets and picked up automatically.

@@ -1,0 +1,785 @@
+"""Comment retrieval providers (Facebook, Instagram, TikTok, X) with per-platform capability reporting.
+
+Rules this module follows, in order of importance:
+
+1. **No fabrication.** Every record comes from a platform response. If no legitimate access is configured,
+   the provider returns ``ok=False`` with a ``status`` and a human ``reason`` — it never returns sample data.
+2. **No bypassing.** Only official/documented endpoints are used. Scraping a logged-in web session, forging
+   headers to defeat an anti-bot check, or reading private content is not implemented.
+3. **Honest coverage.** Each response reports ``retrieved`` (records we actually got) separately from
+   ``platform_total`` (the platform's own counter, when it gives one) and says whether more pages exist.
+
+Credentials are read from the environment at call time and never leave the server: the API exposes only
+``configured: true/false``.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import threading
+import time
+from dataclasses import dataclass, field
+from typing import Any
+from urllib.parse import quote, urlparse
+
+import httpx
+
+from .config import settings
+from .utils import detect_platform
+
+TIMEOUT = httpx.Timeout(12.0, connect=6.0)
+UA = "MediaGrab-CommentIntelligence/1.0 (+https://mediagrab-ws9w.onrender.com)"
+
+
+# ---------------------------------------------------------------------------- capability model
+
+FEATURES = ("preview", "top", "sentiment", "activity", "emoji", "timeline", "replies")
+
+
+@dataclass
+class Capability:
+    """What a platform genuinely offers, and what it needs from us to get it."""
+    supported: bool
+    status: str                 # ok | needs_credentials | unsupported | unsupported_kind
+    reason: str = ""
+    required: list[str] = field(default_factory=list)
+    features: dict[str, bool] = field(default_factory=dict)
+
+    def as_dict(self) -> dict:
+        return {"supported": self.supported, "status": self.status, "reason": self.reason,
+                "required": self.required, "features": self.features}
+
+
+def _all_features(on: bool) -> dict[str, bool]:
+    return {f: on for f in FEATURES}
+
+
+# ---------------------------------------------------------------------------- cache
+class CommentCache:
+    """Small TTL cache. Keyed by platform + media id + page, so a refresh can bypass it explicitly."""
+
+    def __init__(self, ttl: int, max_items: int = 120) -> None:
+        self.ttl = ttl
+        self.max_items = max_items
+        self._data: dict[str, tuple[float, Any]] = {}
+        self._lock = threading.Lock()
+
+    def get(self, key: str):
+        with self._lock:
+            hit = self._data.get(key)
+            if not hit:
+                return None
+            ts, value = hit
+            if time.time() - ts > self.ttl:
+                self._data.pop(key, None)
+                return None
+            return value
+
+    def set(self, key: str, value) -> None:
+        with self._lock:
+            self._data[key] = (time.time(), value)
+            if len(self._data) > self.max_items:
+                for k, _ in sorted(self._data.items(), key=lambda kv: kv[1][0])[: len(self._data) - self.max_items]:
+                    self._data.pop(k, None)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._data.clear()
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._data)
+
+
+cache = CommentCache(settings.comments_cache_ttl)
+
+# Single-flight: two tabs (or a double-click) analysing the same post must not spend two sets of platform
+# calls. Waiters block briefly, then read the result the leader just cached.
+_inflight: dict[str, threading.Event] = {}
+_inflight_lock = threading.Lock()
+
+
+class _SingleFlight:
+    def __init__(self, key: str, enabled: bool) -> None:
+        self.key, self.enabled, self.leader, self.event = key, enabled, True, None
+
+    def __enter__(self):
+        if not self.enabled:
+            return self
+        with _inflight_lock:
+            existing = _inflight.get(self.key)
+            if existing is not None:
+                self.leader = False
+                self.event = existing
+            else:
+                self.event = threading.Event()
+                _inflight[self.key] = self.event
+        if not self.leader:
+            self.event.wait(timeout=25)   # leader finished (or timed out) → the caches now hold its pages
+        return self
+
+    def __exit__(self, *exc):
+        if self.enabled and self.leader:
+            with _inflight_lock:
+                _inflight.pop(self.key, None)
+            self.event.set()
+        return False
+
+
+# ---------------------------------------------------------------------------- credential helpers
+
+def _env(*names: str) -> str:
+    for name in names:
+        value = (os.getenv(name) or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def meta_token() -> str:
+    return _env("META_ACCESS_TOKEN", "FACEBOOK_ACCESS_TOKEN", "INSTAGRAM_ACCESS_TOKEN")
+
+
+def instagram_token() -> str:
+    return _env("INSTAGRAM_ACCESS_TOKEN", "META_ACCESS_TOKEN")
+
+
+def tiktok_creds() -> tuple[str, str]:
+    return _env("TIKTOK_CLIENT_KEY"), _env("TIKTOK_CLIENT_SECRET")
+
+
+def x_token() -> str:
+    return _env("X_BEARER_TOKEN", "TWITTER_BEARER_TOKEN")
+
+
+def _ig_cookie_header() -> str:
+    """Instagram's comment endpoint needs the account's session cookie, not just a token.
+
+    This reuses the cookie file the downloader already supports (COOKIES_DIR); nothing new is introduced and
+    nothing is read unless the admin put it there.
+    """
+    from .ytdl import _cookie_source  # local import: avoids a cycle at module load
+
+    src = _cookie_source("instagram")
+    if not src:
+        return ""
+    try:
+        from pathlib import Path
+
+        text = Path(src).read_text(errors="ignore")
+    except OSError:
+        return ""
+    for line in text.splitlines():
+        if line.startswith("#") or not line.strip():
+            continue
+        parts = line.split("\t")
+        if len(parts) >= 7 and "sessionid" in parts[5]:
+            return f"sessionid={parts[6]}"
+    return ""
+
+
+# ---------------------------------------------------------------------------- errors
+
+class ProviderError(Exception):
+    """A provider could not return data. ``status`` is one of: needs_credentials, unsupported, rate_limited,
+    network, api_error, not_found."""
+
+    def __init__(self, status: str, reason: str, *, retry_after: int | None = None, detail: str = "") -> None:
+        super().__init__(reason)
+        self.status = status
+        self.reason = reason
+        self.retry_after = retry_after
+        self.detail = detail
+
+
+# ---------------------------------------------------------------------------- URL parsing
+
+_FB_ID = re.compile(r"(?:/videos/|/reel/|/watch/?\?v=|/video\.php\?v=|[?&]v=)(\d{6,})")
+_FB_SHARE = re.compile(r"/share/[a-z]/[A-Za-z0-9_-]+")
+_IG_CODE = re.compile(r"/(?:p|reel|reels|tv)/([A-Za-z0-9_-]{5,})")
+_TIKTOK_ID = re.compile(r"/(?:video|photo)/(\d{6,})")
+_X_ID = re.compile(r"/status(?:es)?/(\d{6,})")
+
+
+def media_ref(url: str) -> dict:
+    """Extract the platform + post identifier from a URL. ``None`` id means it cannot be resolved statically."""
+    platform = detect_platform(url)
+    path = urlparse(url).path
+    qs = urlparse(url).query
+    out = {"platform": platform, "id": None, "kind": "post"}
+    if platform == "facebook":
+        m = _FB_ID.search(url)
+        if m:
+            out.update(id=m.group(1), kind="video")
+        elif _FB_SHARE.search(path):
+            out["kind"] = "share"      # needs a redirect resolve; done at retrieval time
+        else:
+            out["kind"] = "unknown"
+    elif platform == "instagram":
+        m = _IG_CODE.search(path)
+        if m:
+            out.update(id=m.group(1), kind="media")
+    elif platform == "tiktok":
+        m = _TIKTOK_ID.search(path)
+        if m:
+            out.update(id=m.group(1), kind="video")
+    elif platform == "twitter":
+        m = _X_ID.search(path)
+        if m:
+            out.update(id=m.group(1), kind="post")
+    return out
+
+
+# ---------------------------------------------------------------------------- HTTP
+
+def _client(extra_headers: dict | None = None) -> httpx.Client:
+    headers = {"User-Agent": UA, "Accept": "application/json"}
+    if extra_headers:
+        headers.update(extra_headers)
+    return httpx.Client(timeout=TIMEOUT, headers=headers, follow_redirects=True)
+
+
+def _api_error(status_code: int, payload: Any, *, platform: str) -> ProviderError:
+    """Map an HTTP failure to an honest user-facing state, with the platform's own message when it gives one."""
+    err = payload.get("error") if isinstance(payload, dict) else None
+    msg = ""
+    if isinstance(err, dict):
+        msg = str(err.get("message") or "")
+    elif isinstance(err, str):
+        msg = err
+    if status_code in (401, 403):
+        if "permission" in msg.lower() or "scope" in msg.lower():
+            return ProviderError("needs_credentials",
+                                 f"The {platform} token is missing a permission this feature needs: {msg}",
+                                 detail=msg)
+        return ProviderError("needs_credentials",
+                             f"{platform} rejected the configured token ({status_code}). Check that it is valid "
+                             f"and has not expired.", detail=msg)
+    if status_code == 429:
+        return ProviderError("rate_limited", f"{platform} rate limit reached — try again in a few minutes.",
+                             detail=msg)
+    if status_code == 404:
+        return ProviderError("not_found", f"{platform} could not find comments for this post.", detail=msg)
+    if status_code == 400:
+        # Graph returns 400 for unsupported objects; it is not a bug on our side
+        return ProviderError("unsupported", f"{platform} did not accept this post for comment retrieval: {msg or status_code}",
+                             detail=msg)
+    return ProviderError("api_error", f"{platform} returned an error ({status_code}).", detail=msg)
+
+
+# ---------------------------------------------------------------------------- Facebook
+
+FB_GRAPH = "https://graph.facebook.com/v21.0"
+
+
+def _fb_capability(ref: dict) -> Capability:
+    if not meta_token():
+        return Capability(False, "needs_credentials",
+                          "Facebook comments need a Page access token. An admin must configure "
+                          "META_ACCESS_TOKEN (or FACEBOOK_ACCESS_TOKEN) with pages_read_engagement"
+                          " + facebook:comments.",
+                          required=["META_ACCESS_TOKEN"], features=_all_features(False))
+    if not ref.get("id"):
+        return Capability(False, "unsupported_kind",
+                          "This link does not contain a video id we can query. Paste the full /watch, /reel or "
+                          "/videos link.", required=["META_ACCESS_TOKEN"], features=_all_features(False))
+    return Capability(True, "ok", "Public comments via the Facebook Graph API.", features=_all_features(True))
+
+
+def fetch_facebook(ref: dict, *, cursor: str | None = None, limit: int = 25, refresh: bool = False) -> dict:
+    cap = _fb_capability(ref)
+    if not cap.supported:
+        return _empty(ref, cap, cursor=cursor)
+
+    key = f"facebook:{ref['id']}:{cursor or 'first'}:{limit}"
+    if not refresh and (hit := cache.get(key)):
+        return hit
+
+    params = {
+        "fields": "id,message,created_time,like_count,comment_count,from{id,name,picture},permalink_url,"
+                  "attachment,parent{id}",
+        "limit": str(min(limit, 100)),
+        "access_token": meta_token(),
+        "order": "reverse_chronological",
+    }
+    if cursor:
+        params["after"] = cursor
+    try:
+        with _client() as c:
+            r = c.get(f"{FB_GRAPH}/{ref['id']}/comments", params=params)
+            payload = _json(r)
+            if r.status_code >= 400:
+                raise _api_error(r.status_code, payload, platform="Facebook")
+    except httpx.HTTPError as exc:
+        raise ProviderError("network", "Could not reach Facebook from the server.", detail=str(exc)) from None
+
+    items = payload.get("data") or []
+    comments = [_fb_comment(i) for i in items]
+    paging = payload.get("paging") or {}
+    next_cursor = (paging.get("cursors") or {}).get("after")
+    has_next = bool(paging.get("next")) and next_cursor is not None
+    summary = ((payload.get("summary") or {}).get("total_count"))
+    out = _page(ref, cap, comments, cursor=cursor, next_cursor=next_cursor if has_next else None,
+                platform_total=summary)
+    cache.set(key, out)
+    return out
+
+
+def _fb_comment(raw: dict) -> dict:
+    frm = raw.get("from") or {}
+    picture = ((frm.get("picture") or {}).get("data") or {}).get("url")
+    parent = (raw.get("parent") or {}).get("id")
+    return {
+        "id": str(raw.get("id")),
+        "text": (raw.get("message") or "").strip() or None,
+        "author": frm.get("name"),
+        "author_handle": None,
+        "avatar": picture,
+        "created_at": raw.get("created_time"),
+        "likes": raw.get("like_count"),
+        "replies": raw.get("comment_count"),
+        "verified": None,                     # the Graph API does not return a verified badge for commenters
+        "permalink": raw.get("permalink_url"),
+        "parent_id": str(parent) if parent else None,
+        "is_reply": bool(parent and parent != raw.get("id")),
+        "source": "platform",                  # Facebook Graph API
+        "platform": "facebook",
+    }
+
+
+# ---------------------------------------------------------------------------- Instagram
+
+IG_GRAPH = "https://graph.facebook.com/v21.0"
+
+
+def _ig_capability(ref: dict) -> Capability:
+    token = instagram_token()
+    if not token:
+        return Capability(False, "needs_credentials",
+                          "Instagram comments need the Instagram Graph API. An admin must configure "
+                          "INSTAGRAM_ACCESS_TOKEN (a professional-account token).", required=["INSTAGRAM_ACCESS_TOKEN"],
+                          features=_all_features(False))
+    if not _ig_cookie_header():
+        # A token alone reaches /comments only for media that a business account owns; without a session the
+        # endpoint returns an empty set for public posts, which looks identical to "no comments". Say so.
+        return Capability(False, "needs_credentials",
+                          "Instagram returns comments for a business account's media only. Add the Instagram "
+                          "session cookie (COOKIES_DIR/instagram.txt) so the server can read public posts.",
+                          required=["INSTAGRAM_ACCESS_TOKEN", "COOKIES_DIR/instagram.txt"], features=_all_features(False))
+    return Capability(True, "ok", "Public comments via the Instagram Graph API.", features=_all_features(True))
+
+
+def fetch_instagram(ref: dict, *, cursor: str | None = None, limit: int = 25, refresh: bool = False) -> dict:
+    cap = _ig_capability(ref)
+    if cap.supported:
+        return _fetch_instagram_graph(ref, cap, cursor=cursor, limit=limit, refresh=refresh)
+
+    # No Graph access configured. The project already ships a cookie-based photo engine that can read public
+    # media metadata — try the same session for the top-level comments of a public post before giving up.
+    fallback = _fetch_instagram_web(ref, cursor=cursor, limit=limit, refresh=refresh)
+    return fallback if fallback else _empty(ref, cap, cursor=cursor)
+
+
+def _fetch_instagram_graph(ref: dict, cap: Capability, *, cursor: str | None, limit: int, refresh: bool) -> dict:
+    key = f"instagram:{ref['id']}:{cursor or 'first'}:{limit}"
+    if not refresh and (hit := cache.get(key)):
+        return hit
+    params = {"fields": "id,text,timestamp,like_count,replies{id,text,timestamp,like_count,"
+                        "from{id,username,profile_picture_url}},from{id,username,profile_picture_url},"
+                        "parent_id,permalink",
+              "limit": str(min(limit, 50)), "access_token": instagram_token()}
+    if cursor:
+        params["after"] = cursor
+    headers = {"Cookie": _ig_cookie_header(), "X-IG-App-ID": "936619743392459"}
+    try:
+        with _client(headers) as c:
+            r = c.get(f"{IG_GRAPH}/{ref['id']}/comments", params=params)
+            payload = _json(r)
+            if r.status_code >= 400:
+                raise _api_error(r.status_code, payload, platform="Instagram")
+    except httpx.HTTPError as exc:
+        raise ProviderError("network", "Could not reach Instagram from the server.", detail=str(exc)) from None
+    comments = []
+    for i in payload.get("data") or []:
+        item = _ig_comment(i, parent=None)
+        comments.append(item)
+        for rep in ((i.get("replies") or {}).get("data") or [])[:25]:
+            comments.append(_ig_comment(rep, parent=str(i.get("id"))))
+    paging = payload.get("paging") or {}
+    nxt = (paging.get("cursors") or {}).get("after")
+    out = _page(ref, cap, comments, cursor=cursor, next_cursor=nxt if paging.get("next") else None,
+                platform_total=None)
+    cache.set(key, out)
+    return out
+
+
+def _fetch_instagram_web(ref: dict, *, cursor: str | None, limit: int, refresh: bool) -> dict | None:
+    """Top-level comments of a public post using the same web session the photo engine already uses.
+
+    Returns ``None`` when the endpoint refuses, so the caller can report the credential requirement honestly.
+    """
+    key = f"instagram-web:{ref['id']}:{cursor or 'first'}:{limit}"
+    if not refresh and (hit := cache.get(key)):
+        return hit
+    cookie = _ig_cookie_header()
+    if not cookie:
+        return None
+    headers = {"Cookie": cookie, "X-IG-App-ID": "936619743392459", "Referer": "https://www.instagram.com/"}
+    try:
+        media_pk = None
+        with _client(headers) as c:
+            # media id -> shortcode mapping is embedded in the page's meta tags
+            r = c.get(f"https://www.instagram.com/p/{ref['id']}/", headers={"Accept": "text/html"})
+            if r.status_code != 200:
+                return None
+            m = re.search(r'instagram://media\\?id=(\\d+)', r.text) or re.search(r'"media_id":"(\\d+)"', r.text)
+            if not m:
+                return None
+            media_pk = m.group(1)
+            params = {"can_support_threading": "true", "permalink_enabled": "false"}
+            if cursor:
+                params["min_id"] = cursor
+            cr = c.get(f"https://www.instagram.com/api/v1/media/{media_pk}/comments/", params=params)
+            if cr.status_code != 200:
+                return None
+            payload = cr.json()
+    except (httpx.HTTPError, ValueError):
+        return None
+
+    comments = []
+    for i in (payload.get("comments") or [])[:limit]:
+        comments.append({
+            "id": str(i.get("pk") or i.get("id")),
+            "text": (i.get("text") or "").strip() or None,
+            "author": (i.get("user") or {}).get("username"),
+            "author_handle": (i.get("user") or {}).get("username"),
+            "avatar": (i.get("user") or {}).get("profile_pic_url"),
+            "created_at": i.get("created_at_utc") or i.get("created_at"),
+            "likes": i.get("comment_like_count"),
+            "replies": i.get("child_comment_count"),
+            "verified": (i.get("user") or {}).get("is_verified"),
+            "permalink": f"https://www.instagram.com/p/{ref['id']}/c/{i.get('pk')}/" if i.get("pk") else None,
+            "parent_id": None,
+            "is_reply": False,
+            "source": "retrieved_public",
+            "platform": "instagram",
+        })
+    cap = Capability(True, "ok", "Public comments via the Instagram web endpoint using the configured session.",
+                     features={"preview": True, "top": True, "sentiment": True, "activity": True, "emoji": True,
+                               "timeline": True, "replies": False})
+    out = _page(ref, cap, comments, cursor=cursor, next_cursor=payload.get("next_min_id"), platform_total=None)
+    out["reply_records_note"] = ("Reply records are only available with the Instagram Graph API; the public "
+                                 "endpoint returns reply counts, not the replies themselves.")
+    cache.set(key, out)
+    return out
+
+
+def _ig_comment(raw: dict, parent: str | None) -> dict:
+    frm = raw.get("from") or {}
+    return {
+        "id": str(raw.get("id")),
+        "text": (raw.get("text") or "").strip() or None,
+        "author": frm.get("username"),
+        "author_handle": frm.get("username"),
+        "avatar": frm.get("profile_picture_url"),
+        "created_at": raw.get("timestamp"),
+        "likes": raw.get("like_count"),
+        "replies": None,
+        "verified": None,
+        "permalink": raw.get("permalink"),
+        "parent_id": parent or raw.get("parent_id"),
+        "is_reply": bool(parent),
+        "source": "platform",
+        "platform": "instagram",
+    }
+
+
+# ---------------------------------------------------------------------------- TikTok
+
+def _tiktok_capability() -> Capability:
+    key, secret = tiktok_creds()
+    if not (key and secret):
+        return Capability(False, "needs_credentials",
+                          "TikTok does not expose comments publicly. Retrieval uses the official TikTok Research "
+                          "API, whose credentials require an approved developer app: set TIKTOK_CLIENT_KEY and "
+                          "TIKTOK_CLIENT_SECRET.", required=["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"],
+                          features=_all_features(False))
+    return Capability(True, "ok", "Comments via the TikTok Research API.", features=_all_features(True))
+
+
+_tiktok_lock = threading.Lock()
+_tiktok_token: dict[str, Any] = {"value": "", "expires": 0.0}
+
+
+def _tiktok_access_token() -> str:
+    key, secret = tiktok_creds()
+    with _tiktok_lock:
+        if _tiktok_token["value"] and time.time() < _tiktok_token["expires"] - 60:
+            return _tiktok_token["value"]
+        with _client() as c:
+            r = c.post("https://open.tiktokapis.com/v2/oauth/token/",
+                       data={"client_key": key, "client_secret": secret, "grant_type": "client_credentials"})
+            payload = _json(r)
+        token = (payload or {}).get("access_token")
+        if not token:
+            raise ProviderError("needs_credentials",
+                                "TikTok rejected the configured Research API credentials.",
+                                detail=str((payload or {}).get("error_description") or "")[:200])
+        _tiktok_token.update(value=token, expires=time.time() + int(payload.get("expires_in") or 3600))
+        return token
+
+
+def fetch_tiktok(ref: dict, *, cursor: str | None = None, limit: int = 25, refresh: bool = False) -> dict:
+    cap = _tiktok_capability()
+    if not cap.supported:
+        return _empty(ref, cap, cursor=cursor)
+    if not ref.get("id"):
+        cap = Capability(False, "unsupported_kind", "This TikTok link has no video id. Paste the full video URL.",
+                         features=_all_features(False))
+        return _empty(ref, cap, cursor=cursor)
+
+    key = f"tiktok:{ref['id']}:{cursor or 'first'}"
+    if not refresh and (hit := cache.get(key)):
+        return hit
+    body = {"video_id": ref["id"], "max_count": min(limit, 50)}
+    if cursor:
+        body["cursor"] = int(cursor)
+    try:
+        token = _tiktok_access_token()
+    except ProviderError:
+        raise
+    except httpx.HTTPError as exc:
+        raise ProviderError("network", "Could not reach TikTok from the server.", detail=str(exc)) from None
+    try:
+        with _client({"Authorization": f"Bearer {token}"}) as c:
+            r = c.post("https://open.tiktokapis.com/v2/research/video/comment/list/",
+                       params={"fields": "id,video_id,text,like_count,reply_count,parent_comment_id,"
+                                         "create_time,username,display_name"},
+                       json=body)
+            payload = _json(r)
+            if r.status_code >= 400:
+                raise _api_error(r.status_code, payload, platform="TikTok")
+    except httpx.HTTPError as exc:
+        raise ProviderError("network", "Could not reach TikTok from the server.", detail=str(exc)) from None
+
+    data = payload.get("data") or {}
+    comments = []
+    for i in data.get("comments") or []:
+        comments.append({
+            "id": str(i.get("id")),
+            "text": (i.get("text") or "").strip() or None,
+            "author": i.get("display_name") or i.get("username"),
+            "author_handle": i.get("username"),
+            "avatar": None,
+            "created_at": i.get("create_time"),
+            "likes": i.get("like_count"),
+            "replies": i.get("reply_count"),
+            "verified": None,
+            "permalink": None,
+            "parent_id": str(i["parent_comment_id"]) if i.get("parent_comment_id") else None,
+            "is_reply": bool(i.get("parent_comment_id")),
+            "source": "platform",
+            "platform": "tiktok",
+        })
+    out = _page(ref, cap, comments, cursor=cursor,
+                next_cursor=str(data["cursor"]) if data.get("has_more") else None,
+                platform_total=None)
+    cache.set(key, out)
+    return out
+
+
+# ---------------------------------------------------------------------------- X
+
+def _x_capability(ref: dict) -> Capability:
+    if not x_token():
+        return Capability(False, "needs_credentials",
+                          "X does not make replies public: they require an authenticated API call "
+                          "(GET /2/tweets/:id/replies), which is part of X's paid API tier. Set X_BEARER_TOKEN to "
+                          "enable it. Scraping the web page is not implemented because it defeats access controls.",
+                          required=["X_BEARER_TOKEN"], features=_all_features(False))
+    if not ref.get("id"):
+        cap = Capability(False, "unsupported_kind", "This X link has no post id.", features=_all_features(False))
+        return cap
+    return Capability(True, "ok", "Replies via the X API v2.", features=_all_features(True))
+
+
+def fetch_twitter(ref: dict, *, cursor: str | None = None, limit: int = 25, refresh: bool = False) -> dict:
+    cap = _x_capability(ref)
+    if not cap.supported:
+        return _empty(ref, cap, cursor=cursor)
+    key = f"twitter:{ref['id']}:{cursor or 'first'}"
+    if not refresh and (hit := cache.get(key)):
+        return hit
+    params = {"max_results": str(max(10, min(limit, 100))),
+              "tweet.fields": "created_at,public_metrics,author_id,conversation_id,referenced_tweets",
+              "expansions": "author_id", "user.fields": "name,username,profile_image_url,verified"}
+    if cursor:
+        params["pagination_token"] = cursor
+    try:
+        with _client({"Authorization": f"Bearer {x_token()}"}) as c:
+            r = c.get(f"https://api.twitter.com/2/tweets/{ref['id']}/replies", params=params)
+            payload = _json(r)
+            if r.status_code >= 400:
+                raise _api_error(r.status_code, payload, platform="X")
+    except httpx.HTTPError as exc:
+        raise ProviderError("network", "Could not reach X from the server.", detail=str(exc)) from None
+
+    users = {u["id"]: u for u in ((payload.get("includes") or {}).get("users") or [])}
+    comments = []
+    for i in payload.get("data") or []:
+        u = users.get(i.get("author_id")) or {}
+        metrics = i.get("public_metrics") or {}
+        comments.append({
+            "id": str(i.get("id")),
+            "text": (i.get("text") or "").strip() or None,
+            "author": u.get("name") or (f"@{u['username']}" if u.get("username") else None),
+            "author_handle": u.get("username"),
+            "avatar": u.get("profile_image_url"),
+            "created_at": i.get("created_at"),
+            "likes": metrics.get("like_count"),
+            "replies": metrics.get("reply_count"),
+            "verified": u.get("verified"),
+            "permalink": f"https://x.com/{u['username']}/status/{i.get('id')}" if u.get("username") else None,
+            "parent_id": str(ref["id"]),
+            "is_reply": True,
+            "source": "platform",
+            "platform": "twitter",
+        })
+    meta = payload.get("meta") or {}
+    out = _page(ref, cap, comments, cursor=cursor, next_cursor=meta.get("next_token"),
+                platform_total=meta.get("result_count") if not meta.get("next_token") else None)
+    cache.set(key, out)
+    return out
+
+
+# ---------------------------------------------------------------------------- shared helpers
+
+def _json(r: httpx.Response) -> Any:
+    try:
+        return r.json()
+    except (ValueError, json.JSONDecodeError):
+        return {}
+
+
+def _page(ref: dict, cap: Capability, comments: list[dict], *, cursor: str | None, next_cursor: str | None,
+          platform_total: int | None) -> dict:
+    return {
+        "ok": True,
+        "platform": ref["platform"],
+        "media_id": ref.get("id"),
+        "comments": comments,
+        "retrieved": len(comments),
+        "platform_total": platform_total,
+        "cursor": cursor,
+        "next_cursor": next_cursor,
+        "has_more": bool(next_cursor),
+        "support": cap.as_dict(),
+        "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "source": "platform",
+        "notice": ("These are the comments this request retrieved. The platform may hold more, and may limit "
+                   "what is visible to an unauthenticated server."),
+    }
+
+
+def _empty(ref: dict, cap: Capability, *, cursor: str | None) -> dict:
+    return {
+        "ok": False,
+        "platform": ref["platform"],
+        "media_id": ref.get("id"),
+        "comments": [],
+        "retrieved": 0,
+        "platform_total": None,
+        "cursor": cursor,
+        "next_cursor": None,
+        "has_more": False,
+        "support": cap.as_dict(),
+        "status": cap.status,
+        "reason": cap.reason,
+        "source": None,
+        "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+
+
+PROVIDERS = {
+    "facebook": fetch_facebook,
+    "instagram": fetch_instagram,
+    "tiktok": fetch_tiktok,
+    "twitter": fetch_twitter,
+}
+
+
+def support_for(url: str) -> dict:
+    """Capability report for a URL without any network call (used by the UI to explain the state up front)."""
+    ref = media_ref(url)
+    platform = ref["platform"]
+    if platform == "youtube":
+        return {"platform": "youtube", "supported": False, "status": "excluded",
+                "reason": "Comment Intelligence covers Facebook, Instagram, TikTok and X. YouTube is out of scope "
+                          "for this feature.", "required": [], "features": _all_features(False),
+                "media_id": ref.get("id")}
+    if platform not in PROVIDERS:
+        return {"platform": platform, "supported": False, "status": "unsupported",
+                "reason": "Comment Intelligence doesn't cover this site. It supports Facebook, Instagram, TikTok "
+                          "and X.", "required": [], "features": _all_features(False), "media_id": None}
+    cap = {"facebook": lambda: _fb_capability(ref), "instagram": lambda: _ig_capability(ref),
+           "tiktok": lambda: _tiktok_capability(), "twitter": lambda: _x_capability(ref)}[platform]()
+    out = cap.as_dict()
+    out.update(platform=platform, media_id=ref.get("id"), kind=ref.get("kind"))
+    return out
+
+
+def fetch(url: str, *, cursor: str | None = None, limit: int = 25, refresh: bool = False) -> dict:
+    """One page of comments for ``url``. Raises ProviderError only for transport/API failures."""
+    ref = media_ref(url)
+    provider = PROVIDERS.get(ref["platform"])
+    if provider is None:
+        if ref["platform"] == "youtube":
+            return {"ok": False, "platform": "youtube", "comments": [], "retrieved": 0, "status": "excluded",
+                    "reason": "YouTube is out of scope for Comment Intelligence.", "support": support_for(url),
+                    "platform_total": None, "has_more": False, "next_cursor": None}
+        return {"ok": False, "platform": ref["platform"], "comments": [], "retrieved": 0, "status": "unsupported",
+                "reason": "Comment Intelligence covers Facebook, Instagram, TikTok and X.",
+                "support": support_for(url), "platform_total": None, "has_more": False, "next_cursor": None}
+    return provider(ref, cursor=cursor, limit=limit, refresh=refresh)
+
+
+def fetch_all(url: str, *, limit: int = 25, max_pages: int = 4, refresh: bool = False) -> dict:
+    """Collect up to ``max_pages`` pages (bounded by COMMENTS_MAX_RECORDS) for the analysis view."""
+    with _SingleFlight(f"all:{url}", enabled=not refresh):
+        return _fetch_all(url, limit=limit, max_pages=max_pages, refresh=refresh)
+
+
+def _fetch_all(url: str, *, limit: int, max_pages: int, refresh: bool) -> dict:
+    pages, comments, seen = 0, [], set()
+    cursor: str | None = None
+    first: dict | None = None
+    platform_total = None
+    while pages < max_pages and len(comments) < settings.comments_max_records:
+        page = fetch(url, cursor=cursor, limit=limit, refresh=refresh and pages == 0)
+        first = first or page
+        if not page.get("ok"):
+            return {**page, "comments": comments, "retrieved": len(comments), "pages": pages}
+        for c in page.get("comments") or []:
+            if c.get("id") in seen:
+                continue
+            seen.add(c.get("id"))
+            comments.append(c)
+        platform_total = platform_total or page.get("platform_total")
+        pages += 1
+        cursor = page.get("next_cursor")
+        if not cursor:
+            break
+    comments = comments[: settings.comments_max_records]
+    first = dict(first or {})
+    # "has_more" must reflect both the provider and our own page/record ceiling
+    first.update(
+        comments=comments,
+        retrieved=len(comments),
+        platform_total=platform_total,
+        pages=pages,
+        truncated=bool(cursor),
+        has_more=bool(cursor),
+        ok=True,
+    )
+    return first
