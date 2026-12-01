@@ -702,13 +702,19 @@ def _fb_capability(ref: dict) -> Capability:
         return Capability(False, "needs_credentials",
                           "Facebook comments need a Page access token. An admin must configure "
                           "META_ACCESS_TOKEN (or FACEBOOK_ACCESS_TOKEN) with pages_read_engagement"
-                          " + facebook:comments.",
+                          " + pages_read_user_content. Note: Meta returns comments only for Pages the token "
+                          "administers, or for apps approved for Page Public Content Access.",
                           required=["META_ACCESS_TOKEN"], features=_all_features(False))
     if not ref.get("id"):
-        return Capability(False, "unsupported_kind",
-                          "This link does not contain a video id we can query. Paste the full /watch, /reel or "
-                          "/videos link.", required=["META_ACCESS_TOKEN"], features=_all_features(False))
-    return Capability(True, "ok", "Public comments via the Facebook Graph API.", features=_all_features(True))
+        return Capability(False, "id_missing",
+                          "This link does not contain a post id the Graph API can query. Paste the post's own "
+                          "address (or its Share link, which is resolved for you).",
+                          required=["META_ACCESS_TOKEN"], features=_all_features(False))
+    return Capability(True, "ok",
+                      "Comments via the Facebook Graph API. Meta serves a post's /comments edge to the account "
+                      "that administers the Page that owns it, or to an app approved for Page Public Content "
+                      "Access; any other third-party public post answers with a permission error, reported as-is.",
+                      features=_all_features(True))
 
 
 def fetch_facebook(ref: dict, *, cursor: str | None = None, limit: int = 25, refresh: bool = False) -> dict:
@@ -726,6 +732,9 @@ def fetch_facebook(ref: dict, *, cursor: str | None = None, limit: int = 25, ref
         "limit": str(min(limit, 100)),
         "access_token": meta_token(),
         "order": "reverse_chronological",
+        # Without summary=true the Graph API omits `summary.total_count`, so the app would silently show no
+        # total at all. It is the platform's own counter, which is what the UI is allowed to present.
+        "summary": "true",
     }
     if cursor:
         params["after"] = cursor
@@ -794,7 +803,9 @@ def _ig_capability(ref: dict) -> Capability:
     if not token:
         return Capability(False, "needs_credentials",
                           "Instagram comments need the Instagram Graph API. An admin must configure "
-                          "INSTAGRAM_ACCESS_TOKEN (a professional-account token).", required=["INSTAGRAM_ACCESS_TOKEN"],
+                          "INSTAGRAM_ACCESS_TOKEN for a professional account. Meta serves comments only for media "
+                          "that account owns — it is not a general public-post reader.",
+                          required=["INSTAGRAM_ACCESS_TOKEN"],
                           features=_all_features(False))
     if not _ig_cookie_header():
         # A token alone reaches /comments only for media that a business account owns; without a session the
@@ -803,7 +814,11 @@ def _ig_capability(ref: dict) -> Capability:
                           "Instagram returns comments for a business account's media only. Add the Instagram "
                           "session cookie (COOKIES_DIR/instagram.txt) so the server can read public posts.",
                           required=["INSTAGRAM_ACCESS_TOKEN", "COOKIES_DIR/instagram.txt"], features=_all_features(False))
-    return Capability(True, "ok", "Public comments via the Instagram Graph API.", features=_all_features(True))
+    return Capability(True, "ok",
+                      "Comments via the Instagram Graph API. Meta serves the /comments edge only for media owned by "
+                      "the professional account behind the credential, so a third-party public post answers empty "
+                      "rather than returning someone else's thread. That limit is Meta's, not a setting here.",
+                      features=_all_features(True))
 
 
 def fetch_instagram(ref: dict, *, cursor: str | None = None, limit: int = 25, refresh: bool = False) -> dict:
@@ -944,11 +959,16 @@ def _tiktok_capability() -> Capability:
     key, secret = tiktok_creds()
     if not (key and secret):
         return Capability(False, "needs_credentials",
-                          "TikTok does not expose comments publicly. Retrieval uses the official TikTok Research "
-                          "API, whose credentials require an approved developer app: set TIKTOK_CLIENT_KEY and "
-                          "TIKTOK_CLIENT_SECRET.", required=["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"],
+                          "TikTok exposes public comments only through its Research API, and that credential is "
+                          "granted to approved non-profit academic researchers (US/UK/EEA institutions) — not to "
+                          "apps or creators. If you hold one, set TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET. "
+                          "Without that approval there is no legitimate route to TikTok comments.",
+                           required=["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"],
                           features=_all_features(False))
-    return Capability(True, "ok", "Comments via the TikTok Research API.", features=_all_features(True))
+    return Capability(True, "ok",
+                      "Comments via the TikTok Research API. TikTok also caps this at 1,000 requests and 100,000 "
+                      "records per day, and it returns only the comments it makes available to researchers, so a "
+                      "retrieved count below the app's own total is expected.", features=_all_features(True))
 
 
 _tiktok_lock = threading.Lock()
@@ -1049,30 +1069,83 @@ def _x_capability(ref: dict) -> Capability:
     return Capability(True, "ok", "Replies via the X API v2.", features=_all_features(True))
 
 
-def fetch_twitter(ref: dict, *, cursor: str | None = None, limit: int = 25, refresh: bool = False) -> dict:
-    cap = _x_capability(ref)
-    if not cap.supported:
-        return _empty(ref, cap, cursor=cursor)
-    key = f"twitter:{ref['id']}:{cursor or 'first'}"
-    if not refresh and (hit := cache.get(key)):
+_X_RECENT_WINDOW = 7   # days; /2/tweets/search/recent cannot see further back on any standard tier
+
+
+def _x_tweet(ref: dict) -> dict:
+    """The parent post itself: its metrics give a *reliable* reply count and its conversation id.
+
+    X has no per-post replies endpoint, so replies are found by searching the conversation. The conversation id
+    comes from the post, and `public_metrics.reply_count` is the platform's own counter — the only number we are
+    willing to present as a total.
+    """
+    key = f"twitter:tweet:{ref['id']}"
+    if (hit := cache.get(key)):
         return hit
-    params = {"max_results": str(max(10, min(limit, 100))),
-              "tweet.fields": "created_at,public_metrics,author_id,conversation_id,referenced_tweets",
-              "expansions": "author_id", "user.fields": "name,username,profile_image_url,verified"}
-    if cursor:
-        params["pagination_token"] = cursor
+    params = {"tweet.fields": "author_id,created_at,conversation_id,public_metrics,lang"}
     try:
         with _client({"Authorization": f"Bearer {x_token()}"}) as c:
-            r = c.get(f"https://api.twitter.com/2/tweets/{ref['id']}/replies", params=params)
+            r = c.get(f"https://api.twitter.com/2/tweets/{quote(str(ref['id']), safe='')}", params=params)
             payload = _json(r)
             if r.status_code >= 400:
                 raise _api_error(r.status_code, payload, platform="X")
+    except httpx.HTTPError as exc:
+        raise ProviderError("network", "Could not reach X from the server.", detail=str(exc)) from None
+    data = payload.get("data") or {}
+    if not data.get("id"):
+        raise ProviderError("not_found", "X did not return this post — it may be deleted or protected.")
+    cache.set(key, data)
+    return data
+
+
+def fetch_twitter(ref: dict, *, cursor: str | None = None, limit: int = 25, refresh: bool = False) -> dict:
+    """Replies to an X post.
+
+    X API v2 has **no** `GET /2/tweets/:id/replies` endpoint. The documented route is
+    `GET /2/tweets/search/recent?query=conversation_id:<id>`, which returns the posts in the same conversation.
+    Two consequences are reported honestly instead of being papered over:
+
+    * recent search only reaches the last 7 days, so an older thread returns nothing;
+    * recent search is a paid-tier endpoint, so a free token answers 403.
+
+    The parent post is fetched first, so `public_metrics.reply_count` gives a real platform total rather than
+    the page size being mistaken for one.
+    """
+    cap = _x_capability(ref)
+    if not cap.supported:
+        return _empty(ref, cap, cursor=cursor)
+    if not ref.get("id"):
+        return _empty(ref, Capability(False, "id_missing", "This X link has no post id.",
+                                      required=["X_BEARER_TOKEN"], features=_all_features(False)), cursor=cursor)
+
+    key = f"twitter:{ref['id']}:{cursor or 'first'}:{limit}"
+    if not refresh and (hit := cache.get(key)):
+        return hit
+
+    tweet = _x_tweet(ref)
+    reply_total = ((tweet.get("public_metrics") or {}).get("reply_count"))
+    conversation = tweet.get("conversation_id") or ref["id"]
+
+    params = {"query": f"conversation_id:{conversation} -is:retweet",
+              "max_results": str(max(10, min(limit, 100))),
+              "tweet.fields": "created_at,public_metrics,author_id,conversation_id,in_reply_to_user_id",
+              "expansions": "author_id", "user.fields": "name,username,profile_image_url,verified"}
+    if cursor:
+        params["next_token"] = cursor
+    try:
+        with _client({"Authorization": f"Bearer {x_token()}"}) as c:
+            r = c.get("https://api.twitter.com/2/tweets/search/recent", params=params)
+            payload = _json(r)
+            if r.status_code >= 400:
+                raise _x_search_error(r.status_code, payload, reply_total=reply_total)
     except httpx.HTTPError as exc:
         raise ProviderError("network", "Could not reach X from the server.", detail=str(exc)) from None
 
     users = {u["id"]: u for u in ((payload.get("includes") or {}).get("users") or [])}
     comments = []
     for i in payload.get("data") or []:
+        if str(i.get("id")) == str(ref["id"]):
+            continue                       # recent search can echo the post itself
         u = users.get(i.get("author_id")) or {}
         metrics = i.get("public_metrics") or {}
         comments.append({
@@ -1094,9 +1167,35 @@ def fetch_twitter(ref: dict, *, cursor: str | None = None, limit: int = 25, refr
         })
     meta = payload.get("meta") or {}
     out = _page(ref, cap, comments, cursor=cursor, next_cursor=meta.get("next_token"),
-                platform_total=meta.get("result_count") if not meta.get("next_token") else None)
+                platform_total=reply_total)
+    if not comments and meta.get("result_count") == 0:
+        out["notice"] = ("X returned no replies in the recent-search window (the last 7 days). The post reports "
+                         f"{reply_total if reply_total is not None else 'an unknown number of'} replies, so older "
+                         "ones are not reachable through this endpoint.")
     cache.set(key, out)
     return out
+
+
+def _x_search_error(status_code: int, payload: Any, *, reply_total: int | None) -> ProviderError:
+    """Recent search has failure modes of its own; each one gets its own honest explanation."""
+    # X v2 uses three different shapes for a failure: `error.message`, `errors[].message`, and the
+    # RFC-7807 style `title`/`detail` used by recent search. Read all of them or the reason is lost.
+    body = payload or {}
+    msg = str((body.get("error") or {}).get("message")
+              or (body.get("errors") or [{}])[0].get("message")
+              or body.get("detail") or body.get("title") or "")
+    low = msg.lower()
+    if status_code in (401, 403) and ("client-not-enrolled" in low or "subscription" in low or "tier" in low
+                                      or "not enrolled" in low or "enrolled" in low or "access to" in low
+                                      or "forbidden" in low):
+        return ProviderError("insufficient_permission",
+                             "Replies are read with X's recent-search endpoint, which requires a paid API tier. "
+                             "The configured token is not enrolled for it.", detail=msg)
+    if status_code == 429:
+        return ProviderError("rate_limited", "X rate limit reached — try again in a few minutes.", detail=msg)
+    if status_code == 400 and "query" in low:
+        return ProviderError("api_error", f"X rejected the conversation query: {msg}", detail=msg)
+    return _api_error(status_code, payload, platform="X")
 
 
 # ---------------------------------------------------------------------------- shared helpers

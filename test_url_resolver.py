@@ -290,3 +290,118 @@ def test_page_level_failures_are_categorised(url, expected):
     out = c.fetch(url)
     assert out["ok"] is False and out["status"] == expected
     assert out["fix"] in ("none", "url")
+
+
+# ---------------------------------------------------------------- retrieval bugs (3.7.1)
+# These were *backend* defects: the request shape was wrong, so no token could ever have returned a comment.
+def test_x_never_calls_an_endpoint_that_does_not_exist(monkeypatch):
+    """X API v2 has no /2/tweets/:id/replies. The adapter used to call it, so X could never work."""
+    monkeypatch.setenv("X_BEARER_TOKEN", "tok")
+    calls = []
+
+    def handler(request):
+        calls.append(str(request.url))
+        if "/2/tweets/search/recent" in str(request.url):
+            return httpx.Response(200, json={"data": [], "meta": {"result_count": 0}}, request=request)
+        return httpx.Response(200, json={"data": {"id": "1700000000000000000",
+                                                  "public_metrics": {"reply_count": 0}}}, request=request)
+
+    from test_comments import _mock_client
+    _mock_client(monkeypatch, None, handler=handler)
+    comments.cache.clear()
+    comments.fetch("https://x.com/user/status/1700000000000000000")
+    assert calls, "no request was made"
+    assert not any(c.rstrip("/").endswith("/replies") for c in calls), calls
+
+
+def test_x_searches_the_conversation_and_reports_the_real_reply_total(monkeypatch):
+    monkeypatch.setenv("X_BEARER_TOKEN", "tok")
+    seen = {}
+
+    def handler(request):
+        u = str(request.url)
+        if "/2/tweets/search/recent" in u:
+            seen["search"] = u
+            return httpx.Response(200, json={"data": [], "meta": {"result_count": 0}}, request=request)
+        seen["tweet"] = u
+        return httpx.Response(200, json={"data": {"id": "1700000000000000000",
+                                                  "conversation_id": "1700000000000000000",
+                                                  "public_metrics": {"reply_count": 128}}}, request=request)
+
+    from test_comments import _mock_client
+    _mock_client(monkeypatch, None, handler=handler)
+    comments.cache.clear()
+    out = comments.fetch("https://x.com/user/status/1700000000000000000")
+    assert "conversation_id" in seen["search"].replace("%3A", ":")
+    assert out["platform_total"] == 128          # the platform's counter, not the page size
+    assert out["retrieved"] == 0                 # and we never claim we got them
+    assert "7 days" in (out.get("notice") or "")  # the honest explanation of the gap
+
+
+def test_x_paid_tier_requirement_is_named_not_guessed(monkeypatch):
+    monkeypatch.setenv("X_BEARER_TOKEN", "tok")
+
+    def handler(request):
+        u = str(request.url)
+        if "/2/tweets/search/recent" in u:
+            return httpx.Response(403, request=request, json={
+                "title": "Client Forbidden",
+                "detail": "This client is not enrolled for recent search.",
+                "type": "about:blank"}, )
+        return httpx.Response(200, json={"data": {"id": "1700000000000000000",
+                                                  "public_metrics": {"reply_count": 3}}}, request=request)
+
+    from test_comments import _mock_client
+    _mock_client(monkeypatch, None, handler=handler)
+    comments.cache.clear()
+    with pytest.raises(comments.ProviderError) as err:
+        comments.fetch("https://x.com/user/status/1700000000000000000")
+    assert err.value.status in ("insufficient_permission", "invalid_credentials")
+    assert "paid" in err.value.reason.lower() or "recent" in err.value.reason.lower()
+
+
+def test_facebook_asks_for_the_comment_summary(monkeypatch):
+    """Without summary=true the Graph API omits total_count — the app would show no total at all."""
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    seen = {}
+
+    def handler(request):
+        seen["url"] = str(request.url)
+        return httpx.Response(200, json={"data": [], "summary": {"total_count": 7}, "paging": {}},
+                              request=request)
+
+    from test_comments import _mock_client
+    _mock_client(monkeypatch, None, handler=handler)
+    comments.cache.clear()
+    out = comments.fetch("https://www.facebook.com/zuck/posts/10103925656110351")
+    assert "summary=true" in seen["url"]
+    assert out["platform_total"] == 7
+
+
+def test_facebook_fields_ask_for_the_commenter_identity(monkeypatch):
+    """The primary requirement is who commented and what they said, so those fields must be requested."""
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    seen = {}
+
+    def handler(request):
+        seen["url"] = str(request.url)
+        return httpx.Response(200, json={"data": [], "paging": {}}, request=request)
+
+    from test_comments import _mock_client
+    _mock_client(monkeypatch, None, handler=handler)
+    comments.cache.clear()
+    comments.fetch("https://www.facebook.com/zuck/posts/10103925656110351")
+    fields = seen["url"].split("fields=")[1].split("&")[0]
+    fields = fields.replace("%2C", ",").replace("%7B", "{").replace("%7D", "}")
+    for needed in ("from{id,name,picture}", "message", "created_time", "like_count", "comment_count"):
+        assert needed in fields, f"{needed} missing from fields={fields}"
+
+
+def test_every_platform_adapter_requests_an_author_and_a_text_field():
+    """Guards the primary requirement across all four adapters in one place."""
+    import inspect
+    src = inspect.getsource(comments)
+    assert "from{id,name,picture}" in src              # Facebook
+    assert "from{id,username,profile_picture_url}" in src   # Instagram
+    assert "username,display_name" in src              # TikTok
+    assert '"name,username,profile_image_url' in src   # X

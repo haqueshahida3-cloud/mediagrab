@@ -201,7 +201,7 @@ export function open(url, platform, hint) {
   state.hint = hint || null;
   state.contentLabel = '';
   state.resolvedUrl = null;
-  state.fix = null; state.kind = null;
+  state.fix = null; state.kind = null; state.notice = null;
   state.replies = new Map(); state.profiles = new Map();
   const search = $('#cvSearch', el);
   if (search) search.value = '';
@@ -263,6 +263,7 @@ async function load({ refresh = false } = {}) {
     }
     state.contentLabel = data.content_label || '';
     state.resolvedUrl = data.resolved_url || null;   // a share link's real target, shown in the header
+    state.notice = data.notice || null;              // the platform's own caveat (e.g. X's 7-day window)
     if (!data.ok) {
       state.status = 'unavailable';
       // The server sends a category + fix hint (comments.py: ERRORS). A link that is dead or points at a
@@ -424,6 +425,25 @@ function renderBody() {
     return;
   }
 
+  if (state.comments.length === 0) {
+    // Retrieval succeeded but returned nothing. Two very different situations look identical here, so the
+    // panel says which one it is instead of rendering an empty list: the post genuinely has no comments
+    // (platform total 0), or the platform returned none to us (a total it reports but will not serve).
+    const total = state.platformTotal;
+    const empty = total === 0 ? 'noCommentsHere' : 'noneReturned';
+    $('#cvToolbar', el).classList.add('hidden');
+    body.innerHTML = `
+      <div class="cv-state">
+        <div class="cv-state-ico">${icon('message')}</div>
+        <h3>${esc(V(empty))}</h3>
+        ${total != null && total > 0 ? `<p>${esc(V('noneReturnedWhy', { n: num(total) }))}</p>` : ''}
+        ${state.notice ? `<p class="cv-fine">${esc(state.notice)}</p>` : ''}
+        <p class="cv-fine">${esc(V('noneReturnedFine'))}</p>
+      </div>`;
+    foot.innerHTML = '';
+    hydrateIcons(body);
+    return;
+  }
   $('#cvToolbar', el).classList.remove('hidden');
   syncSortButtons();
   renderList();

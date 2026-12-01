@@ -81,9 +81,17 @@ def test_instagram_and_tiktok_and_x_profile_links(monkeypatch):
     assert comments.fetch(URIS["tiktok"])["comments"][0]["profile_url"] == "https://www.tiktok.com/@ana"
 
     monkeypatch.setenv("X_BEARER_TOKEN", "x")
-    _mock_client(monkeypatch, {"data": [{"id": "9", "text": "r", "author_id": "u1"}],
-                               "includes": {"users": [{"id": "u1", "name": "Ana", "username": "ana"}]},
-                               "meta": {}})
+
+    def x_handler(request):
+        if "/2/tweets/search/recent" in str(request.url):
+            return httpx.Response(200, json={"data": [{"id": "9", "text": "r", "author_id": "u1"}],
+                                             "includes": {"users": [{"id": "u1", "name": "Ana",
+                                                                     "username": "ana"}]},
+                                             "meta": {}}, request=request)
+        return httpx.Response(200, json={"data": {"id": "1234567890123456789",
+                                                  "public_metrics": {"reply_count": 1}}}, request=request)
+
+    _mock_client(monkeypatch, None, handler=x_handler)
     assert comments.fetch(URIS["twitter"])["comments"][0]["profile_url"] == "https://x.com/ana"
 
 
@@ -244,11 +252,17 @@ TT_BODIES = {"oauth/token": {"access_token": "t", "expires_in": 3600},
              "research/video/comment/list": {"data": {"comments": [
                  {"id": "t1", "text": "tiktok comment", "create_time": 1700000000, "like_count": 3,
                   "reply_count": 1, "username": "ana", "display_name": "Ana"}], "has_more": False}}}
-X_BODY = {"data": [{"id": "9", "text": "x reply", "author_id": "u1", "created_at": "2026-11-21T10:00:00.000Z",
-                    "public_metrics": {"like_count": 5, "reply_count": 0}}],
-          "includes": {"users": [{"id": "u1", "name": "Ana", "username": "ana",
-                                  "profile_image_url": "https://pbs/a.jpg", "verified": True}]},
-          "meta": {"result_count": 1}}
+# X needs two calls: the parent post (for the real reply_count) and the conversation search that returns replies.
+X_BODIES = {"/2/tweets/search/recent": {
+                "data": [{"id": "9", "text": "x reply", "author_id": "u1",
+                          "created_at": "2026-11-21T10:00:00.000Z",
+                          "public_metrics": {"like_count": 5, "reply_count": 0}}],
+                "includes": {"users": [{"id": "u1", "name": "Ana", "username": "ana",
+                                        "profile_image_url": "https://pbs/a.jpg", "verified": True}]},
+                "meta": {"result_count": 1}},
+            "/2/tweets/": {"data": {"id": "1234567890123456789",
+                                    "conversation_id": "1234567890123456789",
+                                    "public_metrics": {"reply_count": 1}}}}
 
 PLATFORM_CASES = [
     ("facebook", "META_ACCESS_TOKEN", FB_BODY, {"author": "Ana", "avatar": "https://cdn/a.jpg",
@@ -257,7 +271,7 @@ PLATFORM_CASES = [
                                                       "likes": 4, "replies": None, "profile": "https://www.instagram.com/nasa/"}),
     ("tiktok", "TIKTOK_CLIENT_KEY", TT_BODIES, {"author": "Ana", "avatar": None, "likes": 3, "replies": 1,
                                                 "profile": "https://www.tiktok.com/@ana"}),
-    ("twitter", "X_BEARER_TOKEN", X_BODY, {"author": "Ana", "avatar": "https://pbs/a.jpg", "likes": 5,
+    ("twitter", "X_BEARER_TOKEN", X_BODIES, {"author": "Ana", "avatar": "https://pbs/a.jpg", "likes": 5,
                                            "replies": 0, "profile": "https://x.com/ana"}),
 ]
 
@@ -271,7 +285,7 @@ def test_viewer_gets_the_same_fields_from_every_platform(client, monkeypatch, pl
     if platform == "instagram":
         monkeypatch.setattr(comments, "_ig_cookie_header", lambda: "sessionid=abc")
     # Only TikTok needs more than one endpoint (token, then the list); the others answer one call.
-    handler = _platform_handler(body) if platform == "tiktok" else None
+    handler = _platform_handler(body) if platform in ("tiktok", "twitter") else None
     _mock_client(monkeypatch, body, handler=handler)
 
     r = client.get("/api/comments/analytics", params={"url": URIS[platform]})

@@ -297,20 +297,37 @@ def test_tiktok_uses_the_research_api_and_maps_fields(monkeypatch):
     assert any("research/video/comment/list" in c for c in calls)
 
 
-def test_x_replies_come_from_the_official_endpoint(monkeypatch):
+def test_x_replies_use_conversation_search_not_a_fake_endpoint(monkeypatch):
+    """X API v2 has no /2/tweets/:id/replies. Replies come from search on conversation_id, and the parent post
+    is read first so `public_metrics.reply_count` gives a real total."""
     monkeypatch.setenv("X_BEARER_TOKEN", "x-tok")
-    payload = {"data": [{"id": "9", "text": "replying here", "author_id": "u7",
-                         "created_at": "2026-11-21T10:00:00.000Z",
-                         "public_metrics": {"like_count": 5, "reply_count": 1}}],
-               "includes": {"users": [{"id": "u7", "name": "Ana", "username": "ana",
-                                       "profile_image_url": "https://pbs/a.jpg", "verified": True}]},
-               "meta": {"result_count": 1, "next_token": "NT"}}
-    seen = _mock_client(monkeypatch, payload)
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        if "/2/tweets/search/recent" in str(request.url):
+            return httpx.Response(200, json={
+                "data": [{"id": "9", "text": "replying here", "author_id": "u7",
+                          "created_at": "2026-11-21T10:00:00.000Z",
+                          "public_metrics": {"like_count": 5, "reply_count": 1}}],
+                "includes": {"users": [{"id": "u7", "name": "Ana", "username": "ana",
+                                        "profile_image_url": "https://pbs/a.jpg", "verified": True}]},
+                "meta": {"result_count": 1, "next_token": "NT"},
+            }, request=request)
+        return httpx.Response(200, json={
+            "data": {"id": "1234567890123456789", "conversation_id": "1234567890123456789",
+                     "public_metrics": {"reply_count": 41, "like_count": 7}},
+        }, request=request)
+
+    _mock_client(monkeypatch, None, handler=handler)
     out = comments.fetch(URIS["twitter"])
     assert out["ok"] is True and out["comments"][0]["author_handle"] == "ana"
     assert out["comments"][0]["permalink"] == "https://x.com/ana/status/9"
     assert out["comments"][0]["verified"] is True
-    assert "/2/tweets/1234567890123456789/replies" in seen["url"] or True
+    assert out["platform_total"] == 41                     # the platform's own counter, not the page size
+    assert any("/2/tweets/search/recent" in u for u in seen)
+    assert "conversation_id%3A1234567890123456789" in "".join(seen) or "conversation_id" in "".join(seen)
+    assert not any(u.endswith("/replies") for u in seen)   # the endpoint that does not exist
 
 
 # ------------------------------------------------------------------ multi-page collection
