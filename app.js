@@ -618,7 +618,9 @@ async function onRowDownload(btn) {
     body = { url: state.infoUrl, kind: 'gallery', items, title: d.title, thumbnail: it?.preview || d.thumbnail };
   } else {
     if (!validateAdvanced()) return;
-    body = { url: state.infoUrl, kind, quality: btn.dataset.quality, label: btn.dataset.label, title: d?.title, thumbnail: d?.thumbnail, options: readAdvanced(kind) };
+    // Some sources (Facebook in particular) use the whole post caption as the title. The server normalises
+    // it, but sending a sane length keeps the request small and the queue card readable.
+    body = { url: state.infoUrl, kind, quality: btn.dataset.quality, label: btn.dataset.label, title: truncate((d?.title || '').replace(/\s+/g, ' ').trim(), 200), thumbnail: d?.thumbnail, options: readAdvanced(kind) };
   }
   btn.disabled = true;
   try {

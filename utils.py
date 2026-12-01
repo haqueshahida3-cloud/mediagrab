@@ -112,6 +112,30 @@ def is_public_http_url(url: str) -> bool:
 _ILLEGAL = re.compile(r'[\\/:*?"<>|\x00-\x1f\x7f]+')
 
 
+TITLE_MAX = 200        # longest title the app stores/sends (filenames are cut shorter still)
+TITLE_INPUT_MAX = 2000  # longest raw title we accept; beyond this it is a bad request, not a long caption
+
+
+def normalize_title(text: str | None, max_len: int = TITLE_MAX) -> str:
+    """Collapse whitespace/newlines and cap the length *without* splitting a character in half.
+
+    Captions from Facebook and similar sites arrive with newlines, tabs and runs of spaces; a naive slice
+    can also cut an emoji's surrogate pair, which is what makes a "truncated" title look broken. Truncation
+    happens on the last word boundary when one is available, so the visible result never ends mid-word.
+    """
+    text = re.sub(r"\s+", " ", unicodedata.normalize("NFC", text or "")).strip()
+    if len(text) <= max_len:
+        return text
+    cut = text[:max_len]
+    # don't leave half of a surrogate pair behind
+    if cut and 0xD800 <= ord(cut[-1]) <= 0xDBFF:
+        cut = cut[:-1]
+    space = cut.rfind(" ")
+    if space > max_len * 0.6:  # only honour a word boundary that doesn't throw away too much
+        cut = cut[:space]
+    return cut.rstrip(" .-_") or text[:max_len]
+
+
 def clean_title(name: str, max_len: int = 120) -> str:
     name = unicodedata.normalize("NFC", name or "")
     name = _ILLEGAL.sub(" ", name)

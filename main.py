@@ -18,7 +18,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from starlette.background import BackgroundTask
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -38,10 +38,13 @@ from .security import security_middleware
 from .tools import CONVERT_TARGETS, delete_upload, get_upload, probe_upload, save_upload
 from .utils import (
     PLATFORM_HOSTS,
+    TITLE_INPUT_MAX,
+    TITLE_MAX,
     InvalidURL,
     content_disposition,
     detect_platform,
     is_public_http_url,
+    normalize_title,
     parse_timestamp,
     validate_public_url,
     verify,
@@ -183,9 +186,26 @@ class DownloadRequest(BaseModel):
     label: str | None = Field(None, max_length=24)
     playlist_index: int | None = Field(None, ge=1, le=10000)
     items: list[int] | None = Field(None, max_length=500)
-    title: str | None = Field(None, max_length=300)
+    title: str | None = Field(None, max_length=TITLE_MAX)
     thumbnail: str | None = Field(None, max_length=4096)
     options: DownloadOptions = Field(default_factory=DownloadOptions)
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _normalize_title(cls, v: object) -> object:
+        """Long captions are normalised, not rejected.
+
+        A social post's caption is legitimately longer than any title we store (the job keeps 200 chars
+        and the filename 120), and it used to fail with "Invalid title: String should have at most 300
+        characters" — blocking 1080p on Facebook videos whose caption is long. Real captions are normalised
+        here, before the length limit, so nothing that passes is longer than TITLE_MAX — while a payload
+        that is absurdly long is still rejected rather than quietly swallowed.
+        """
+        if not isinstance(v, str):
+            return v
+        if len(v) > TITLE_INPUT_MAX:
+            raise ValueError(f"String should have at most {TITLE_INPUT_MAX} characters")
+        return normalize_title(v)
 
 
 class SubtitleRequest(BaseModel):
