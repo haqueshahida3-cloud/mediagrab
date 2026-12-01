@@ -193,7 +193,9 @@ def test_facebook_response_is_cached(monkeypatch):
 
 
 @pytest.mark.parametrize("status,expected", [
-    (401, "needs_credentials"), (403, "needs_credentials"), (429, "rate_limited"),
+    # A rejected token and a token missing a scope are different failures with different fixes, so they are
+    # classified apart instead of both landing on "needs_credentials".
+    (401, "invalid_credentials"), (403, "invalid_credentials"), (429, "rate_limited"),
     (404, "not_found"), (400, "unsupported"), (500, "api_error"),
 ])
 def test_facebook_errors_map_to_honest_states(monkeypatch, status, expected):
@@ -202,6 +204,15 @@ def test_facebook_errors_map_to_honest_states(monkeypatch, status, expected):
     with pytest.raises(comments.ProviderError) as exc:
         comments.fetch(URIS["facebook"])
     assert exc.value.status == expected
+
+
+def test_a_permission_error_is_classified_as_insufficient_permission(monkeypatch):
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    _mock_client(monkeypatch, {"error": {"message": "(#200) requires facebook:comments permission"}}, status=403)
+    with pytest.raises(comments.ProviderError) as exc:
+        comments.fetch(URIS["facebook"])
+    assert exc.value.status == "insufficient_permission"
+    assert exc.value.fix == "credentials"
 
 
 def test_facebook_403_permission_error_mentions_the_scope(monkeypatch):

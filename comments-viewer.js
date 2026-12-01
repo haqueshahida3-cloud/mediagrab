@@ -201,6 +201,7 @@ export function open(url, platform, hint) {
   state.hint = hint || null;
   state.contentLabel = '';
   state.resolvedUrl = null;
+  state.fix = null; state.kind = null;
   state.replies = new Map(); state.profiles = new Map();
   const search = $('#cvSearch', el);
   if (search) search.value = '';
@@ -264,6 +265,10 @@ async function load({ refresh = false } = {}) {
     state.resolvedUrl = data.resolved_url || null;   // a share link's real target, shown in the header
     if (!data.ok) {
       state.status = 'unavailable';
+      // The server sends a category + fix hint (comments.py: ERRORS). A link that is dead or points at a
+      // profile must not be shown with the credential wording — the reader would fix the wrong thing.
+      state.fix = data.fix || (data.support && data.support.fix) || null;
+      state.kind = data.status || (data.support && data.support.status) || 'unsupported';
       state.reason = data.reason || V('unavailable');
       state.platformTotal = data.platform_total ?? null;
       renderBody();
@@ -377,11 +382,11 @@ function renderBody() {
     $('#cvToolbar', el).classList.add('hidden');
     body.innerHTML = `
       <div class="cv-state">
-        <div class="cv-state-ico">${icon(state.reason && /credential|token|permission/i.test(state.reason) ? 'lock' : 'message')}</div>
-        <h3>${esc(V('unavailableTitle'))}</h3>
+        <div class="cv-state-ico">${icon(state.fix === 'credentials' ? 'lock' : state.fix === 'retry' ? 'refresh' : 'message')}</div>
+        <h3>${esc(V(state.fix === 'credentials' ? 'unavailableTitle' : 'notRetrievedTitle'))}</h3>
         <p>${esc(state.reason || V('unavailable'))}</p>
         ${state.support?.required?.length ? `<p class="cv-req"><b>${esc(V('required'))}</b> ${state.support.required.map((r) => `<code>${esc(r)}</code>`).join(' ')}</p>` : ''}
-        <p class="cv-fine">${esc(V('neverFake'))}</p>
+        <p class="cv-fine">${esc(state.fix === 'retry' ? V('retryHint') : V('neverFake'))}</p>
       </div>`;
     foot.innerHTML = '';
     hydrateIcons(body);
