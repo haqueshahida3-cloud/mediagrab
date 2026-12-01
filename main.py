@@ -10,7 +10,7 @@ import shutil
 import time
 from contextlib import asynccontextmanager
 from typing import Literal
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 import httpx
 import yt_dlp
@@ -46,6 +46,7 @@ from .utils import (
     is_public_http_url,
     normalize_title,
     parse_timestamp,
+    sign,
     validate_public_url,
     verify,
 )
@@ -523,6 +524,14 @@ async def comments_support(request: Request, url: str = Query(..., min_length=4,
                     "resolved_url": None}
     out = comments.support_for(target)
     out["resolved_url"] = resolved
+    # A post we cannot read still has a public preview. Fetching it costs one request and gives the reader
+    # evidence the link is real, instead of a panel that only says "no".
+    if not out.get("supported"):
+        prev = await run_in_threadpool(comments.preview_for, target)
+        if prev.get("image"):
+            prev["src"] = f"/api/thumb?u={quote(prev['image'], safe='')}&s={sign(prev['image'])}&w=480"
+        out["preview"] = prev
+        out["third_party"] = comments.third_party_note(out.get("platform"), out)
     return out
 
 

@@ -422,3 +422,91 @@ def test_x_capability_text_no_longer_cites_the_dead_endpoint():
     reason = out.get("reason") or ""
     assert "/2/tweets/:id/replies" not in reason
     assert "search/recent" in reason and "7 days" in reason
+
+
+# ---------------------------------------------------------------- honest third-party verdict (3.8.0)
+def test_each_platform_states_whether_a_credential_reaches_third_party_posts():
+    """The reported bug: an Instagram post showed "add a token and all of this appears", which is false."""
+    for platform in ("facebook", "instagram", "tiktok", "twitter"):
+        note = comments.third_party_note(platform)
+        assert note and note["why"], platform
+        assert isinstance(note["works_for_third_party"], bool)
+    assert comments.third_party_note("instagram")["works_for_third_party"] is False
+    assert comments.third_party_note("tiktok")["works_for_third_party"] is False
+    assert comments.third_party_note("facebook")["works_for_third_party"] is False
+    assert comments.third_party_note("twitter")["works_for_third_party"] is True
+    assert comments.third_party_note("youtube") is None
+
+
+def test_support_response_explains_that_a_token_will_not_help_this_post(monkeypatch):
+    monkeypatch.delenv("INSTAGRAM_ACCESS_TOKEN", raising=False)
+    monkeypatch.delenv("META_ACCESS_TOKEN", raising=False)
+    monkeypatch.setattr(comments, "preview_for", lambda url: {"image": None, "title": None, "site": "instagram.com"})
+    body = TestClient(app).get("/api/comments/support",
+                               params={"url": "https://www.instagram.com/p/DfQ4h1Cm0Ls/"}).json()
+    assert body["status"] == "needs_credentials"
+    assert body["third_party"]["works_for_third_party"] is False
+    assert "owned by the account" in body["third_party"]["why"]
+
+
+def test_preview_reports_no_image_when_the_page_has_none(monkeypatch):
+    class FakeClient:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def get(self, url, **kw):
+            return httpx.Response(200, headers={"content-type": "text/html"}, text="<html><body>nothing</body></html>",
+                                  request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(comments, "_client", lambda *a, **k: FakeClient())
+    comments.cache.clear()
+    out = comments.preview_for("https://www.instagram.com/p/DfQ4h1Cm0Ls/")
+    assert out["image"] is None and out["title"] is None
+    assert out["site"] == "instagram.com"
+
+
+def test_preview_never_invents_an_image_and_rejects_non_http(monkeypatch):
+    class FakeClient:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def get(self, url, **kw):
+            return httpx.Response(200, headers={"content-type": "text/html"}, text=(
+                '<meta property="og:image" content="javascript:alert(1)">'
+                '<meta property="og:title" content="A real post &amp; caption">'
+            ), request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(comments, "_client", lambda *a, **k: FakeClient())
+    comments.cache.clear()
+    out = comments.preview_for("https://www.instagram.com/p/DfQ4h1Cm0Ls/")
+    assert out["image"] is None                      # a non-http "image" is dropped, not passed to the browser
+    assert out["title"] == "A real post & caption"   # entities decoded once
+
+
+def test_preview_survives_a_platform_that_refuses_the_page(monkeypatch):
+    class FakeClient:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def get(self, url, **kw):
+            return httpx.Response(429, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(comments, "_client", lambda *a, **k: FakeClient())
+    comments.cache.clear()
+    out = comments.preview_for("https://www.instagram.com/p/DfQ4h1Cm0Ls/")
+    assert out["image"] is None and out["title"] is None     # no crash, no fabrication
+
+
+def test_preview_is_served_through_the_signed_proxy(monkeypatch):
+    monkeypatch.delenv("INSTAGRAM_ACCESS_TOKEN", raising=False)
+    monkeypatch.delenv("META_ACCESS_TOKEN", raising=False)
+    monkeypatch.setattr(comments, "preview_for", lambda url: {
+        "image": "https://scontent.cdninstagram.com/v/t51/x.jpg", "title": "A post", "site": "instagram.com"})
+    body = TestClient(app).get("/api/comments/support",
+                               params={"url": "https://www.instagram.com/p/DfQ4h1Cm0Ls/"}).json()
+    src = body["preview"]["src"]
+    assert src.startswith("/api/thumb?") and "s=" in src and "&w=480" in src
+    # The browser fetches our own origin only: the CDN URL travels as a *signed parameter* to the existing
+    # SSRF-guarded proxy, never as a bare <img src> pointing at someone else's host.
+    from urllib.parse import parse_qs, urlparse as up
+    params = parse_qs(up("http://x" + src).query)
+    assert params["u"][0].startswith("https://scontent.")
+    assert params["s"][0]
+    assert not src.split("?")[0].startswith("http")

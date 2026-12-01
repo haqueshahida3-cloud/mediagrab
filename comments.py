@@ -14,6 +14,7 @@ Credentials are read from the environment at call time and never leave the serve
 """
 from __future__ import annotations
 
+import html as html_module
 import json
 import os
 import re
@@ -462,6 +463,44 @@ def needs_redirect(url: str) -> bool:
     return False
 
 
+# ---------------------------------------------------------------------------- preview
+
+def preview_for(url: str) -> dict:
+    """The post's own preview image and title, read from its public HTML.
+
+    This is what a logged-out visitor sees, so it needs no credential: it proves the link points at a real post
+    and gives the reader something to identify it by while the platform's comments remain out of reach. Nothing
+    is invented — when the page exposes no preview, the result is simply empty.
+    """
+    key = f"preview:{url}"
+    if (hit := cache.get(key)):
+        return hit
+    out: dict = {"image": None, "title": None, "site": (urlparse(url).hostname or "").replace("www.", "")}
+    try:
+        with _client({"Accept": "text/html"}) as c:
+            r = c.get(url)
+        if r.status_code == 200 and "html" in (r.headers.get("content-type") or ""):
+            page = r.text[:600_000]
+            imgs = re.findall(r'<meta[^>]+(?:property|name)="(?:og:image(?::secure_url)?|twitter:image(?::src)?)"'
+                              r'[^>]+content="([^"]+)"', page)
+            for candidate in imgs:
+                img = html_module.unescape(candidate)
+                if img.startswith("//"):
+                    img = "https:" + img
+                if img.startswith("http"):
+                    out["image"] = img
+                    break
+            title = (re.search(r'<meta[^>]+property="og:title"[^>]+content="([^"]*)"', page)
+                     or re.search(r"<title[^>]*>([^<]{1,200})</title>", page))
+            if title:
+                out["title"] = html_module.unescape(title.group(1)).strip()[:160] or None
+    except httpx.HTTPError:
+        pass
+    if out["image"] or out["title"]:
+        cache.set(key, out)
+    return out
+
+
 def _looks_like_profile(parsed, platform: str) -> str | None:
     """The handle when the link is a profile page, else None. Used only to *offer* profile posts."""
     path = parsed.path or "/"
@@ -641,6 +680,58 @@ def content_support(ref: dict) -> dict:
         return {"content_type": ctype, "label": label, "eligible": False, "requires": [],
                 "why": f"{label} links are not recognised by MediaGrab's Comment Viewer."}
     return {"content_type": ctype, "label": label, **row}
+
+
+# ---------------------------------------------------------------------------- what a credential really buys
+# "Connect a token and everything appears" is false for three of the four platforms when the post belongs to
+# someone else, and telling people otherwise is what made the last screenshot feel like a bug. Each platform
+# therefore states two separate facts: whether a credential is needed at all, and whether it can reach *this*
+# post. Nothing here changes what is attempted — it only stops the UI promising data the API will not return.
+THIRD_PARTY_ACCESS: dict[str, dict[str, str | bool]] = {
+    "facebook": {
+        "own": "your own Page",
+        "third_party": "a Page your app does not administer",
+        "works": False,
+        "needs_review": True,
+        "why": "Meta returns a post's comments to the Page that owns it, or to an app approved for Page Public "
+               "Content Access. Without that approval a stranger's public post answers with a permission error.",
+    },
+    "instagram": {
+        "own": "your own professional account's media",
+        "third_party": "someone else's public post (including pages you do not own)",
+        "works": False,
+        "needs_review": False,
+        "why": "Meta serves the /comments edge only for media owned by the account behind the credential. No "
+               "setting, scope or app review changes that; Business Discovery returns a comment count, never "
+               "the comments.",
+    },
+    "tiktok": {
+        "own": "—",
+        "third_party": "any video, yours or not",
+        "works": False,
+        "needs_review": True,
+        "why": "TikTok's only official read is the Research API, which TikTok grants to approved non-profit "
+               "academic researchers (US/UK/EEA). It is not available to apps, creators or businesses.",
+    },
+    "twitter": {
+        "own": "your own posts",
+        "third_party": "any public post's replies from the last 7 days",
+        "works": True,
+        "needs_review": False,
+        "why": "X serves other people's public replies through recent search, but only for the last 7 days and "
+               "only on a paid API tier.",
+    },
+}
+
+
+def third_party_note(platform: str, support: dict | None = None) -> dict | None:
+    """Whether a credential would actually unlock *this kind of post*, stated plainly."""
+    row = THIRD_PARTY_ACCESS.get(platform or "")
+    if not row:
+        return None
+    return {"platform": platform, "works_for_third_party": row["works"],
+            "needs_app_review": row["needs_review"],
+            "works_for": row["own"], "fails_for": row["third_party"], "why": row["why"]}
 
 
 def describe_content(ref: dict) -> str:

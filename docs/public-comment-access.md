@@ -83,6 +83,22 @@ This sandbox has **no outbound access to any platform and no credentials**, so:
 4. Then try a stranger's public post on each platform and confirm the reported reason matches §2 — a
    permission error for Facebook, an explicit "not served" state for Instagram, the 7-day notice for X.
 
+## 3.4 What the panel now says (3.8.0)
+
+The reported screenshot showed an Instagram post with *"Once a token is configured, all of the following become
+available for this post"* above seven locked capability chips. For a stranger's post that sentence is false, and
+it is exactly what makes a correct limitation look like a bug. The panel now:
+
+1. **Shows the post's public preview** — `og:image` / `og:title` read from the logged-out page (no credential),
+   served through the existing signed `/api/thumb` proxy so the browser never contacts a third-party host and
+   the SSRF guard still applies. If the page exposes no preview, none is shown: nothing is invented.
+2. **States whether a credential reaches *this* post**, per platform, before explaining why:
+   "A credential will not unlock this particular post… works for your own professional account's media; this
+   link is someone else's public post", followed by the full reason.
+3. **Withholds the locked-capability list** when a credential would not help, and replaces the promise with
+   "A token would make these available for your own account's posts — not for this link."
+4. **Adds Copy post link / Open the post**, so the link is still actionable when the thread is out of reach.
+
 ## 4. Files changed
 
 | File | Change |

@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.8.0 — 2026-11-30
+
+### Fixed — the panel promised comments a credential could not deliver
+Reported from a screenshot: an Instagram photo post showed *"Once a token is configured, all of the following
+become available for this post"* over seven locked capability chips. For a third-party post that is untrue, so a
+correct limitation read as a bug. The unavailable state now:
+
+- shows the **post's public preview** (`og:image` / `og:title`, read from the logged-out page with no
+  credential) through the existing signed `/api/thumb` proxy — the browser still never talks to a third-party
+  host and the SSRF guard still applies. No preview on the page means no preview shown; nothing is invented;
+- states, per platform, **whether a credential reaches this post at all** (`THIRD_PARTY_ACCESS`), naming what
+  does work instead and why;
+- **drops the locked-capability list** when a token would not unlock this post, and replaces the promise with
+  "A token would make these available for your own account's posts — not for this link.";
+- adds **Copy post link** and **Open the post**.
+
+### Added
+- `comments.preview_for()` — public preview only, tolerant of a refused or rate-limited page.
+- `/api/comments/support` returns `preview` (with a signed `src`) and `third_party` for every unreadable post.
+
+### Tests
+**391 pass** (+6: the per-platform reachability verdict, preview extraction, non-http image rejection, a
+refused page, and the signed-proxy contract). Harnesses: `ci-states` **49**, `cv` 43, `cv-mobile` 22, `ci` 22,
+`ci-mobile` 15, `check` 6, `reqlayer` 5, `rendertest` 11, `dedupe` 8.
+
 ## 3.7.2 — 2026-11-30
 
 ### Fixed
