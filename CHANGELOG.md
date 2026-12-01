@@ -1,5 +1,62 @@
 # Changelog
 
+## 3.7.0 — 2026-11-30
+
+### Root cause — one shared fallback rejected valid post links
+The previous release handled share links but still failed every platform for the same reason, and the reason
+was in `media_ref()`: **one shared rule decided "no id found ⇒ this is a profile"**, and one shared table held
+every platform's URL patterns. Any link whose id is not a plain path segment therefore fell through to
+"profile", which the UI reported as *"This short link does not point to a single post"*:
+
+| Link shape | Was seen as | Is |
+| --- | --- | --- |
+| `facebook.com/story.php?story_fbid=<id>&id=<page>` | profile `story.php` | page **post** |
+| `facebook.com/<page>/permalink/<id>/` | profile | page **post** |
+| `x.com/<user>/status/<id>/photo/1` | profile (no id matched) | **photo post** |
+| `tiktok.com/@user` handle handling | profile `@user` | profile `user` (display bug) |
+
+The same shared code also meant one platform's rules could reject another platform's link.
+
+### Fixed — a real resolver per platform
+`media_ref()` now dispatches to `_fb_resolve`, `_ig_resolve`, `_tiktok_resolve` or `_x_resolve`, each with its
+own ordered pattern list, and the "is this a profile?" decision is a separate, explicit function
+(`_looks_like_profile`) with a reserved-segment list instead of a side effect of "no id found".
+
+Recognised now (all verified by `test_url_resolver.py`):
+
+- **Facebook** — `/reel/<id>`, `/<page>/reel/<id>`, `/watch/?v=`, `/video.php?v=`, `/<page>/videos/<id>`,
+  `/<page>/posts/<id>`, `/<page>/permalink/<id>`, `/permalink.php?story_fbid=`, `/story.php?story_fbid=`
+  (incl. `m.facebook.com`), `/photo.php?fbid=`, `/photo/?fbid=`, `/<page>/photos/<slug>/<id>`, plus
+  `/share/p|v|r/<code>`, `fb.watch`, `fb.me` (resolved by redirect). Groups and albums are detected and
+  refused with their own reason.
+- **Instagram** — `/p/<code>`, `/reel/<code>`, `/reels/<code>`, `/tv/<code>`, `/share/<type>/<code>`.
+  Carousel is confirmed from downloader metadata, never guessed from the URL.
+- **X** — `/status/<id>`, `/statuses/<id>`, `twitter.com` and `mobile.twitter.com`, and `…/status/<id>/photo|video/<n>`
+  (which keeps the status id and reports `photo_post` / `video_post`), plus `t.co` (redirect).
+- **TikTok** — `/@user/video/<id>`, `/@user/photo/<id>`, `vm.tiktok.com`, `vt.tiktok.com`, `tiktok.com/t/<code>`.
+
+### Added — one error taxonomy for the whole pipeline
+`comments.ERRORS` classifies every failure — invalid URL, short-link failure, expired/unavailable post,
+profile link, login required, private post, unsupported post type, missing id, missing/invalid/insufficient
+credentials, rate limit, API error, network failure, comments unavailable via API, no comments, unsupported
+site, YouTube excluded — each with a stable `status`, a `fix` hint (`retry` / `credentials` / `url` / `none`),
+a headline and a sentence. The API sends `status`, `fix`, `title` and `reason`; the page and the viewer
+translate the category rather than guessing from prose. A rejected token and a token missing a scope are now
+reported separately, as are expired links and missing credentials.
+
+### Fixed — frontend error mapping
+Headlines are chosen from the category, the capability "how do I connect" section appears **only** when the
+fix is actually a credential, and transport failures inside the viewer say "try again" rather than pointing
+at the link. 13 new bilingual strings (`assertParity()` 169).
+
+### Evidence
+- `test_url_resolver.py` — 63 tests over every shape above, cross-platform isolation, the taxonomy, and the
+  API-level classification.
+- **377 tests pass**; harnesses `cv` 40, `cv-mobile` 22, `ci` 22, `ci-mobile` 15, `ci-states` **41**,
+  `check` 6, `reqlayer` 5, `rendertest` 11, `dedupe` 8.
+- Live probe of 20 URLs against the running server: every supported post resolves to a platform, an id and a
+  content type; unsupported/credential/transport states are distinct.
+
 ## 3.6.1 — 2026-11-30
 
 ### Fixed — share / short links (Instagram, TikTok, X, Facebook)

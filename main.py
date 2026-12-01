@@ -517,9 +517,10 @@ async def comments_support(request: Request, url: str = Query(..., min_length=4,
             target = info.get("url") or url
             resolved = target if info.get("resolved") else None
         except comments.ProviderError as exc:
-            return {"platform": comments.media_ref(url)["platform"], "supported": False,
-                    "status": exc.status, "reason": exc.reason, "required": [], "features": {},
-                    "content_type": "unknown", "content_label": None, "resolved_url": None}
+            # A short-link failure is classified exactly like any other: category + what the reader can do.
+            return {"platform": comments.media_ref(url)["platform"], "supported": False, **exc.as_dict(),
+                    "required": [], "features": {}, "content_type": "unknown", "content_label": None,
+                    "resolved_url": None}
     out = comments.support_for(target)
     out["resolved_url"] = resolved
     return out
@@ -593,7 +594,7 @@ async def comments_analytics(request: Request,
             target = short.get("url") or target
             resolved_url = target
         except comments.ProviderError as exc:
-            return JSONResponse({"ok": False, "status": exc.status, "reason": exc.reason,
+            return JSONResponse({"ok": False, **exc.as_dict(),
                                  "platform": comments.media_ref(target)["platform"], "support": None,
                                  "content_type": "unknown", "content_label": None, "retrieved": 0,
                                  "comments": [], "report": None, "resolved_url": None})

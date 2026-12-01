@@ -86,17 +86,27 @@ function renderUnavailable(res, { title } = {}) {
   // The headline names the actual situation: an expired link is not a missing credential, and neither is a
   // link we cannot read at all. Saying "needs credentials" for a dead link sends people to fix the wrong thing.
   const support = res.support || {};
-  const needs = support.status === 'needs_credentials';
-  const required = (support.required || []).map((r) => `<code>${esc(r)}</code>`).join(' ');
-  // Three genuinely different situations, each with its own honest closing line:
-  //   needs_credentials → what to configure, and that nothing was retrieved *yet*
-  //   unsupported_kind  → the type cannot be read at all; a token would not help, so we never ask for one
-  //   other             → the platform's own explanation
+  // The server classifies the failure (comments.py: ERRORS) and sends `status` + `fix`; the page only has to
+  // pick the wording. `fix` is what a person can actually do: retry, configure a credential, fix the URL, or
+  // nothing. That distinction is why an expired link no longer asks for a token.
   const kind = support.status || res.status || '';
-  const blocked = kind === 'unsupported_kind' || kind === 'excluded' || kind === 'unsupported';
+  const fix = res.fix || support.fix || { needs_credentials: 'credentials', invalid_credentials: 'credentials',
+    insufficient_permission: 'credentials', rate_limited: 'retry', network: 'retry', api_error: 'retry',
+    not_found: 'url', short_failed: 'url', invalid_url: 'url', id_missing: 'url', profile_link: 'url',
+  }[kind] || 'none';
+  const needs = fix === 'credentials';
+  const required = (support.required || []).map((r) => `<code>${esc(r)}</code>`).join(' ');
+  const blocked = fix === 'none' && !needs;
   const closing = needs ? t('ci.noRecordsNeeded') : (blocked ? t('ci.noRecordsBlocked') : t('ci.noRecordsNothing'));
-  const kindOf = { not_found: 'ci.deadTitle', network: 'ci.networkTitle', invalid: 'ci.badUrlTitle' }[kind];
-  const head = title || (needs ? t('ci.needsCredTitle') : kindOf ? t(kindOf) : t('ci.unsupportedTitle'));
+  const titles = {
+    not_found: 'ci.deadTitle', network: 'ci.networkTitle', invalid_url: 'ci.badUrlTitle',
+    short_failed: 'ci.shortFailedTitle', profile_link: 'ci.profileTitle', login_required: 'ci.loginTitle',
+    private_post: 'ci.privateTitle', id_missing: 'ci.idMissingTitle', rate_limited: 'ci.rateTitle',
+    api_error: 'ci.apiTitle', invalid_credentials: 'ci.badTokenTitle',
+    insufficient_permission: 'ci.scopeTitle', no_comments: 'ci.noCommentsTitle',
+    comments_inaccessible: 'ci.noCommentsApiTitle', needs_credentials: 'ci.needsCredTitle',
+  };
+  const head = title || (titles[kind] ? t(titles[kind]) : t('ci.unsupportedTitle'));
   $('#ciOut').innerHTML = `
     <div class="card ci-block ${needs ? 'ci-block-cred' : ''}">
       <div class="ci-block-ico">${icon(needs ? 'lock' : 'alert')}</div>

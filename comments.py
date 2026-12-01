@@ -21,7 +21,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import quote, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 import httpx
 
@@ -181,105 +181,175 @@ def _ig_cookie_header() -> str:
 
 # ---------------------------------------------------------------------------- errors
 
+# One canonical classification for every failure the pipeline can hit. Each entry carries:
+#   category → a stable machine code (the API's `status`), mapped 1:1 to one UI sentence
+#   fix      → "retry" | "credentials" | "url" | "none": what a person can actually do about it
+#   title    → the short headline the page shows
+# This is the single source of truth: the provider raises a category, the API echoes it, the UI translates it.
+# Nothing here is cosmetic — an expired link and a missing token have different fixes, so they must never share
+# one message.
+ERRORS: dict[str, dict[str, str]] = {
+    "invalid_url":       {"category": "invalid_url", "fix": "url",
+                          "title": "This is not a link MediaGrab can read",
+                          "say": "Paste the full link to a post, starting with https://."},
+    "short_failed":      {"category": "short_failed", "fix": "url",
+                          "title": "This short link could not be followed",
+                          "say": "The platform did not redirect it to a post. Open the post itself and paste its "
+                                 "full link instead."},
+    "not_found":         {"category": "not_found", "fix": "url",
+                          "title": "This post is unavailable",
+                          "say": "The link is invalid or has expired, or the post was deleted."},
+    "profile_link":      {"category": "profile_link", "fix": "url",
+                          "title": "That is a profile, not a post",
+                          "say": "A profile has no single comment list. Open one of its posts and paste that link."},
+    "login_required":    {"category": "login_required", "fix": "none",
+                          "title": "This post is not public",
+                          "say": "The platform shows a login screen for it, so its comments are not public. "
+                                 "MediaGrab does not sign in for you or bypass that wall."},
+    "private_post":      {"category": "private_post", "fix": "none",
+                          "title": "This post is private or restricted",
+                          "say": "Only its chosen audience can see it. No credential on this server changes that."},
+    "unsupported_kind":  {"category": "unsupported_kind", "fix": "none",
+                          "title": "This kind of post cannot be read",
+                          "say": "There is no permitted way to read comments for this type of link."},
+    "id_missing":        {"category": "id_missing", "fix": "url",
+                          "title": "The post id could not be read from this link",
+                          "say": "Paste the post's own address, or its Share link — not a profile or a search result."},
+    "needs_credentials": {"category": "needs_credentials", "fix": "credentials",
+                          "title": "This platform needs credentials",
+                          "say": "An administrator has to configure a token on the server for this platform."},
+    "invalid_credentials": {"category": "invalid_credentials", "fix": "credentials",
+                            "title": "The configured token was rejected",
+                            "say": "The token on the server is expired or wrong. Configure a fresh one."},
+    "insufficient_permission": {"category": "insufficient_permission", "fix": "credentials",
+                                "title": "The token lacks a permission",
+                                "say": "The token is valid but was not granted the scope this feature needs."},
+    "rate_limited":      {"category": "rate_limited", "fix": "retry",
+                          "title": "The platform rate limit was reached",
+                          "say": "Nothing is wrong with the post. Try again in a few minutes."},
+    "api_error":         {"category": "api_error", "fix": "retry",
+                          "title": "The platform returned an error",
+                          "say": "The platform failed to answer. Try again shortly."},
+    "network":           {"category": "network", "fix": "retry",
+                          "title": "The platform did not respond",
+                          "say": "The server could not reach the platform. Try again."},
+    "comments_inaccessible": {"category": "comments_inaccessible", "fix": "none",
+                              "title": "Comments are not available through the API",
+                              "say": "The platform's API does not expose comments for this content type."},
+    "no_comments":       {"category": "no_comments", "fix": "none",
+                          "title": "This post has no comments yet",
+                          "say": "The platform returned an empty comment list for it."},
+    "unsupported":       {"category": "unsupported", "fix": "none",
+                          "title": "Comment data is not available",
+                          "say": "Comment Intelligence doesn't cover this site. It supports Facebook, "
+                                 "Instagram, TikTok and X."},
+    "excluded":          {"category": "excluded", "fix": "none",
+                          "title": "YouTube is out of scope",
+                          "say": "Comment Intelligence covers Facebook, Instagram, TikTok and X. YouTube is "
+                                 "intentionally not part of this feature."},
+}
+
+
+def classify(status: str, reason: str = "") -> dict:
+    """The public shape of a failure: category, fix hint, headline and sentence."""
+    row = dict(ERRORS.get(status) or ERRORS["api_error"])
+    row["status"] = row.pop("category")
+    row["reason"] = reason or row["say"]
+    return row
+
+
 class ProviderError(Exception):
     """A provider could not return data. ``status`` is one of: needs_credentials, unsupported, rate_limited,
     network, api_error, not_found."""
 
-    def __init__(self, status: str, reason: str, *, retry_after: int | None = None, detail: str = "") -> None:
+    def __init__(self, status: str, reason: str, *, retry_after: int | None = None, detail: str = "",
+                 fix: str | None = None) -> None:
         super().__init__(reason)
         self.status = status
         self.reason = reason
         self.retry_after = retry_after
         self.detail = detail
+        self.fix = fix or (ERRORS.get(status) or {}).get("fix", "retry")
+
+    def as_dict(self) -> dict:
+        return {**classify(self.status, self.reason), "retry_after": self.retry_after}
 
 
 # ---------------------------------------------------------------------------- URL parsing
 
-_FB_ID = re.compile(r"(?:/videos/|/reel/|/watch/?\?v=|/video\.php\?v=|[?&]v=)(\d{6,})")
-_FB_SHARE = re.compile(r"/share/[a-z]/[A-Za-z0-9_-]+")
+#### URL shapes -> content type, one table per platform --------------------------------------------------
+# The old design had a single combined table and a shared "no id => profile" fallback. That is how one
+# platform's rules rejected another platform's valid link: a Facebook `/story.php` or `/permalink/` URL has its
+# id in the *query string*, and `x.com/<user>/status/<id>/photo/1` has a media index after the status id. Both
+# tripped the shared fallback and were reported as *profiles* — the exact "not a single post" error users saw.
+# Each platform is now resolved by its own function, and a shape we do not recognise says "unknown post link",
+# never "profile".
+_FB_STORY = re.compile(r"/stories/(\d{6,})")
+_IG_STORY = re.compile(r"/stories/([A-Za-z0-9_.]+)/(\d{6,})")
 _IG_CODE = re.compile(r"/(?:p|reel|reels|tv)/([A-Za-z0-9_-]{5,})")
 _TIKTOK_ID = re.compile(r"/(?:video|photo)/(\d{6,})")
 _X_ID = re.compile(r"/status(?:es)?/(\d{6,})")
-
-# --- content-type detection (3.6). The URL path is the only signal a server gets before fetching, so the
-# detection is deliberately narrow: a path segment we recognise maps to a type, everything else stays
-# "unknown" and is reported as such instead of being guessed.
-_FB_PATH_KINDS = (
-    (re.compile(r"/reel/(\d{6,})"), "reel"),
-    (re.compile(r"/videos/(\d{6,})"), "video"),
-    (re.compile(r"/watch/?\?v=(\d{6,})"), "video"),
-    (re.compile(r"/[?&]v=(\d{6,})"), "video"),
-    (re.compile(r"/video\.php\?v=(\d{6,})"), "video"),
-    (re.compile(r"/(?:photo|photos)(?:\.php)?[/?].*?(?:fbid=|/)(\d{6,})"), "photo"),
-    (re.compile(r"/media/set/\?set=(?:a\.)?(\d{6,})"), "album"),
-    (re.compile(r"/albums?/(\d{6,})"), "album"),
-    (re.compile(r"/groups/(?:\d+|[A-Za-z0-9_.\-]+)/(?:permalink|posts)/?([\d]*)"), "group_post"),
-    (re.compile(r"/permalink\.php\?story_fbid=(\d{6,})"), "page_post"),
-    (re.compile(r"/(\d{6,})/posts/(\d{6,})"), "page_post"),
-    (re.compile(r"/posts/(\d{6,})"), "page_post"),
-)
-_FB_STORY = re.compile(r"/stories/(\d{6,})")
-# Short share links: the id is opaque, the real target only appears after a redirect. These are NOT profiles.
-_SHORT_LINKS = (
-    re.compile(r"^/share/[a-z]/?$"),                 # facebook.com/share/p/<opaque>/ , /share/r/…
-    re.compile(r"^/(?:t|share)/[A-Za-z0-9_-]{4,}/?$"),   # tiktok.com/t/<code>, instagram.com/share/…
-    re.compile(r"^/[A-Za-z0-9_-]{4,}/?$"),            # fb.watch/<code>, t.co/<code>, vm.tiktok.com/<code>
-)
-_SHORT_HOSTS = {"fb.watch", "fb.me", "t.co", "vm.tiktok.com", "vt.tiktok.com", "bit.ly", "instagr.am"}
-_STORY_HOST_SHORT = re.compile(r"^(?:/r/|/reel/|/p/)?$")
-_IG_KIND = {"p": "photo", "reel": "reel", "reels": "reel", "tv": "video"}
-_IG_STORY = re.compile(r"/stories/([A-Za-z0-9_.]+)/(\d{6,})")
 _X_MEDIA = re.compile(r"/status(?:es)?/(\d{6,})/(photo|video)/(\d+)")
+_IG_KIND = {"p": "photo", "reel": "reel", "reels": "reel", "tv": "video"}
+_SHARE_CODE = re.compile(r"^[A-Za-z0-9_-]{3,}$")
 
 
-def needs_redirect(url: str) -> bool:
-    """True when the URL is a short/share link whose real target is only knowable after a redirect."""
-    parsed = urlparse(url)
-    host = (parsed.hostname or "").lower()
-    path = parsed.path or "/"
-    if host in ("vm.tiktok.com", "vt.tiktok.com"):
-        return True
-    if host in ("fb.watch", "t.co", "fb.me"):
-        return True
-    if "facebook.com" in host and re.match(r"^/share/", path):
-        return True
-    if "tiktok.com" in host and re.match(r"^/t/", path):
-        return True
-    if "instagram.com" in host and re.match(r"^/share/", path):
-        return True
-    return False
+def _full(url: str) -> str:
+    return f"{urlparse(url).path}?{urlparse(url).query}" if urlparse(url).query else urlparse(url).path
 
 
-def resolve_short_link(url: str) -> dict:
-    """Follow a platform short/share link to its canonical post URL.
+def _fb_resolve(parsed) -> dict | None:
+    """Facebook post shapes, in the order Meta itself documents them. Ids live in the path *and* the query."""
+    path, qs, full = parsed.path or "/", parsed.query, _full(parsed.geturl())
+    q = {k: v[0] for k, v in parse_qs(qs).items() if v}
 
-    The redirect is performed by the platform itself (`Location:` header) — we do not interpret the short code.
-    If it cannot be resolved, the caller says so; we never guess a post id from an opaque code.
-    """
-    key = f"short:{url}"
-    if (hit := cache.get(key)):
-        return hit
-    if not needs_redirect(url):
-        return {"ok": True, "url": url, "resolved": False}
-    try:
-        with _client() as c:
-            r = c.get(url, headers={"Accept": "text/html"})
-        final = str(r.url)
-    except httpx.HTTPError as exc:
-        raise ProviderError("network", "Could not follow this short link — the platform did not respond.",
-                            detail=str(exc)) from None
-    if r.status_code >= 400:
-        raise ProviderError("not_found", "This short link is invalid or has expired.")
-    ref = media_ref(final)
-    if not ref.get("id"):
-        raise ProviderError("unsupported_kind",
-                            "This short link does not point to a single post we can read comments for "
-                            "(it may open a profile, a login wall or an album). Open the post itself and "
-                            "paste its full link instead.")
-    out = {"ok": True, "url": final, "resolved": True, "ref": ref,
-           "notice": "Short link resolved to the post it points to."}
-    cache.set(key, out)
-    return out
+    if _FB_STORY.search(path):
+        return {"kind": "story", "content_type": "story"}
+    # /<page>/videos/<id>/, /watch/?v=<id>, /video.php?v=<id>, /reel/<id>, /<page>/reel/<id>
+    m = re.search(r"/videos/(\d{6,})", path) or re.search(r"/reel/(\d{6,})", path)
+    if m:
+        kind = "reel" if "/reel/" in path else "video"
+        return {"id": m.group(1), "kind": kind, "content_type": kind}
+    if re.match(r"^/watch/?$", path) and q.get("v", "").isdigit():
+        return {"id": q["v"], "kind": "video", "content_type": "video"}
+    if re.match(r"^/video\.php$", path) and q.get("v", "").isdigit():
+        return {"id": q["v"], "kind": "video", "content_type": "video"}
+    if "/reel/" in path and q.get("v", "").isdigit():          # /reel/?v=<id> variants
+        return {"id": q["v"], "kind": "reel", "content_type": "reel"}
+    # /photo/?fbid=<id>, /photo.php?fbid=<id>, /<page>/photos/<slug>/<id>/
+    if re.match(r"^/photos?(\.php)?/?$", path) and (q.get("fbid") or "").isdigit():
+        return {"id": q["fbid"], "kind": "photo", "content_type": "photo"}
+    m = re.search(r"/photos/(?:[^/]+/)?(\d{6,})", path)
+    if m:
+        return {"id": m.group(1), "kind": "photo", "content_type": "photo"}
+    # Albums and sets are collections: detected (so we can refuse honestly) but never a comment target.
+    if re.match(r"^/media/set/?$", path) and q.get("set"):
+        m = re.search(r"(\d{6,})", q["set"])
+        return {"id": m.group(1) if m else None, "kind": "album", "content_type": "album"}
+    m = re.search(r"/albums/(\d{6,})", path)
+    if m:
+        return {"id": m.group(1), "kind": "album", "content_type": "album"}
+    # Groups: /groups/<id|slug>/posts/<id>/, /groups/<id>/permalink/<id>/
+    if re.match(r"^/groups/[^/]+", path):
+        m = re.search(r"/(?:posts|permalink)/(\d{6,})", path)
+        return {"id": m.group(1) if m else None, "kind": "group_post", "content_type": "group_post"}
+    # story.php?story_fbid=<id> is a *post*, not a story — the name is misleading, the id is in the query.
+    if re.match(r"^/story\.php$", path) and (q.get("story_fbid") or "").isdigit():
+        return {"id": q["story_fbid"], "kind": "page_post", "content_type": "page_post"}
+    if re.match(r"^/permalink\.php$", path) and (q.get("story_fbid") or "").isdigit():
+        return {"id": q["story_fbid"], "kind": "page_post", "content_type": "page_post"}
+    # /<page>/posts/<id>/, /<page>/permalink/<id>/, /permalink/<id>/, and the legacy /posts/<id>/
+    m = (re.search(r"/(?:posts|permalink)/(\d{6,})", path)
+         or re.search(r"^/posts/(\d{6,})", path))
+    if m:
+        return {"id": m.group(1), "kind": "page_post", "content_type": "page_post"}
+    # Newer share/permalink forms that carry the id directly: /share/p/<id>/ is opaque, but /<page>/share/<id>/
+    # and "#<id>" fragments are not usable ids, so they stay unresolved rather than guessed.
+    if re.match(r"^/share/[a-z]/", path):
+        return {"kind": "share", "content_type": "unknown", "short": True}
+    if path.strip("/") and re.fullmatch(r"[\d]{6,}", path.strip("/").split("/")[0]):
+        return {"id": path.strip("/").split("/")[0], "kind": "page_post", "content_type": "page_post"}
+    return None
 
 
 def refine_content(ref: dict, info: dict | None) -> dict:
@@ -302,10 +372,8 @@ def refine_content(ref: dict, info: dict | None) -> dict:
         has_image = bool(info.get("ext") in ("jpg", "jpeg", "png", "webp")) or bool(info.get("thumbnails"))
         platform = ref.get("platform")
         if platform == "instagram":
-            if len(entries) > 1:
-                out["content_type"] = "carousel"
-            elif has_video:
-                out["content_type"] = "video" if ref.get("kind") != "reel" else "reel"
+            if has_video:
+                out["content_type"] = "video" if ref.get("kind") not in ("reel",) else "reel"
             elif ref.get("content_type") in ("unknown", "photo"):
                 out["content_type"] = "photo"
         elif platform == "twitter":
@@ -324,63 +392,155 @@ def refine_content(ref: dict, info: dict | None) -> dict:
     return out
 
 
-def media_ref(url: str) -> dict:
-    """Extract the platform + post identifier from a URL. ``None`` id means it cannot be resolved statically."""
-    platform = detect_platform(url)
-    path = urlparse(url).path
-    qs = urlparse(url).query
-    out = {"platform": platform, "id": None, "kind": "post", "content_type": "unknown",
-           "content_label": None, "profile": None, "media_index": None}
-    if platform == "facebook":
-        if _FB_STORY.search(path):
-            out.update(kind="story", content_type="story")
-        elif _FB_SHARE.search(path):
-            out["kind"] = "share"      # needs a redirect resolve; done at retrieval time
-            out["short_link"] = True
-        else:
-            for rx, kind in _FB_PATH_KINDS:
-                m = rx.search(url if "?" in rx.pattern else path)
-                if m:
-                    out.update(id=m.group(m.lastindex), kind=kind, content_type=kind)
-                    break
-            else:
-                out["kind"] = "unknown"
-    elif platform == "instagram":
-        story = _IG_STORY.search(path)
-        m = _IG_CODE.search(path)
-        if story:
-            out.update(kind="story", content_type="story")
-        elif m:
-            kind = _IG_KIND.get(m.group(0).split("/")[1], "photo")
-            out.update(id=m.group(1), kind=kind, content_type=kind)
-    elif platform == "tiktok":
-        m = _TIKTOK_ID.search(path)
-        if m:
-            # /video/ and /photo/ are different post types on TikTok; keep them apart.
-            kind = "photo" if "/photo/" in path else "video"
-            out.update(id=m.group(1), kind=kind, content_type=kind)
-    elif platform == "twitter":
+def _ig_resolve(parsed) -> dict | None:
+    path = parsed.path or "/"
+    m = _IG_STORY.search(path)
+    if m:
+        return {"kind": "story", "content_type": "story", "id": m.group(2)}
+    m = _IG_CODE.search(path)
+    if m:
+        kind = _IG_KIND.get(m.group(0).split("/")[1], "photo")
+        return {"id": m.group(1), "kind": kind, "content_type": kind}
+    if re.match(r"^/share/", path):
+        return {"kind": "share", "content_type": "unknown", "short": True}
+    return None
+
+
+def _tiktok_resolve(parsed) -> dict | None:
+    path = parsed.path or "/"
+    m = _TIKTOK_ID.search(path)
+    if m:
+        kind = "photo" if "/photo/" in path else "video"
+        return {"id": m.group(1), "kind": kind, "content_type": kind}
+    if re.match(r"^/t/", path) or (parsed.hostname or "").lower() in ("vm.tiktok.com", "vt.tiktok.com"):
+        return {"kind": "share", "content_type": "unknown", "short": True}
+    return None
+
+
+def _x_resolve(parsed) -> dict | None:
+    path = parsed.path or "/"
+    m = _X_ID.search(path)
+    if m:
         media = _X_MEDIA.search(path)
-        m = _X_ID.search(path)
-        if m:
-            out.update(id=m.group(1), kind="post", content_type="text_post")
-            if media:
-                out.update(content_type=f"{media.group(2)}_post", media_index=int(media.group(3)))
+        out = {"id": m.group(1), "kind": "post", "content_type": "text_post"}
+        if media:
+            out.update(content_type=f"{media.group(2)}_post", media_index=int(media.group(3)))
+        return out
+    if re.fullmatch(r"/[A-Za-z0-9_]{1,20}", path) and (parsed.hostname or "").lower() in ("t.co", "bit.ly"):
+        return {"kind": "share", "content_type": "unknown", "short": True}
+    return None
+
+
+_RESOLVERS = {"facebook": _fb_resolve, "instagram": _ig_resolve, "tiktok": _tiktok_resolve,
+              "twitter": _x_resolve}
+
+# Hosts whose whole purpose is a redirect. A path of any shape there is a pointer, never a post address.
+_SHORT_HOSTS = {"fb.watch", "fb.me", "t.co", "bit.ly", "instagr.am", "vm.tiktok.com", "vt.tiktok.com"}
+# Reserved first path segments: a link whose first segment is one of these is not a person's profile.
+_RESERVED = {"p", "reel", "reels", "tv", "watch", "video", "videos", "share", "photo", "photos", "media",
+             "albums", "album", "permalink", "permalink.php", "story.php", "story", "stories", "status",
+             "statuses", "i", "www", "m", "mobile", "pages", "profile.php", "explore", "groups", "t", "events",
+             "marketplace", "gaming", "reels", "hashtag", "about", "privacy", "legal", "help", "login", "sharer"}
+
+
+def needs_redirect(url: str) -> bool:
+    """True when the real target is only knowable after the platform redirects (short/share links)."""
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    path = parsed.path or "/"
+    if host in _SHORT_HOSTS:
+        return True
+    platform = detect_platform(url)
+    if platform == "facebook" and re.match(r"^/share/", path):
+        return True
+    if platform == "instagram" and re.match(r"^/share/", path):
+        return True
+    if platform == "tiktok" and (re.match(r"^/t/", path) or host.startswith(("vm.", "vt."))):
+        return True
+    if platform == "twitter" and host == "t.co":
+        return True
+    return False
+
+
+def _looks_like_profile(parsed, platform: str) -> str | None:
+    """The handle when the link is a profile page, else None. Used only to *offer* profile posts."""
+    path = parsed.path or "/"
+    segments = [seg for seg in path.split("/") if seg]
+    if not segments:
+        return None
+    if platform == "facebook" and "profile.php" in path:
+        return None
+    first = segments[0]
+    if first.lower() in _RESERVED or first.isdigit():
+        return None
+    if platform == "tiktok":
+        if not first.startswith("@"):
+            return None                  # tiktok.com/@handle is the only profile shape
+        return first.lstrip("@")
+    if platform == "instagram" and first in ("accounts", "direct", "Developer", "challenge"):
+        return None
+    return first
+
+
+def media_ref(url: str) -> dict:
+    """Extract platform + post id + content type, using that platform's own resolver only."""
+    platform = detect_platform(url)
+    parsed = urlparse(url)
+    out = {"platform": platform, "id": None, "kind": "unknown", "content_type": "unknown",
+           "content_label": None, "profile": None, "media_index": None}
+    hit = (_RESOLVERS.get(platform) or (lambda _p: None))(parsed)
+    if hit:
+        out.update({k: v for k, v in hit.items() if k != "short"})
+        if hit.get("short"):
+            out.update(kind="share", short_link=True)
     if needs_redirect(url):
-        # A short/share link is a pointer to a post, never a person. Mark it so nothing offers "profile posts".
-        out.update(kind="share", profile=None)
-        out["short_link"] = True
-    elif not out["id"] and out["kind"] in ("post", "unknown") and platform in ("facebook", "instagram", "tiktok", "twitter"):
-        # No post id → this is a profile link. Record the handle so the caller can say what it can do,
-        # instead of mislabelling it as a broken post link.
-        segments = [seg for seg in path.split("/") if seg]
-        reserved = {"p", "reel", "reels", "tv", "watch", "video", "videos", "share", "photo", "photos",
-                    "status", "statuses", "i", "www", "m", "pages", "profile.php", "explore", "stories"}
-        handle = next((seg for seg in segments if seg not in reserved and not seg.isdigit()), None)
-        if platform == "facebook" and "profile.php" in path:
-            handle = None
+        out.update(kind="share", profile=None, short_link=True)
+        if out["content_type"] == "unknown":
+            out["media_index"] = None
+    elif not out.get("id") and out["kind"] in ("unknown", "post") and platform in PROVIDERS_ALL:
+        handle = _looks_like_profile(parsed, platform)
         if handle:
-            out.update(kind="profile", profile=handle)
+            out.update(kind="profile", profile=handle, content_type="profile")
+    return out
+
+
+PROVIDERS_ALL = ("facebook", "instagram", "tiktok", "twitter", "youtube")
+
+
+def resolve_short_link(url: str) -> dict:
+    """Follow a platform short/share link to its canonical post URL.
+
+    The redirect is performed by the platform itself (`Location:` header) — we do not interpret the short code.
+    If it cannot be resolved, the caller says so; we never guess a post id from an opaque code.
+    """
+    key = f"short:{url}"
+    if (hit := cache.get(key)):
+        return hit
+    if not needs_redirect(url):
+        return {"ok": True, "url": url, "resolved": False}
+    try:
+        with _client() as c:
+            r = c.get(url, headers={"Accept": "text/html"})
+        final = str(r.url)
+    except httpx.HTTPError as exc:
+        raise ProviderError("network", "Could not follow this short link — the platform did not respond.",
+                            detail=str(exc)) from None
+    if r.status_code >= 400:
+        raise ProviderError("not_found", "This short link is invalid or has expired.")
+    if "login" in urlparse(final).path or "checkpoint" in urlparse(final).path:
+        raise ProviderError("login_required",
+                            "This link opens a login screen, so the post behind it is not public. Open the post "
+                            "itself in a browser where you are signed in and paste its full link.")
+    ref = media_ref(final)
+    if not ref.get("id"):
+        # A redirect may land on the canonical page with the id still in a query parameter, or on a profile.
+        raise ProviderError("unsupported_kind",
+                            "This short link does not point to a single post we can read comments for "
+                            "(it may open a profile, a login wall or an album). Open the post itself and "
+                            "paste its full link instead.")
+    out = {"ok": True, "url": final, "resolved": True, "ref": ref,
+           "notice": "Short link resolved to the post it points to."}
+    cache.set(key, out)
     return out
 
 
@@ -506,14 +666,20 @@ def _api_error(status_code: int, payload: Any, *, platform: str) -> ProviderErro
         msg = str(err.get("message") or "")
     elif isinstance(err, str):
         msg = err
+    low = msg.lower()
     if status_code in (401, 403):
-        if "permission" in msg.lower() or "scope" in msg.lower():
-            return ProviderError("needs_credentials",
+        if "permission" in low or "scope" in low or "not authorized" in low:
+            return ProviderError("insufficient_permission",
                                  f"The {platform} token is missing a permission this feature needs: {msg}",
                                  detail=msg)
-        return ProviderError("needs_credentials",
+        if platform.lower().startswith("x") and ("usage-capped" in low or "rate" in low):
+            return ProviderError("rate_limited", f"{platform} rate limit reached — try again later.", detail=msg)
+        return ProviderError("invalid_credentials",
                              f"{platform} rejected the configured token ({status_code}). Check that it is valid "
                              f"and has not expired.", detail=msg)
+    if status_code == 400 and ("private" in low or "not visible" in low or "cannot be viewed" in low):
+        return ProviderError("private_post",
+                             f"{platform} reports that this post is private or restricted: {msg}", detail=msg)
     if status_code == 429:
         return ProviderError("rate_limited", f"{platform} rate limit reached — try again in a few minutes.",
                              detail=msg)
@@ -982,8 +1148,7 @@ def _empty(ref: dict, cap: Capability, *, cursor: str | None) -> dict:
         "next_cursor": None,
         "has_more": False,
         "support": cap.as_dict(),
-        "status": cap.status,
-        "reason": cap.reason,
+        **classify(cap.status, cap.reason),
         "source": None,
         "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
@@ -1153,14 +1318,12 @@ def support_for(url: str) -> dict:
     platform = ref["platform"]
     content = content_support(ref)
     if platform == "youtube":
-        return {"platform": "youtube", "supported": False, "status": "excluded",
-                "reason": "Comment Intelligence covers Facebook, Instagram, TikTok and X. YouTube is out of scope "
-                          "for this feature.", "required": [], "features": _all_features(False),
+        return {"platform": "youtube", "supported": False,
+                **classify("excluded"), "required": [], "features": _all_features(False),
                 "media_id": ref.get("id")}
     if platform not in PROVIDERS:
-        return {"platform": platform, "supported": False, "status": "unsupported",
-                "reason": "Comment Intelligence doesn't cover this site. It supports Facebook, Instagram, TikTok "
-                          "and X.", "required": [], "features": _all_features(False), "media_id": None}
+        return {"platform": platform, "supported": False, **classify("unsupported"),
+                "required": [], "features": _all_features(False), "media_id": None}
     # A content type with no permitted retrieval path is decided here, before any credential check: paying
     # for a token would not make a group post or a story readable.
     if ref.get("kind") != "profile" and not content["eligible"]:
@@ -1172,6 +1335,9 @@ def support_for(url: str) -> dict:
         out = cap.as_dict()
         if cap.supported and content.get("requires") and not all(os.getenv(v) for v in content["requires"]):
             pass  # credentials are already reported by the platform capability above
+    if not out.get("supported"):
+        out.update({k: v for k, v in classify(out.get("status") or "unsupported", out.get("reason") or "").items()
+                    if k != "reason"})
     out.update(platform=platform, media_id=ref.get("id"), kind=ref.get("kind"),
                content_type=content["content_type"], content_label=content["label"],
                content_eligible=content["eligible"], content_why=content["why"])
@@ -1189,9 +1355,17 @@ def fetch(url: str, *, cursor: str | None = None, limit: int = 25, refresh: bool
     content = content_support(ref)
     if (ref["platform"] in PROVIDERS and ref["kind"] != "profile" and not content["eligible"]):
         return {"ok": False, "platform": ref["platform"], "comments": [], "retrieved": 0,
-                "status": "unsupported_kind", "reason": content["why"],
+                **classify("unsupported_kind", content["why"]),
                 "support": support_for(url), "platform_total": None, "has_more": False,
                 "next_cursor": None, **_content_block(ref)}
+    if ref["kind"] == "profile" and ref["platform"] in PROVIDERS:
+        return {"ok": False, "platform": ref["platform"], "comments": [], "retrieved": 0,
+                **classify("profile_link",
+                           f"This is the profile @{ref['profile']}, not a single post. Open one of its posts and "
+                           f"paste that link." if ref.get("profile") else
+                           "This link points to a profile, not a single post."),
+                "support": support_for(url), "platform_total": None, "has_more": False, "next_cursor": None,
+                **_content_block(ref)}
     provider = PROVIDERS.get(ref["platform"])
     if provider is None:
         if ref["platform"] == "youtube":
