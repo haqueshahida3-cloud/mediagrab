@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.8.1 — 2026-11-30
+
+### Removed — Comment Intelligence from the dashboard menu
+Owner request: *"Comment intelligence feature ta dashboard menu theke remove please koren."*
+
+- The **Comment Intelligence** entry is gone from the sidebar (Tools group), so nothing links to it from any
+  page, the `/app` shell, the landing page or `/tools`.
+- The page is no longer routed or included in `sitemap.xml`. `/comments` now **301s to `/tools?tool=image`**, so
+  an existing bookmark or a shared link lands somewhere useful instead of hitting a 404.
+- The backend API (`/api/comments/*`) and its tests are kept intact — the menu entry is what was removed, and
+  restoring it is a one-line change in `_nav.html` plus the `pages.py` route if it is wanted again.
+
+The "View Comments" button in the download result panel is untouched; it is not part of the menu.
+
+### Tests
+**391 pass.** The two tests that asserted the page's content now assert its absence: no `/comments` link in the
+shell, no "Comment Intelligence" string, no sitemap entry, and a redirect from the old URL.
+
 ## 3.8.0 — 2026-11-30
 
 ### Fixed — the panel promised comments a credential could not deliver

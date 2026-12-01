@@ -57,14 +57,6 @@ PAGES: dict[str, dict] = {
                "carousels, albums, TikTok photo mode, playlists and more."),
         "bn": ("সমর্থিত প্ল্যাটফর্ম | MediaGrab", "কোন প্ল্যাটফর্ম থেকে কী ডাউনলোড করা যায় — ভিডিও, শর্টস, রিলস, ছবি, "
                "ক্যারোসেল, অ্যালবাম ও আরও অনেক কিছু।")}},
-    "comments": {"path": "/comments", "prio": "0.8", "meta": {
-        "en": ("Comment Intelligence — sentiment, top comments & timeline for Facebook, Instagram, TikTok & X | MediaGrab",
-               "Analyse the comments of a public Facebook, Instagram, TikTok or X post: top comments by real "
-               "engagement, estimated sentiment, emoji frequency, activity timeline and reply breakdown. Only "
-               "comments the platform actually exposes are analysed, and every gap is labelled."),
-        "bn": ("কমেন্ট ইন্টেলিজেন্স — Facebook, Instagram, TikTok ও X-এর মন্তব্য বিশ্লেষণ | MediaGrab",
-               "পাবলিক পোস্টের মন্তব্য বিশ্লেষণ করুন — শীর্ষ মন্তব্য, আনুমানিক সেন্টিমেন্ট, ইমোজি, টাইমলাইন ও "
-               "রিপ্লাই। শুধু প্ল্যাটফর্ম যে মন্তব্য দেয় সেগুলোই বিশ্লেষণ করা হয়।")}},
     "how-to-use": {"path": "/how-to-use", "prio": "0.8", "meta": {
         "en": ("How to Use MediaGrab — Download Videos & Photos in 3 Steps",
                "Step-by-step guide: copy a link, paste it into MediaGrab and choose a genuine quality, MP3 or photos."),
@@ -206,9 +198,12 @@ async def tools_page(request: Request):
     return render(request, "tools.html", "tools")
 
 
+# `/comments` (Comment Intelligence) is gone: the page was removed with its nav entry, because the four
+# platforms' APIs could not serve a third-party post's comments, so it only ever showed a limitation notice.
+# The URL is kept as a redirect so existing bookmarks and shared links land somewhere useful instead of a 404.
 @router.get("/comments")
-async def comments_page(request: Request):
-    return render(request, "comments.html", "comments")
+async def comments_redirect():
+    return RedirectResponse("/tools?tool=image", status_code=301)
 
 
 for _key in ("platforms", "how-to-use", "faq", "about", "contact", "privacy", "terms", "dmca", "api-docs"):
