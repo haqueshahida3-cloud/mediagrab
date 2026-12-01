@@ -85,7 +85,8 @@ MANIFEST = {
  "landing.css": "static/landing/landing.css",
  "comments.html": "templates/comments.html",
  "comments.js": "static/js/comments.js",
- "comments-i18n.js": "static/js/comments-i18n.js"
+ "comments-i18n.js": "static/js/comments-i18n.js",
+ "comments-viewer.js": "static/js/comments-viewer.js"
 }
 
 OPTIONAL_ASSETS = ["static/js/mediagrab-ux-upgrade.js", "static/js/dashboard-addon.js",

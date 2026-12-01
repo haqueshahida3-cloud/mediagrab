@@ -215,6 +215,17 @@ class CommentsRequest(BaseModel):
     refresh: bool = False
 
 
+class CommentRepliesRequest(BaseModel):
+    url: str = Field(..., min_length=4, max_length=2048)
+    comment_id: str = Field(..., min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_\-.]+$")
+    limit: int = Field(25, ge=1, le=100)
+    refresh: bool = False
+
+
+class ProfilePostsRequest(BaseModel):
+    url: str = Field(..., min_length=4, max_length=2048)
+
+
 class SubtitleRequest(BaseModel):
     url: str = Field(..., min_length=4, max_length=4096)
     lang: str = Field(..., min_length=1, max_length=24, pattern=r"^[A-Za-z0-9_\-]+$")
@@ -493,6 +504,23 @@ async def comments_page(body: CommentsRequest, request: Request):
         lambda: comments.fetch(url, cursor=body.cursor, limit=body.limit, refresh=body.refresh))
 
 
+@app.post("/api/comments/replies", tags=["comments"])
+async def comment_replies(body: CommentRepliesRequest, request: Request):
+    """Replies to one comment (one level down) — the result-panel viewer's "expand replies"."""
+    limiter.enforce(f"cm:{client_ip(request)}", settings.rate_limit_info)
+    url = await run_in_threadpool(validate_public_url, body.url)
+    return await run_in_threadpool(
+        lambda: comments.fetch_comment_replies(url, body.comment_id, limit=body.limit, refresh=body.refresh))
+
+
+@app.post("/api/comments/profile", tags=["comments"])
+async def profile_posts(body: ProfilePostsRequest, request: Request):
+    """A profile link → the posts whose comments this server may read. Never scrapes the profile page."""
+    limiter.enforce(f"cm:{client_ip(request)}", settings.rate_limit_info)
+    url = await run_in_threadpool(validate_public_url, body.url)
+    return await run_in_threadpool(lambda: comments.resolve_profile(url))
+
+
 @app.get("/api/comments/analytics", tags=["comments"])
 async def comments_analytics(request: Request,
                              url: str = Query(..., min_length=4, max_length=2048),
@@ -502,6 +530,11 @@ async def comments_analytics(request: Request,
     """The seven-feature report over the comments that were actually retrieved."""
     limiter.enforce(f"cm:{client_ip(request)}", settings.rate_limit_info)
     target = await run_in_threadpool(validate_public_url, url)
+    if comments.media_ref(target)["kind"] == "profile":
+        # A profile has no single comment list — list its readable posts instead of pretending it failed.
+        profile = await run_in_threadpool(lambda: comments.resolve_profile(target))
+        return JSONResponse({**profile, "report": None, "comments": [], "retrieved": 0,
+                             "platform_total": None}, status_code=200)
     payload = await run_in_threadpool(
         lambda: comments.fetch_all(target, limit=settings.comments_page_size,
                                    max_pages=settings.comments_max_pages, refresh=refresh))

@@ -1,0 +1,307 @@
+"""Tests for the Comment Viewer: per-post replies, profile resolution, and profile-link handling.
+
+Like test_comments.py, these drive the provider boundary with recorded payloads — this environment has no
+egress to a platform API and no accounts, so a live round-trip cannot be claimed. What is asserted here is
+exactly what the viewer's four endpoints will do with a given platform answer.
+"""
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app import comments
+from app.config import settings
+from app.main import app
+from test_comments import FB_PAGE, URIS, _mock_client, _default_handler
+
+FB_URL = URIS["facebook"]
+
+
+@pytest.fixture()
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture(autouse=True)
+def _clean(monkeypatch):
+    for var in ("META_ACCESS_TOKEN", "FACEBOOK_ACCESS_TOKEN", "INSTAGRAM_ACCESS_TOKEN",
+                "TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "X_BEARER_TOKEN", "TWITTER_BEARER_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(comments, "_ig_cookie_header", lambda: "")
+    comments.cache.clear()
+    yield
+    comments.cache.clear()
+
+
+# ------------------------------------------------------------------ the fields the viewer displays
+def test_every_displayed_field_has_a_source(monkeypatch):
+    """username, text, avatar, timestamp, likes, replies, verified and profile link each come from the payload."""
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    _mock_client(monkeypatch, FB_PAGE)
+    out = comments.fetch(FB_URL)
+    c = out["comments"][0]
+    assert c["author"] == "Ana"                                  # username/name
+    assert c["text"].startswith("Absolutely love this")           # text
+    assert c["avatar"].endswith("a.jpg")                          # profile picture
+    assert c["created_at"] == "2026-11-18T09:12:00+0000"          # timestamp
+    assert c["likes"] == 42                                       # likes
+    assert c["replies"] == 3                                      # reply count
+    assert c["verified"] is None                                  # Facebook does not send it → absent
+    # Facebook ids in the fixture are app-scoped strings ("u1"); a real numeric id → profile link, and an
+    # unlinkable id must stay unlinked rather than produce a guessed URL.
+    assert c["profile_url"] is None
+    assert c["permalink"] == "https://facebook.com/1001"          # comment permalink
+
+
+def test_profile_links_are_platform_correct(monkeypatch):
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    _mock_client(monkeypatch, {"data": [{"id": "1", "message": "hi", "from": {"id": "77", "name": "A"}},
+                                        {"id": "2", "message": "page only", "from": {"name": "No Id Page"}}],
+                               "paging": {}})
+    rows = comments.fetch(FB_URL)["comments"]
+    assert rows[0]["profile_url"] == "https://www.facebook.com/77"      # numeric id → canonical profile
+    assert rows[1]["profile_url"] is None, "no id → no link, rather than a guessed one"
+
+
+def test_instagram_and_tiktok_and_x_profile_links(monkeypatch):
+    monkeypatch.setenv("INSTAGRAM_ACCESS_TOKEN", "ig")
+    monkeypatch.setattr(comments, "_ig_cookie_header", lambda: "sessionid=abc")
+    _mock_client(monkeypatch, {"data": [{"id": "1", "text": "hi", "from": {"username": "nasa"}}]})
+    assert comments.fetch(URIS["instagram"])["comments"][0]["profile_url"] == "https://www.instagram.com/nasa/"
+
+    monkeypatch.setenv("TIKTOK_CLIENT_KEY", "k")
+    monkeypatch.setenv("TIKTOK_CLIENT_SECRET", "s")
+
+    def tt_handler(request):
+        if "oauth/token" in str(request.url):
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 3600}, request=request)
+        return httpx.Response(200, json={"data": {"comments": [{"id": "1", "text": "x", "username": "ana"}],
+                                                 "has_more": False}}, request=request)
+    _mock_client(monkeypatch, None, handler=tt_handler)
+    assert comments.fetch(URIS["tiktok"])["comments"][0]["profile_url"] == "https://www.tiktok.com/@ana"
+
+    monkeypatch.setenv("X_BEARER_TOKEN", "x")
+    _mock_client(monkeypatch, {"data": [{"id": "9", "text": "r", "author_id": "u1"}],
+                               "includes": {"users": [{"id": "u1", "name": "Ana", "username": "ana"}]},
+                               "meta": {}})
+    assert comments.fetch(URIS["twitter"])["comments"][0]["profile_url"] == "https://x.com/ana"
+
+
+# ------------------------------------------------------------------ expand replies
+def test_facebook_replies_for_one_comment(monkeypatch):
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    payload = {"data": [{"id": "2001", "message": "a reply", "created_time": "2026-11-20T10:00:00+0000",
+                         "like_count": 2, "from": {"id": "u9", "name": "Rep"},
+                         "parent": {"id": "1001"}}],
+               "paging": {"cursors": {"after": "R2"}, "next": "x"}}
+    seen = _mock_client(monkeypatch, payload)
+    out = comments.fetch_comment_replies(FB_URL, "1001")
+    assert out["ok"] is True and out["retrieved"] == 1
+    r = out["replies"][0]
+    assert r["text"] == "a reply" and r["is_reply"] is True and r["parent_id"] == "1001"
+    assert r["profile_url"] is None, "non-numeric id must not become a guessed profile URL"
+    assert out["has_more"] is True and out["next_cursor"] == "R2"
+    assert "/1001/comments" in seen["url"], "replies must be requested for the comment, not the post"
+
+
+def test_instagram_replies_use_the_replies_edge(monkeypatch):
+    monkeypatch.setenv("INSTAGRAM_ACCESS_TOKEN", "ig")
+    monkeypatch.setattr(comments, "_ig_cookie_header", lambda: "sessionid=abc")
+    seen = _mock_client(monkeypatch, {"data": [{"id": "r1", "text": "reply", "from": {"username": "bo"}}]})
+    out = comments.fetch_comment_replies(URIS["instagram"], "ig1")
+    assert out["ok"] is True and out["replies"][0]["is_reply"] is True
+    assert "/ig1/replies" in seen["url"]
+
+
+@pytest.mark.parametrize("platform,expected", [("twitter", "unsupported"), ("tiktok", "unsupported")])
+def test_replies_that_a_platform_cannot_serve_are_explained(platform, expected, monkeypatch):
+    """X returns a flat list and TikTok has no per-comment edge — say so instead of showing nothing."""
+    if platform == "tiktok":
+        monkeypatch.setenv("TIKTOK_CLIENT_KEY", "k")
+        monkeypatch.setenv("TIKTOK_CLIENT_SECRET", "s")
+    monkeypatch.setenv("X_BEARER_TOKEN", "x")
+    out = comments.fetch_comment_replies(URIS[platform], "1")
+    assert out["ok"] is False and out["status"] == expected
+    assert out["reason"] and out["replies"] == []
+
+
+def test_replies_need_credentials(monkeypatch):
+    out = comments.fetch_comment_replies(FB_URL, "1001")
+    assert out["ok"] is False and out["status"] == "needs_credentials"
+
+
+def test_reply_records_are_capped(monkeypatch):
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    rows = [{"id": str(i), "message": "r", "from": {"name": "x"}} for i in range(120)]
+    _mock_client(monkeypatch, {"data": rows, "paging": {}})
+    out = comments.fetch_comment_replies(FB_URL, "1001", limit=100)
+    assert out["retrieved"] == comments._META_REPLY_CAP
+
+
+# ------------------------------------------------------------------ profile links
+@pytest.mark.parametrize("url,kind", [
+    ("https://www.facebook.com/zuck/", "profile"),
+    ("https://www.instagram.com/nasa/", "profile"),
+    ("https://x.com/someone", "profile"),
+    ("https://www.tiktok.com/@someone", "profile"),
+    ("https://www.facebook.com/watch/?v=1234567890123456", "video"),
+    ("https://www.facebook.com/share/r/AbCdEf123/", "share"),
+])
+def test_profile_vs_post_detection(url, kind):
+    assert comments.media_ref(url)["kind"] == kind
+
+
+def test_profile_posts_are_listed_from_the_graph(monkeypatch):
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    payload = {"data": [{"id": "p1", "message": "post one", "created_time": "2026-11-01T10:00:00+0000",
+                         "permalink_url": "https://facebook.com/p1",
+                         "comments": {"summary": {"total_count": 12}}}]}
+    _mock_client(monkeypatch, payload)
+    out = comments.resolve_profile("https://www.facebook.com/zuck/")
+    assert out["ok"] is True and out["retrieved"] == 1
+    assert out["posts"][0]["comments"] == 12
+    assert out["posts"][0]["permalink"] == "https://facebook.com/p1"
+
+
+def test_x_profile_has_no_permitted_route(monkeypatch):
+    monkeypatch.setenv("X_BEARER_TOKEN", "x")
+    out = comments.resolve_profile("https://x.com/someone")
+    assert out["ok"] is False and out["status"] == "unsupported" and "paid" in out["reason"].lower()
+
+
+def test_profile_needs_credentials(monkeypatch):
+    out = comments.resolve_profile("https://www.facebook.com/zuck/")
+    assert out["ok"] is False and out["status"] == "needs_credentials"
+
+
+# ------------------------------------------------------------------ endpoints
+def test_replies_endpoint_round_trip(client, monkeypatch):
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    _mock_client(monkeypatch, {"data": [{"id": "9", "message": "r", "from": {"name": "A"}}], "paging": {}})
+    r = client.post("/api/comments/replies", json={"url": FB_URL, "comment_id": "1001"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ok"] is True and body["retrieved"] == 1
+    assert "tok" not in r.text
+
+
+def test_replies_endpoint_validates_the_comment_id(client):
+    assert client.post("/api/comments/replies", json={"url": FB_URL, "comment_id": "../../etc"}).status_code == 422
+    assert client.post("/api/comments/replies", json={"url": FB_URL, "comment_id": "a b"}).status_code == 422
+
+
+def test_profile_endpoint_round_trip(client, monkeypatch):
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    _mock_client(monkeypatch, {"data": [{"id": "p1", "message": "x", "permalink_url": "https://f/p1"}]})
+    r = client.post("/api/comments/profile", json={"url": "https://www.facebook.com/zuck/"})
+    assert r.status_code == 200 and r.json()["posts"][0]["id"] == "p1"
+
+
+def test_analytics_on_a_profile_url_lists_posts_instead_of_failing(client, monkeypatch):
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    _mock_client(monkeypatch, {"data": [{"id": "p1", "message": "x", "permalink_url": "https://f/p1"}]})
+    r = client.get("/api/comments/analytics", params={"url": "https://www.facebook.com/zuck/"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ok"] is True and body["posts"][0]["id"] == "p1" and body["report"] is None
+
+
+def test_youtube_is_still_refused_by_every_new_endpoint(client):
+    assert client.post("/api/comments/replies",
+                       json={"url": URIS["youtube"], "comment_id": "1"}).json()["status"] == "unsupported"
+    assert client.post("/api/comments/profile", json={"url": URIS["youtube"]}).json()["status"] == "excluded"
+    r = client.get("/api/comments/analytics", params={"url": URIS["youtube"]})
+    assert r.json()["ok"] is False and r.json()["status"] == "excluded"
+
+
+def test_download_flow_is_untouched(client):
+    """The viewer is additive: the pages and the download API still behave."""
+    assert client.get("/app").status_code == 200
+    assert client.get("/api/health").json()["status"] == "ok"
+    assert "comments-viewer.js" in client.get("/app").text
+
+
+# ------------------------------------------------------------------ per-platform, end to end
+def _platform_handler(payloads):
+    """One handler serving different bodies per endpoint (TikTok needs token + list; Graph needs one call)."""
+    def handler(request):
+        url = str(request.url)
+        for needle, body in payloads.items():
+            if needle in url:
+                return httpx.Response(200, json=body, request=request)
+        return httpx.Response(404, json={"error": {"message": "unexpected"}}, request=request)
+    return handler
+
+
+FB_BODY = {"data": [{"id": "1", "message": "first 🔥", "created_time": "2026-11-20T10:00:00+0000",
+                     "like_count": 9, "comment_count": 2, "from": {"id": "100001", "name": "Ana",
+                     "picture": {"data": {"url": "https://cdn/a.jpg"}}},
+                     "permalink_url": "https://fb/1"}], "paging": {}, "summary": {"total_count": 40}}
+IG_BODY = {"data": [{"id": "ig1", "text": "nice 📸", "timestamp": "2026-11-20T08:00:00+0000", "like_count": 4,
+                     "from": {"id": "9", "username": "nasa", "profile_picture_url": "https://cdn/i.jpg"},
+                     "permalink": "https://ig/p/ig1", "replies": {"data": []}}], "paging": {}}
+TT_BODIES = {"oauth/token": {"access_token": "t", "expires_in": 3600},
+             "research/video/comment/list": {"data": {"comments": [
+                 {"id": "t1", "text": "tiktok comment", "create_time": 1700000000, "like_count": 3,
+                  "reply_count": 1, "username": "ana", "display_name": "Ana"}], "has_more": False}}}
+X_BODY = {"data": [{"id": "9", "text": "x reply", "author_id": "u1", "created_at": "2026-11-21T10:00:00.000Z",
+                    "public_metrics": {"like_count": 5, "reply_count": 0}}],
+          "includes": {"users": [{"id": "u1", "name": "Ana", "username": "ana",
+                                  "profile_image_url": "https://pbs/a.jpg", "verified": True}]},
+          "meta": {"result_count": 1}}
+
+PLATFORM_CASES = [
+    ("facebook", "META_ACCESS_TOKEN", FB_BODY, {"author": "Ana", "avatar": "https://cdn/a.jpg",
+                                                "likes": 9, "replies": 2, "profile": "https://www.facebook.com/100001"}),
+    ("instagram", "INSTAGRAM_ACCESS_TOKEN", IG_BODY, {"author": "nasa", "avatar": "https://cdn/i.jpg",
+                                                      "likes": 4, "replies": None, "profile": "https://www.instagram.com/nasa/"}),
+    ("tiktok", "TIKTOK_CLIENT_KEY", TT_BODIES, {"author": "Ana", "avatar": None, "likes": 3, "replies": 1,
+                                                "profile": "https://www.tiktok.com/@ana"}),
+    ("twitter", "X_BEARER_TOKEN", X_BODY, {"author": "Ana", "avatar": "https://pbs/a.jpg", "likes": 5,
+                                           "replies": 0, "profile": "https://x.com/ana"}),
+]
+
+
+@pytest.mark.parametrize("platform,env,body,expected", PLATFORM_CASES)
+def test_viewer_gets_the_same_fields_from_every_platform(client, monkeypatch, platform, env, body, expected):
+    """Each platform is exercised through the viewer's own endpoint, one at a time."""
+    monkeypatch.setenv(env, "value")
+    if platform == "tiktok":
+        monkeypatch.setenv("TIKTOK_CLIENT_SECRET", "secret")
+    if platform == "instagram":
+        monkeypatch.setattr(comments, "_ig_cookie_header", lambda: "sessionid=abc")
+    # Only TikTok needs more than one endpoint (token, then the list); the others answer one call.
+    handler = _platform_handler(body) if platform == "tiktok" else None
+    _mock_client(monkeypatch, body, handler=handler)
+
+    r = client.get("/api/comments/analytics", params={"url": URIS[platform]})
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["ok"] is True, data.get("reason")
+    assert data["comments"], "the viewer needs at least one real record to render"
+    c = data["comments"][0]
+    assert c["author"] == expected["author"]
+    assert c["avatar"] == expected["avatar"]          # None stays None — never a placeholder URL
+    assert c["likes"] == expected["likes"]
+    assert c["replies"] == expected["replies"]
+    assert c["profile_url"] == expected["profile"]
+    assert c["text"]
+    assert c["source"] in ("platform", "retrieved_public")
+    assert "verified" in c
+    assert data["platform"] == platform
+
+
+@pytest.mark.parametrize("platform", ["facebook", "instagram", "tiktok", "twitter"])
+def test_viewer_reports_the_platform_reason_when_it_cannot_read(client, platform):
+    """No credentials, no fabricated rows: the viewer gets a status it can explain."""
+    data = client.get("/api/comments/analytics", params={"url": URIS[platform]}).json()
+    assert data["ok"] is False
+    assert data["status"] in ("needs_credentials", "unsupported")
+    assert data["reason"] and data["comments"] == [] and data["report"] is None
+
+
+def test_youtube_never_reaches_the_viewer(client):
+    html = client.get("/app").text
+    assert "comments-viewer.js" in html
+    data = client.get("/api/comments/analytics", params={"url": URIS["youtube"]}).json()
+    assert data["status"] == "excluded" and data["comments"] == []

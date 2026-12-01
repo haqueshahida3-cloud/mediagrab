@@ -120,14 +120,23 @@ FB_PAGE = {
 }
 
 
-def _mock_client(monkeypatch, payload, status=200):
-    """Replace the HTTP client the provider builds, recording the request it would have made."""
-    seen = {}
-
+def _default_handler(payload, status, seen):
+    """Answer every request with the same recorded body (fine for single-endpoint providers)."""
     def handler(request: httpx.Request) -> httpx.Response:
         seen["url"] = str(request.url)
         seen["headers"] = dict(request.headers)
         return httpx.Response(status, json=payload, request=request)
+    return handler
+
+
+def _mock_client(monkeypatch, payload, status=200, handler=None):
+    """Replace the HTTP client the provider builds, recording the request it would have made.
+
+    ``handler`` overrides the canned response — used by the Comment Viewer tests, which need different bodies
+    per platform (TikTok's token endpoint + comment list, Graph's profile lookup, …).
+    """
+    seen = {}
+    handler = handler or _default_handler(payload, status, seen)
 
     transport = httpx.MockTransport(handler)
     real = comments._client
