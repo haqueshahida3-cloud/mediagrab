@@ -188,3 +188,157 @@ def test_job_listing_stays_lightweight(client):
     jobs = client.get("/api/jobs?ids=" + ",".join(["0" * 16] * 10)).json()
     assert set(jobs) == {"jobs", "missing"}
     assert jobs["jobs"] == [] and len(jobs["missing"]) == 10
+
+
+# ---------------------------------------------------------------- Facebook long-caption quality selection
+# Bug: a Facebook post whose caption is longer than 300 characters made every quality button fail with
+# 422 "Invalid title: String should have at most 300 characters". The caption is the title in yt-dlp's
+# Facebook extractor, it was passed through unmodified, and /api/download rejected the request *before*
+# the handler could truncate it to the 200 characters the job actually stores.
+FB_CAPTION = (
+    "🎉✨ Our annual community meetup is BACK! ✨🎉\n\nJoin us this Saturday from 10am at the riverside "
+    "pavilion for a full day of talks, workshops, food stalls and live music 🎶🍔\n\nBring the whole family "
+    "— entry is free! Parking is limited so please carpool if you can 🚗🚗\n\nFull schedule and speaker list "
+    "in the comments below. See you there! #community #meetup #weekend #family"
+)
+
+
+def _fb_raw(caption: str = FB_CAPTION, heights=(360, 480, 720, 1080)) -> dict:
+    """A Facebook video post's info dict, shaped exactly like yt-dlp's Facebook extractor output."""
+    return {
+        "id": "1234567890", "title": caption, "description": caption, "duration": 92,
+        "uploader": "Some Page", "extractor": "facebook", "extractor_key": "Facebook",
+        "_mg_platform": "facebook", "webpage_url": "https://www.facebook.com/watch/?v=1234567890",
+        "thumbnail": "https://scontent.xx.fbcdn.net/thumb.jpg",
+        "formats": [
+            {"format_id": str(h), "ext": "mp4", "height": h, "width": h * 16 // 9, "vcodec": "avc1.64001f",
+             "acodec": "mp4a.40.2", "fps": 25, "tbr": h, "url": f"https://video.xx.fbcdn.net/v{h}.mp4"}
+            for h in heights
+        ],
+    }
+
+
+FB_URL = "https://www.facebook.com/watch/?v=1234567890"
+
+
+@pytest.fixture()
+def fb_client():
+    """A client whose job manager is guaranteed to accept work.
+
+    The app's shutdown closes the shared download executor, and every earlier TestClient in this module
+    already ran one — so without this the very first /api/download here would fail with
+    "cannot schedule new futures after shutdown" instead of exercising the bug under test.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    from app.jobs import manager
+
+    if getattr(manager.executor, "_shutdown", False):
+        manager.executor = ThreadPoolExecutor(max_workers=max(1, settings.max_concurrent_downloads),
+                                              thread_name_prefix="dl")
+    with TestClient(app) as c:
+        yield c
+
+
+def test_facebook_long_caption_becomes_a_bounded_title():
+    from app.media import build_any
+    from app.utils import TITLE_MAX
+
+    assert len(FB_CAPTION) > 300, "the fixture must be longer than the old limit to be a regression test"
+    info = build_any({"raw": _fb_raw()}, FB_URL)
+    assert 0 < len(info["title"]) <= TITLE_MAX
+    assert "\n" not in info["title"] and "  " not in info["title"], "newlines/runs must be collapsed"
+    assert info["title"].strip() == info["title"]
+
+
+def test_facebook_caption_does_not_damage_other_metadata():
+    from app.media import build_any
+
+    raw = _fb_raw()
+    info = build_any({"raw": raw}, FB_URL)
+    # the full caption stays available as the description — truncating the title must not lose it
+    assert len(info["description"]) == len(raw["description"])
+    assert info["description"] == raw["description"]
+    assert info["platform"] == "facebook"
+    assert info["duration"] == 92
+    assert info["uploader"] == "Some Page"
+    assert info["id"] == "1234567890"
+    assert {v["res"] for v in info["video"]} == {360, 480, 720, 1080}
+
+
+@pytest.mark.parametrize("quality,expected", [("360", 360), ("480", 480), ("720", 720), ("1080", 1080)])
+def test_facebook_quality_buttons_are_accepted(fb_client, quality, expected):
+    """Every genuinely available Facebook quality must be selectable (was 422 for all of them)."""
+    from app.media import build_any
+
+    info = build_any({"raw": _fb_raw()}, FB_URL)
+    body = {"url": FB_URL, "kind": "video", "quality": quality, "label": f"{expected}p",
+            "title": info["title"], "thumbnail": info["thumbnail"]}
+    res = fb_client.post("/api/download", json=body)
+    assert res.status_code == 200, res.text
+    job = res.json()
+    assert job["quality"] == quality and job["label"] == f"{expected}p"
+    assert len(job["title"]) <= 200
+
+
+def test_facebook_over_long_title_is_normalised_not_rejected(fb_client):
+    """Defence in depth: even a client that sends the raw 300+ char caption gets a job, not a 422."""
+    res = fb_client.post("/api/download", json={"url": FB_URL, "kind": "video", "quality": "1080",
+                                                "title": FB_CAPTION})
+    assert res.status_code == 200, res.text
+    stored = fb_client.get(f"/api/jobs/{res.json()['id']}").json()
+    assert 0 < len(stored["title"]) <= 200
+    assert stored["label"] == "1080p"
+
+
+def test_title_validation_still_rejects_nonsense():
+    """The limit was loosened in the right place — validation itself is still on."""
+    from fastapi.testclient import TestClient
+
+    # no `client` fixture here on purpose: these requests are rejected before a job is queued, but a
+    # shared client would still fire the app shutdown at teardown and kill the job manager for later tests.
+    with TestClient(app) as c:
+        res = c.post("/api/download", json={"url": FB_URL, "kind": "video", "quality": "1080",
+                                            "title": "x" * 5000})
+    assert res.status_code == 422
+    assert "title" in res.json()["error"]
+
+    with TestClient(app) as c:  # a wrong type is a validation error, not silently coerced
+        res = c.post("/api/download", json={"url": FB_URL, "kind": "video", "quality": "1080",
+                                            "title": {"nope": 1}})
+    assert res.status_code == 422
+    # the manager must still accept work after those rejected requests
+    from concurrent.futures import ThreadPoolExecutor
+
+    from app.jobs import manager
+
+    if getattr(manager.executor, "_shutdown", False):
+        manager.executor = ThreadPoolExecutor(max_workers=max(1, settings.max_concurrent_downloads),
+                                              thread_name_prefix="dl")
+
+
+def test_normalize_title_never_splits_a_character():
+    from app.utils import TITLE_MAX, normalize_title
+
+    text = "a" * (TITLE_MAX - 1) + "😀😀🎉"
+    out = normalize_title(text)
+    assert len(out) <= TITLE_MAX
+    out.encode("utf-8")  # would raise on a lone surrogate
+    assert not any(0xD800 <= ord(c) <= 0xDFFF for c in out)
+    assert normalize_title("  Hello   world  ") == "Hello world"
+    assert normalize_title(None) == "" and normalize_title("") == ""
+    assert normalize_title("x" * 5000) != "" and len(normalize_title("x" * 5000)) <= TITLE_MAX
+
+
+def test_facebook_hd_only_and_sd_only_posts_offer_what_exists():
+    """Quality availability comes from the formats the source actually has — no invented entries."""
+    from app.media import build_any
+
+    sd = build_any({"raw": _fb_raw(heights=(360,))}, FB_URL)
+    assert [v["res"] for v in sd["video"]] == [360]
+    hd = build_any({"raw": _fb_raw(heights=(720, 1080))}, FB_URL)
+    assert [v["res"] for v in hd["video"]] == [1080, 720]
+    silent = _fb_raw()
+    for f in silent["formats"]:
+        f["acodec"] = "none"
+    assert build_any({"raw": silent}, FB_URL)["audio"] == [], "silent video must not claim audio tracks"

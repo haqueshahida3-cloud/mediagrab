@@ -1,5 +1,54 @@
 # Changelog
 
+## 3.4.1 — 2026-11-30
+
+**Facebook fix: every quality button failed on posts with a long caption.**
+
+### Root cause
+
+yt-dlp's Facebook extractor puts the whole post caption in `title`. That caption was passed straight
+through to `/api/info` and then sent back verbatim as the `title` of the download request, where the
+model limited it to 300 characters:
+
+```
+POST /api/download  ->  422 {"error": "Invalid title: String should have at most 300 characters"}
+```
+
+The rejection happened in request validation, *before* the handler ran the `[:200]` truncation it had
+always applied — so the server refused a field it would have shortened anyway. Because the title is part
+of the request body, this failed identically for 360p, 480p, 720p and 1080p: the quality selector was
+never broken, the request carrying it was.
+
+Facebook triggers it most because a caption is routinely longer than 300 characters (and contains
+newlines and emoji); the same comparison over YouTube, Instagram, TikTok and X titles is unchanged, and a
+before/after run of `build_single` on all five shapes produced byte-identical titles for normal-length
+input.
+
+### Fixed
+
+- `nice_title()` now bounds the title it returns (whitespace collapsed, capped at 200 characters) instead
+  of handing back whatever the extractor produced. The full caption is still available unchanged as
+  `description`.
+- `/api/download` normalises `title` before validating it, so a long caption is accepted and stored at the
+  200 characters a job actually keeps. A title longer than 2000 characters is still rejected — the input
+  bound was kept, not removed.
+- Truncation never splits a character: whitespace is collapsed, cuts prefer a word boundary and a
+  cut that would land inside an emoji's surrogate pair is backed off.
+- The downloader UI also sends a normalised title (≤200 characters, whitespace collapsed) for every
+  platform, so the request stays small and the queue card stays readable.
+
+### Verified
+
+- Reproduced first: a 344-character Facebook caption returned exactly the reported 422 on every quality.
+- After the fix, 360p/480p/720p/1080p are all accepted, and each one **downloaded a real file** whose
+  resolution matched the selection (ffprobe: 640×360, 852×480, 1280×720, 1920×1080) with matching bytes.
+- `114 passed` (10 new tests: long-caption title bounding, metadata preservation, all four qualities
+  accepted, over-long input normalised, input bound still enforced, surrogate-safe truncation,
+  SD-only/HD-only format lists, silent-video audio list).
+- Not verified here: a live `facebook.com` download — this environment has no route to Facebook, so the
+  Facebook metadata is a real-shaped fixture and the transfer target is a local HTTP source. The request
+  path, validation, job creation, yt-dlp format selection, file write and delivery are the real ones.
+
 ## 3.4.0 — 2026-11-30
 
 **Elite download experience engine.** An upgrade of the existing download experience only — the URL

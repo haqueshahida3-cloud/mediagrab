@@ -5,7 +5,7 @@ from urllib.parse import parse_qs, urlparse
 
 from .config import settings
 from . import account
-from .utils import detect_platform, proxied_image, clean_title
+from .utils import detect_platform, proxied_image, clean_title, normalize_title
 from .ytdl import POPULAR_SUB_LANGS
 
 AUDIO_PRESETS: dict[str, dict] = {
@@ -254,13 +254,21 @@ def _playlist_hint(url: str, platform: str) -> str | None:
 
 
 def nice_title(info: dict) -> str:
-    title = (info.get("title") or info.get("fulltitle") or "").strip()
+    """Display/download title for one media item.
+
+    Bounded on purpose: downstream the title is a filename (capped at 120 chars by clean_title) and a
+    request field, so returning the raw extractor value meant a long caption produced a 344-character
+    "title" that later failed request validation. Facebook is where this bites daily — its extractor puts
+    the whole post caption (emoji, newlines, hashtag spam) in `title` — so every title leaving here is
+    whitespace-collapsed and capped, while `description` keeps the full text.
+    """
+    title = normalize_title(info.get("title") or info.get("fulltitle") or "")
     desc = (info.get("description") or "").strip()
     generic = (not title) or title.lower().startswith(("video by ", "post by ")) or title.lower() in ("instagram", "facebook", "video")
     if generic and desc:
-        first = desc.splitlines()[0].strip()
+        first = normalize_title(desc.splitlines()[0].strip(), 140)
         if first:
-            return first[:140]
+            return first
     return title or "Untitled"
 
 
