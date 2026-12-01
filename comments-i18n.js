@@ -77,6 +77,8 @@ export const CI = {
     'ci.rateLimited': 'Rate limit reached — try again shortly.',
     'ci.emptyComments': 'The platform returned no comments for this post.',
     'ci.scopeNote': 'YouTube is not supported by this feature.',
+    'ci.contentType': 'Detected content type',
+    'ci.contentKindHint': 'Reels, photos, videos, carousels, albums, page posts and X posts are all recognised automatically — the type comes from the link, then from the post metadata.',
     'ci.cached': 'Cached result from {t}',
     'ci.analysisOnly': 'Analysis covers {n} retrieved comments.',
     // ---- Comment Viewer (result panel)
@@ -209,6 +211,8 @@ export const CI = {
     'ci.rateLimited': 'রেট লিমিটে পৌঁছেছে — একটু পরে চেষ্টা করুন।',
     'ci.emptyComments': 'এই পোস্টে প্ল্যাটফর্ম কোনো মন্তব্য ফেরত দেয়নি।',
     'ci.scopeNote': 'এই ফিচারে YouTube সমর্থিত নয়।',
+    'ci.contentType': 'শনাক্ত করা কনটেন্টের ধরন',
+    'ci.contentKindHint': 'রিল, ছবি, ভিডিও, ক্যারোসেল, অ্যালবাম, পেজ পোস্ট ও X পোস্ট স্বয়ংক্রিয়ভাবে শনাক্ত হয় — ধরনটি লিংক থেকে, তারপর পোস্টের মেটাডেটা থেকে নেওয়া হয়।',
     'ci.cached': '{t} এর ক্যাশ করা ফলাফল',
     'ci.analysisOnly': 'বিশ্লেষণে {n} টি সংগৃহীত মন্তব্য রয়েছে।',
     // ---- Comment Viewer (result panel)

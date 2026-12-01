@@ -89,19 +89,38 @@ function visible() {
 
 /* ---------------------------------------------------------------- the button in the result panel */
 /** Rendered next to the comment stat by app.js. Returns '' for platforms/records we cannot support. */
-export function commentsButton(platform, url, commentCount) {
+export function commentsButton(platform, url, commentCount, hint) {
   if (!SUPPORTED.has(platform) || !url) return '';
   const label = commentCount != null ? V('view') : V('viewMaybe');
-  return `<button class="stat stat-btn" type="button" data-comments-view="${esc(url)}" data-platform="${esc(platform)}"
+  const h = hint ? ` data-hint="${esc(encodeURIComponent(JSON.stringify(hint)))}"` : '';
+  return `<button class="stat stat-btn" type="button" data-comments-view="${esc(url)}" data-platform="${esc(platform)}"${h}
       title="${esc(V('openTitle'))}">${icon('message')}${esc(label)}</button>`;
 }
 
 /** app.js keeps the stat row as a string; this turns the count into the count + button pair. */
-export function commentStat(platform, url, commentCount) {
+export function commentStat(platform, url, commentCount, hint) {
   if (!SUPPORTED.has(platform) || !url) return '';
   const count = commentCount != null
     ? `<span class="stat">${icon('message')}${esc(fmtCompact(commentCount))}</span>` : '';
-  return count + commentsButton(platform, url, commentCount);
+  return count + commentsButton(platform, url, commentCount, hint);
+}
+
+/** The tiny hint the server may use to refine the content type (carousel / photo / video).
+ *
+ * It carries only shape information the downloader already derived — never a count and never a comment.
+ * `carousel` is knowable from the photo collection; everything else the server re-derives itself.
+ */
+export function contentHint(d) {
+  if (!d) return null;
+  // A gallery payload already tells us it is multi-item (carousel / album on IG and FB).
+  const items = d.type === 'gallery' ? (d.count || (Array.isArray(d.items) ? d.items.length : 0)) : 0;
+  const hint = {
+    media_type: d.media_type || null,
+    entries: items > 1 ? items : null,
+    has_video: Array.isArray(d.video) && d.video.length > 0,
+    ext: d.ext || null,
+  };
+  return hint.media_type || hint.entries || hint.has_video ? hint : null;
 }
 
 // Clicks are handled by one delegated listener at the bottom of this module: the result panel is re-rendered
@@ -169,7 +188,7 @@ function overlay() {
   return el;
 }
 
-export function open(url, platform) {
+export function open(url, platform, hint) {
   const el = overlay();
   el.classList.remove('hidden');
   document.body.classList.add('cv-lock');
@@ -179,6 +198,8 @@ export function open(url, platform) {
   state.comments = []; state.seen = new Set(); state.page = 0; state.nextCursor = null;
   state.platformTotal = null; state.support = null; state.reason = ''; state.profileMode = false;
   state.sort = 'newest'; state.query = '';
+  state.hint = hint || null;
+  state.contentLabel = '';
   state.replies = new Map(); state.profiles = new Map();
   const search = $('#cvSearch', el);
   if (search) search.value = '';
@@ -212,6 +233,12 @@ async function load({ refresh = false } = {}) {
   state.controller = new AbortController();
   try {
     const params = new URLSearchParams({ url: state.url, limit: String(PAGE) });
+    const h = state.hint;
+    if (h) {
+      if (h.media_type) params.set('media_type', h.media_type);
+      if (h.entries) params.set('entries', String(h.entries));
+      if (h.has_video) params.set('has_video', 'true');
+    }
     if (refresh) params.set('refresh', 'true');
     const res = await fetch(`/api/comments/analytics?${params}`, {
       headers: { accept: 'application/json' }, signal: state.controller.signal,
@@ -232,6 +259,7 @@ async function load({ refresh = false } = {}) {
       renderBody();
       return;
     }
+    state.contentLabel = data.content_label || '';
     if (!data.ok) {
       state.status = 'unavailable';
       state.reason = data.reason || V('unavailable');
@@ -330,10 +358,15 @@ function summaryLine() {
   return V('showing', { n: num(retrieved) });
 }
 
+function headerTitle() {
+  return state.contentLabel ? `${V('title')} · ${state.contentLabel}` : V('title');
+}
+
 function renderBody() {
   const el = overlay();
   const body = $('#cvBody', el);
   const foot = $('#cvFoot', el);
+  $('#cvTitle', el).textContent = headerTitle();
   $('#cvSub', el).textContent = summaryLine();
 
   if (state.status === 'unavailable') {
@@ -544,7 +577,9 @@ if (typeof document !== 'undefined') {
     e.preventDefault();
     // A second click while the sheet is already loading this URL is a no-op, not another request.
     if (state.open && state.url === btn.dataset.commentsView && state.status === 'loading') return;
-    open(btn.dataset.commentsView, btn.dataset.platform);
+    let hint = null;
+    try { hint = btn.dataset.hint ? JSON.parse(decodeURIComponent(btn.dataset.hint)) : null; } catch { hint = null; }
+    open(btn.dataset.commentsView, btn.dataset.platform, hint);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && state.open) close();

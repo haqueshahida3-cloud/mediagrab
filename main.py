@@ -208,11 +208,23 @@ class DownloadRequest(BaseModel):
         return normalize_title(v)
 
 
+class ContentHint(BaseModel):
+    """What the downloader already know about this link — used ONLY to refine the content type.
+
+    Deliberately tiny: a client can influence the label it sees, never the records or the counts.
+    """
+    media_type: str | None = Field(None, max_length=24)
+    entries: int | None = Field(None, ge=0, le=500)
+    has_video: bool | None = None
+    ext: str | None = Field(None, max_length=8)
+
+
 class CommentsRequest(BaseModel):
     url: str = Field(..., min_length=4, max_length=2048)
     cursor: str | None = Field(None, max_length=512)
     limit: int = Field(25, ge=1, le=100)
     refresh: bool = False
+    hint: ContentHint | None = None
 
 
 class CommentRepliesRequest(BaseModel):
@@ -495,13 +507,30 @@ async def comments_support(request: Request, url: str = Query(..., min_length=4,
     return comments.support_for(url)
 
 
+def _hint_to_info(hint) -> dict | None:
+    """Map the client's tiny content hint onto the shape ``refine_content`` reads."""
+    if not hint:
+        return None
+    info: dict = {}
+    if hint.entries:
+        info["entries"] = [{}] * int(hint.entries)
+    if hint.has_video:
+        info["formats"] = [{"vcodec": "avc1"}]
+    if hint.ext:
+        info["ext"] = hint.ext
+    if hint.media_type == "carousel":
+        info["entries"] = info.get("entries") or [{}, {}]
+    return info or None
+
+
 @app.post("/api/comments", tags=["comments"])
 async def comments_page(body: CommentsRequest, request: Request):
     """One page of real comments (cursor pagination)."""
     limiter.enforce(f"cm:{client_ip(request)}", settings.rate_limit_info)
     url = await run_in_threadpool(validate_public_url, body.url)
+    info = _hint_to_info(body.hint)
     return await run_in_threadpool(
-        lambda: comments.fetch(url, cursor=body.cursor, limit=body.limit, refresh=body.refresh))
+        lambda: comments.fetch(url, cursor=body.cursor, limit=body.limit, refresh=body.refresh, info=info))
 
 
 @app.post("/api/comments/replies", tags=["comments"])
@@ -526,6 +555,9 @@ async def comments_analytics(request: Request,
                              url: str = Query(..., min_length=4, max_length=2048),
                              days: int | None = Query(None, ge=1, le=3650),
                              metric: str = Query("likes", max_length=16),
+                             media_type: str | None = Query(None, max_length=24),
+                             entries: int | None = Query(None, ge=0, le=500),
+                             has_video: bool | None = Query(None),
                              refresh: bool = False):
     """The seven-feature report over the comments that were actually retrieved."""
     limiter.enforce(f"cm:{client_ip(request)}", settings.rate_limit_info)
@@ -535,14 +567,16 @@ async def comments_analytics(request: Request,
         profile = await run_in_threadpool(lambda: comments.resolve_profile(target))
         return JSONResponse({**profile, "report": None, "comments": [], "retrieved": 0,
                              "platform_total": None}, status_code=200)
+    hint = _hint_to_info(ContentHint(media_type=media_type, entries=entries, has_video=has_video))
     payload = await run_in_threadpool(
         lambda: comments.fetch_all(target, limit=settings.comments_page_size,
-                                   max_pages=settings.comments_max_pages, refresh=refresh))
+                                   max_pages=settings.comments_max_pages, refresh=refresh, info=hint))
     if not payload.get("ok"):
         # A platform that cannot be read is reported as such — never as an empty analysis.
         return JSONResponse({
             "ok": False, "status": payload.get("status"), "reason": payload.get("reason"),
             "platform": payload.get("platform"), "support": payload.get("support"),
+            "content_type": payload.get("content_type"), "content_label": payload.get("content_label"),
             "retrieved": 0, "comments": [], "report": None,
         })
     report = comment_analytics.build_report(
@@ -551,6 +585,8 @@ async def comments_analytics(request: Request,
     return {
         "ok": True,
         "platform": payload.get("platform"),
+        "content_type": payload.get("content_type"),
+        "content_label": payload.get("content_label"),
         "retrieved": payload.get("retrieved"),
         "platform_total": payload.get("platform_total"),
         "has_more": payload.get("has_more"),

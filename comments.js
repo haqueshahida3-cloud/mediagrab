@@ -91,6 +91,7 @@ function renderUnavailable(res, { title } = {}) {
       <div class="ci-block-ico">${icon(needs ? 'lock' : 'alert')}</div>
       <div class="ci-block-body">
         <h2>${esc(title || (needs ? t('ci.needsCredTitle') : t('ci.unsupportedTitle')))}</h2>
+        ${res.content_label ? `<p class="ci-fine">${esc(t('ci.contentType'))}: <b>${esc(res.content_label)}</b></p>` : ''}
         <p>${esc(res.reason || support.reason || '')}</p>
         ${required ? `<p class="ci-req"><b>${esc(t('ci.required'))}:</b> ${required}</p>` : ''}
         ${support.features ? `<div class="ci-feat">${Object.entries(support.features).map(([f, ok]) =>
@@ -173,7 +174,9 @@ function render() {
   }
   const rep = d.report;
   const p = pfName[d.platform] || d.platform;
+  $('#ciOut').dataset.contentType = d.content_type || 'unknown';
   setStatus(`<span class="ci-pf pf-${esc(d.platform)}">${icon(d.platform)}${esc(p)}</span>
+    ${d.content_label ? `<span class="ci-chip" title="${esc(d.content_type || '')}">${esc(d.content_label)}</span>` : ''}
     <b>${num(d.retrieved)}</b> ${esc(t('ci.retrieved'))}
     ${d.platform_total ? `<span class="muted">· ${esc(t('ci.ofTotal', { n: num(d.platform_total) }))}</span>` : ''}
     ${d.report?.coverage != null ? `<span class="ci-chip">${esc(t('ci.coverage'))} ${pct(rep.coverage)}</span>` : ''}
