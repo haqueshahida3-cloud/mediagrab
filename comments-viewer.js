@@ -34,6 +34,7 @@ const state = {
   comments: [],                  // normalised records, as returned by the API
   seen: new Set(),
   page: 0,
+  cursor: null,                  // the platform cursor that continues the current collection
   nextCursor: null,
   platformTotal: null,
   support: null,
@@ -46,6 +47,7 @@ const state = {
   profiles: new Map(),           // commentId -> resolved profile url (async lookup)
   controller: null,
   profileMode: false,            // the URL was a profile, not a post
+  repliesOk: false,              // the server can read *this* post's per-comment replies (not just counts)
 };
 
 /* ---------------------------------------------------------------- helpers */
@@ -195,13 +197,13 @@ export function open(url, platform, hint) {
   state.open = true;
   state.url = url;
   state.platform = platform || '';
-  state.comments = []; state.seen = new Set(); state.page = 0; state.nextCursor = null;
+  state.comments = []; state.seen = new Set(); state.page = 0; state.nextCursor = null; state.cursor = null;
   state.platformTotal = null; state.support = null; state.reason = ''; state.profileMode = false;
   state.sort = 'newest'; state.query = '';
   state.hint = hint || null;
   state.contentLabel = '';
   state.resolvedUrl = null;
-  state.fix = null; state.kind = null; state.notice = null;
+  state.fix = null; state.kind = null; state.notice = null; state.repliesOk = false;
   state.replies = new Map(); state.profiles = new Map();
   const search = $('#cvSearch', el);
   if (search) search.value = '';
@@ -264,6 +266,7 @@ async function load({ refresh = false } = {}) {
     state.contentLabel = data.content_label || '';
     state.resolvedUrl = data.resolved_url || null;   // a share link's real target, shown in the header
     state.notice = data.notice || null;              // the platform's own caveat (e.g. X's 7-day window)
+    state.repliesOk = !!data.replies_available;      // counts ≠ readable reply records
     if (!data.ok) {
       state.status = 'unavailable';
       // The server sends a category + fix hint (comments.py: ERRORS). A link that is dead or points at a
@@ -277,7 +280,10 @@ async function load({ refresh = false } = {}) {
     }
     ingest(data.comments || [], { reset: true });
     state.platformTotal = data.platform_total ?? null;
-    state.nextCursor = data.has_more ? 'more' : null;   // the analytics endpoint paginates internally
+    // The analytics endpoint collects several provider pages and returns the cursor that continues from the
+    // last one it read. Without storing it, "Load more" had nothing to send and repeated (or failed) page one.
+    state.cursor = data.next_cursor || null;
+    state.nextCursor = data.has_more ? 'more' : null;
     state.status = 'ready';
     renderBody();
   } catch (e) {
@@ -310,7 +316,7 @@ async function loadMore() {
     const res = await fetch('/api/comments', {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ url: state.url, cursor: state.cursor, limit: PAGE }),
+      body: JSON.stringify({ url: state.url, cursor: state.cursor, limit: PAGE, hint: state.hint || undefined }),
       signal: state.controller?.signal,
     });
     const data = await res.json();
@@ -320,9 +326,10 @@ async function loadMore() {
       toast(data.reason || V('unavailable'), 'err');
       return;
     }
-    state.cursor = data.next_cursor;
+    state.cursor = data.next_cursor || null;
     ingest(data.comments || []);
     state.page += 1;
+    if (data.replies_available != null) state.repliesOk = !!data.replies_available;
     state.nextCursor = data.has_more ? 'more' : null;
     if (data.platform_total != null) state.platformTotal = data.platform_total;
     renderList();
@@ -475,7 +482,7 @@ function commentCard(c) {
       </div>
       <div class="cv-actions">
         <button class="chip-btn" type="button" data-cv-copy="${esc(c._key)}">${icon('copy')}${esc(V('copy'))}</button>
-        ${(c.replies != null && c.id) || (replies && replies.items.length) ? `<button class="chip-btn" type="button" data-cv-replies="${esc(c._key)}"
+        ${state.repliesOk && c.id ? `<button class="chip-btn" type="button" data-cv-replies="${esc(c._key)}"
             aria-expanded="${!!(replies && replies.open)}">${icon('message')}${esc(replies && replies.open ? V('hideReplies') : V('showReplies'))}${c.replies != null ? ` · ${esc(num(c.replies))}` : ''}</button>` : ''}
       </div>
       ${replies && replies.open ? repliesBlock(c, replies) : ''}
@@ -521,7 +528,7 @@ function renderList() {
   }
   if (!rows.length) {
     body.innerHTML = `<div class="cv-state"><h3>${esc(V('noMatch'))}</h3>
-      <p>${esc(V('noMatchBody', { q: state.query }))}</p>
+      <p>${esc(V('noMatchBody', { q: state.query, n: num(state.comments.length) }))}</p>
       <button class="btn btn-ghost" id="cvClearSearch" type="button">${esc(V('clearSearch'))}</button></div>`;
     $('#cvClearSearch', body).addEventListener('click', () => {
       state.query = ''; $('#cvSearch').value = ''; renderList();

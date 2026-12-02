@@ -1,5 +1,40 @@
 # Changelog
 
+## 4.0.1 — 2026-11-30
+
+Comment viewer and comment-page bug fix. No new features; every change makes an existing claim true.
+
+### Fixed — "Load more" in the viewer
+- The button read a cursor that was never stored (the state had `nextCursor`, not `cursor`), so a page-two
+  request went out with `cursor: undefined`. `/api/comments/analytics` now returns the cursor that continues the
+  collection, the viewer stores it, resets it when a new post is opened, and the second request now really
+  continues where the first stopped.
+- Page two also **carried the content hint** (media type / carousel / video) so the server classifies the link
+  the same way on every page instead of falling back to the URL guess.
+- A provider that echoes the same cursor can no longer loop to the record ceiling, and stopping *because of our
+  own* record cap is no longer reported as "the platform has more".
+
+### Fixed — comments the platform sends without an id
+- `str(raw.get("id"))` turned a missing id into the string `"None"`, so every such record shared one identity and
+  the cross-page dedupe silently dropped all but the first. Ids are now `null` when absent, and dedupe falls back
+  to the fields the platform actually returned.
+
+### Fixed — reply buttons that could only answer "not available"
+- A reply **count** is not proof the reply **records** are readable. The API now reports `replies_available`
+  (Graph surface + token for this post) and the viewer only renders "Replies" when it is true. TikTok and X never
+  offer it; a comment's count is still displayed as a count.
+
+### Fixed — copy and glyphs
+- The no-results sentence substituted the query into `{q}` twice ("Nothing in the dog retrieved comments…").
+  It now reads `None of the {n} retrieved comments contains “{q}”`, in English and Bangla, with matching
+  placeholders in both languages.
+- `smile`, `award` and `spark` were rendered by the comment UI but never defined in `icons.js` (an empty box and
+  an info glyph on the Emoji tab). All three exist now, and a test fails if any icon name the comment UI uses has
+  no glyph.
+- Added the missing `.cv-more` (load-more status + spinner, disabled under reduced motion) and `.cv-profile`
+  rules; every class the viewer emits now resolves in the stylesheet.
+
+
 ## 4.0.0 — 2026-11-30
 
 Full-site update: liquid motion, a real language picker, a feedback/bug channel and an always-visible

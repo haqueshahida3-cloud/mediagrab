@@ -850,6 +850,29 @@ def fetch_facebook(ref: dict, *, cursor: str | None = None, limit: int = 25, ref
     return out
 
 
+def _sid(value) -> str | None:
+    """A platform id as a string, or ``None`` — never the literal ``"None"``.
+
+    ``str(raw.get("id"))`` used to turn a missing id into the string ``"None"``, which then compared equal for
+    every such record and made the dedupe in ``_fetch_all`` drop all but the first one.
+    """
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def _record_key(c: dict) -> str:
+    """A stable identity for a normalised comment.
+
+    Records the platform sends without an id still have to be kept **and** deduplicated — the fallback is built
+    from fields we actually received, never from a counter.
+    """
+    if c.get("id"):
+        return f"id:{c['id']}"
+    return "f:" + "\x1f".join(str(c.get(k) or "") for k in ("platform", "author", "created_at", "text", "permalink"))
+
+
 def _fb_profile_url(user_id: str | None) -> str | None:
     """Only build a link we can stand behind.
 
@@ -866,7 +889,7 @@ def _fb_comment(raw: dict) -> dict:
     picture = ((frm.get("picture") or {}).get("data") or {}).get("url")
     parent = (raw.get("parent") or {}).get("id")
     return {
-        "id": str(raw.get("id")),
+        "id": _sid(raw.get("id")),
         "text": (raw.get("message") or "").strip() or None,
         "author": frm.get("name"),
         "author_handle": None,
@@ -992,7 +1015,7 @@ def _fetch_instagram_web(ref: dict, *, cursor: str | None, limit: int, refresh: 
     comments = []
     for i in (payload.get("comments") or [])[:limit]:
         comments.append({
-            "id": str(i.get("pk") or i.get("id")),
+            "id": _sid(i.get("pk") or i.get("id")),
             "text": (i.get("text") or "").strip() or None,
             "author": (i.get("user") or {}).get("username"),
             "author_handle": (i.get("user") or {}).get("username"),
@@ -1026,7 +1049,7 @@ def _ig_profile_url(username: str | None) -> str | None:
 def _ig_comment(raw: dict, parent: str | None) -> dict:
     frm = raw.get("from") or {}
     return {
-        "id": str(raw.get("id")),
+        "id": _sid(raw.get("id")),
         "text": (raw.get("text") or "").strip() or None,
         "author": frm.get("username"),
         "author_handle": frm.get("username"),
@@ -1121,7 +1144,7 @@ def fetch_tiktok(ref: dict, *, cursor: str | None = None, limit: int = 25, refre
     comments = []
     for i in data.get("comments") or []:
         comments.append({
-            "id": str(i.get("id")),
+            "id": _sid(i.get("id")),
             "text": (i.get("text") or "").strip() or None,
             "author": i.get("display_name") or i.get("username"),
             "author_handle": i.get("username"),
@@ -1241,7 +1264,7 @@ def fetch_twitter(ref: dict, *, cursor: str | None = None, limit: int = 25, refr
         u = users.get(i.get("author_id")) or {}
         metrics = i.get("public_metrics") or {}
         comments.append({
-            "id": str(i.get("id")),
+            "id": _sid(i.get("id")),
             "text": (i.get("text") or "").strip() or None,
             "author": u.get("name") or (f"@{u['username']}" if u.get("username") else None),
             "author_handle": u.get("username"),
@@ -1305,6 +1328,17 @@ def _content_block(ref: dict) -> dict:
             "content_eligible": c["eligible"]}
 
 
+def _replies_readable(ref: dict) -> bool:
+    """Can *this* post's comment replies be read at all?
+
+    Exactly the preconditions ``fetch_comment_replies`` needs (a Graph surface plus a token for it). The viewer
+    uses it so it never offers a "Replies" button whose only possible answer is "not available".
+    """
+    if _post_surface(ref) is None:
+        return False
+    return bool(meta_token() if ref["platform"] == "facebook" else instagram_token())
+
+
 def _page(ref: dict, cap: Capability, comments: list[dict], *, cursor: str | None, next_cursor: str | None,
           platform_total: int | None) -> dict:
     return {
@@ -1319,6 +1353,8 @@ def _page(ref: dict, cap: Capability, comments: list[dict], *, cursor: str | Non
         "next_cursor": next_cursor,
         "has_more": bool(next_cursor),
         "support": cap.as_dict(),
+        # Per-comment reply records are a *separate* permission from the comment list itself.
+        "replies_available": _replies_readable(ref),
         "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "source": "platform",
         "notice": ("These are the comments this request retrieved. The platform may hold more, and may limit "
@@ -1588,23 +1624,31 @@ def _fetch_all(url: str, *, limit: int, max_pages: int, refresh: bool, info: dic
         if not page.get("ok"):
             return {**page, "comments": comments, "retrieved": len(comments), "pages": pages}
         for c in page.get("comments") or []:
-            if c.get("id") in seen:
+            key = _record_key(c)
+            if key in seen:
                 continue
-            seen.add(c.get("id"))
+            seen.add(key)
             comments.append(c)
         platform_total = platform_total or page.get("platform_total")
         pages += 1
-        cursor = page.get("next_cursor")
-        if not cursor:
+        nxt = page.get("next_cursor")
+        if not nxt or nxt == cursor:      # a provider that repeats its cursor would loop forever
+            cursor = None
             break
+        cursor = nxt
+    if len(comments) >= settings.comments_max_records:
+        cursor = None                     # the record ceiling is what stopped us, not the platform
     comments = comments[: settings.comments_max_records]
     first = dict(first or {})
-    # "has_more" must reflect both the provider and our own page/record ceiling
+    # "has_more" must reflect both the provider and our own page/record ceiling. The cursor that *continues*
+    # this collection has to travel with the answer: the analysis endpoint can reach more records than one
+    # request returns, so without it the viewer's "Load more" could only re-fetch the same first pages.
     first.update(
         comments=comments,
         retrieved=len(comments),
         platform_total=platform_total,
         pages=pages,
+        next_cursor=cursor,
         truncated=bool(cursor),
         has_more=bool(cursor),
         ok=True,
