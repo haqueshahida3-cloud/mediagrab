@@ -46,18 +46,24 @@ const STR = {
     'foot.privacy': 'প্রাইভেসি', 'foot.terms': 'শর্তাবলি', 'foot.dmca': 'DMCA',
   },
 };
+// Same 15-language list as the app: the landing page reads the choice from the cookie/localStorage and
+// falls back to English for anything it has no copy for (STR only carries en/bn).
+const KNOWN = ['en', 'bn', 'hi', 'ar', 'es', 'fr', 'id', 'pt-BR', 'ur', 'tr', 'ru', 'de', 'zh-Hans', 'ja', 'ko'];
 const getLang = () => {
-  try { const s = localStorage.getItem('mg.lang'); if (s === 'en' || s === 'bn') return s; } catch {}
-  const m = document.cookie.match(/(?:^|;\s*)mg_lang=(en|bn)/);
-  return m ? m[1] : 'en';
+  try { const s = localStorage.getItem('mg.lang'); if (KNOWN.includes(s)) return s; } catch {}
+  const m = document.cookie.match(/mg_lang=([A-Za-z-]+)/);
+  return m && KNOWN.includes(m[1]) ? m[1] : 'en';
 };
 let lang = getLang();
 function applyLang() {
   document.documentElement.lang = lang;
-  const dict = STR[lang];
+  document.documentElement.dir = ['ar', 'ur'].includes(lang) ? 'rtl' : 'ltr';
+  const dict = STR[lang] || STR.en;   // partial languages show English copy, never an empty page
   document.querySelectorAll('[data-i18n]').forEach((el) => { const v = dict[el.dataset.i18n]; if (v != null) el.textContent = v; });
   document.querySelectorAll('[data-i18n-ph]').forEach((el) => { const v = dict[el.dataset.i18nPh]; if (v != null) el.placeholder = v; });
-  const lbl = document.getElementById('lLangLabel'); if (lbl) lbl.textContent = lang === 'bn' ? 'English' : 'বাংলা';
+  const NAMES = { en: 'English', bn: 'বাংলা', hi: 'हिन्दी', ar: 'العربية', es: 'Español', fr: 'Français', id: 'Bahasa Indonesia',
+    'pt-BR': 'Português', ur: 'اردو', tr: 'Türkçe', ru: 'Русский', de: 'Deutsch', 'zh-Hans': '简体中文', ja: '日本語', ko: '한국어' };
+  const lbl = document.getElementById('lLangLabel'); if (lbl) lbl.textContent = NAMES[lang] || lang;
 }
 function setLang(l) {
   lang = l;
@@ -67,7 +73,9 @@ function setLang(l) {
   ui.lang = l;  // keep the shared theme panel in the same language
   renderThemeMenu();
 }
-document.getElementById('lLangBtn')?.addEventListener('click', () => setLang(lang === 'bn' ? 'en' : 'bn'));
+// The landing page keeps a compact cycle (en → bn → back) instead of duplicating the 15-row picker;
+// the full picker is one click away in the app.
+document.getElementById('lLangBtn')?.addEventListener('click', () => setLang(lang === 'en' ? 'bn' : 'en'));
 
 /* ---------------- mobile menu ---------------- */
 const lMenuBtn = document.getElementById('lMenuBtn');

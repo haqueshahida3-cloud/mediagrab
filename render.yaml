@@ -13,8 +13,13 @@ services:
         sync: false
       - key: PUBLIC_BASE_URL   # e.g. https://mediagrab-xxxx.onrender.com or your own domain
         sync: false
-      - key: CONTACT_EMAIL
-        sync: false
+      - key: CONTACT_EMAIL   # shown on /contact, /feedback, the footer and the feedback form's mail fallback
+        value: requirepart@gmail.com
+      # Feedback reports are appended to one JSON line per report under DATA_DIR. On Render's ephemeral
+      # filesystem that file lives only as long as the instance — mount a persistent disk at /var/data and
+      # set DATA_DIR=/var/data (or point FEEDBACK_FILE at the disk) if reports must survive a redeploy.
+      # - key: FEEDBACK_FILE
+      #   value: /var/data/feedback.jsonl
       - key: FORCE_HTTPS
         value: "true"
       - key: MAX_CONCURRENT_DOWNLOADS

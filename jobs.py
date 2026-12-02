@@ -207,6 +207,9 @@ class Job:
     error_code: str = ""
     warning: str = ""
     media: dict = field(default_factory=dict)
+    # Speed telemetry for the liquid progress readout: an exponential moving average over the last few
+    # progress callbacks, so the MB/s number doesn't flicker between 0 and the peak on a jittery link.
+    speed_avg: float | None = None
     source: dict = field(default_factory=dict)
     created: float = field(default_factory=time.time)
     started: float = 0.0
@@ -237,6 +240,8 @@ class Job:
             "stage": self.stage,
             "progress": round(self.progress, 1),
             "speed": self.speed,
+            "speed_avg": round(self.speed_avg, 1) if self.speed_avg else None,
+            "pct": round(min(100.0, max(0.0, self.progress)), 1),
             "eta": self.eta,
             "downloaded": self.downloaded,
             "total": self.total,
@@ -345,6 +350,7 @@ class JobManager:
         job.error = job.error_code = job.warning = ""
         job.progress, job.downloaded, job.total = 0.0, 0, 0
         job.speed = job.eta = None
+        job.speed_avg = None
         job.finished = 0.0
         job.cancel_requested = job.pause_requested = False
         job.attempts = 0
@@ -651,6 +657,7 @@ class JobManager:
         job.progress = 0.0
         job.downloaded = job.total = 0
         job.speed = job.eta = None
+        job.speed_avg = None
         job.status, job.stage = "preparing", "retrying"
         for p in job_dir.iterdir():
             if p.name != ".cookies.txt":
@@ -780,6 +787,10 @@ class JobManager:
             if d.get("status") == "downloading":
                 job.status = "downloading"
                 job.speed = d.get("speed")
+                if job.speed:
+                    # EMA (α = 0.35) over the callbacks: a jittery link otherwise swings between 0 and
+                    # the peak speed, which reads as a broken progress bar in the UI.
+                    job.speed_avg = job.speed if not job.speed_avg else round(job.speed_avg * 0.65 + job.speed * 0.35, 1)
                 job.eta = d.get("eta")
                 if n > 1:
                     job.stage = "downloading_audio" if info.get("vcodec") == "none" else "downloading_video"

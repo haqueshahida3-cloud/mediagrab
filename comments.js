@@ -611,8 +611,13 @@ function normalize(raw) {
 }
 
 function bind() {
-  assertParity();
+  // The Comment Intelligence page was removed in 3.8.1, but this module is still imported by the
+  // downloader's "View comments" panel and by the test harnesses. When the page markup is absent there
+  // is nothing to wire — bail out instead of throwing on a null form (that used to break every harness
+  // run that loaded the module).
   const form = $('#ciForm');
+  if (!form) return;
+  assertParity();
   const input = $('#ciUrl');
   const go = async (refresh = false) => {
     const url = normalize(input.value);

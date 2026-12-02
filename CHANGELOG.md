@@ -1,5 +1,75 @@
 # Changelog
 
+## 4.0.0 — 2026-11-30
+
+Full-site update: liquid motion, a real language picker, a feedback/bug channel and an always-visible
+how-to-download guide. Version bumped to **4.0.0**; nothing from 3.x was removed.
+
+### Added — 15 languages, 8 fully translated
+- The language button is now a **searchable picker** (`#langMenu`, a listbox with a filter field) instead of a
+  two-way toggle. 15 languages: English, বাংলা, हिन्दी, العربية, Español, Français, Bahasa Indonesia,
+  Português (Brasil), اردو, Türkçe, Русский, Deutsch, 简体中文, 日本語, 한국어.
+- **113 core interface keys** are translated end to end for **en · bn · hi · ar · es · fr · id · pt-BR**:
+  navigation, search/paste/download, batch bar, every quality preset, the download panel (stage names, pause,
+  resume, retry, speed, ETA), the result panel, keyboard-shortcut help, the picker and the feedback form.
+  The other seven are listed under *"interface in English"* and fall back **per key** — never a raw key.
+- `assertLangParity()` fails the build if a fully translated language loses a key or a `{placeholder}`.
+- **Arabic and Urdu render right-to-left**: `<html dir="rtl">` server-side, mirrored progress bars, rows and
+  toasts in CSS.
+- Numbers, bytes, dates, relative times and ETA use the chosen language's `Intl` locale.
+- `?lang=hi|ar|es|fr|id|pt-BR` is accepted, remembered in `mg_lang`, and used for the canonical URL.
+
+### Added — liquid progress
+- New `liquid.js`: every queue bar animates from its current value to the reported one on a **critically
+  damped spring at display refresh rate**, instead of teleporting on each poll. The displayed value is
+  monotonic — a jittery poll can no longer make a bar go backwards; only a real restart resets it.
+- Bars got a liquid treatment (travelling sheen, meniscus cap, gradient fill, green/amber/red states) and
+  `role="progressbar"` with a live `aria-valuenow`.
+- The readout shows whole percent (one decimal in the last stretch), real bytes `x / y`, an **averaged** MB/s
+  and an ETA computed from the real byte counts. It deliberately does **not** print nanoseconds: a value that
+  arrives once per ~0.9 s poll cannot honestly be shown to more precision than that.
+- Respects `prefers-reduced-motion` and the app's own "reduce animations" switch.
+
+### Added — quality sheet (8K → Other)
+- The result panel opens with **liquid quality chips** built only from the formats the link really has:
+  8K · 4K · 1440p · 1080p · 720p · 480p · 360p · 240p and **Other** for anything unusual. Tapping a chip
+  filters the format table; tapping it again clears the filter; starting a download always clears it.
+- A rung the source does not have is simply absent — the UI never offers an 8K a 4K video cannot deliver.
+- The batch bar gained an explicit **8K (when available)** preset and the "other" label.
+
+### Added — feedback & bug report
+- `/feedback` page, sidebar entry, footer link and a card on the dashboard all open the same form: category,
+  message, optional email, severity, an "email me when fixed" switch and the context that will be attached
+  (page, language, version, the link you were using — never a file, never a password).
+- `POST /api/feedback` stores one JSON line per report in `feedback.jsonl` (path configurable with
+  `FEEDBACK_FILE`), rate-limited per IP. Unknown fields are dropped server-side; control characters are
+  stripped; the IP is kept only as a 12-character hash.
+- If the report **cannot** be stored the request fails with 503 and the form offers the email route — the UI
+  never claims success it did not get. A failed send keeps the form open and pulses the email button.
+- `/api/feedback` (read) and `/api/feedback/export` require the admin session.
+
+### Added — contact + how to download
+- **requirepart@gmail.com** is the published contact address: `/contact`, `/feedback`, the footer, the sidebar
+  and the mailto fallback in the feedback form. Override with `CONTACT_EMAIL`.
+- The dashboard now carries a full **How to download** description (copy the link → paste → choose a quality and
+  save, with the live speed/time note) in addition to the three-step strip, and links to `/how-to-use`.
+
+### Fixed
+- `comments.js` threw on every page that did not contain the Comment Intelligence markup (it was removed in
+  3.8.1) — it now returns early when the form is absent. This had been breaking every harness that loaded it.
+- `feedback.js` passed an options object where `openModal()` expects HTML, so the form never opened.
+- `.ci-prev-img` no longer uses a fixed 108 px width that could force a narrow dialog to overflow.
+- The spring maths itself: the first version multiplied the position by the damping factor, which moved the bar
+  *away* from a higher target (the bar dipped before it climbed). It is a real spring now.
+- The landing page understands every language code in the picker instead of only `en`/`bn`.
+
+### Tests
+**424 Python tests** (33 new in `test_v4.py`: every language renders, RTL direction, contact address on every
+page, feedback storage/whitelist/hash/validation/failure path, admin-only reads, 8K and every rung accepted by
+request validation). **New `v4.mjs` harness: 52/52** (language engine + picker DOM + search, spring motion,
+monotonicity, readout precision, quality sheet filtering, feedback form open/POST/failure, RTL switching).
+Existing harnesses re-run green: cv 42, cv-mobile 22, ci-mobile 15, reqlert 5, dedupe 8, rendertest 11, check 6.
+
 ## 3.8.1 — 2026-11-30
 
 ### Removed — Comment Intelligence from the dashboard menu
