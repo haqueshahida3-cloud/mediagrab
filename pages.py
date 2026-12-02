@@ -68,6 +68,9 @@ PAGES: dict[str, dict] = {
     "about": {"path": "/about", "prio": "0.6", "meta": {
         "en": ("About MediaGrab", "Why MediaGrab exists, how it works and what we stand for."),
         "bn": ("MediaGrab সম্পর্কে", "MediaGrab কেন, কীভাবে কাজ করে এবং আমাদের নীতি।")}},
+    "feedback": {"path": "/feedback", "prio": "0.5", "meta": {
+        "en": ("Feedback & Bug Report — MediaGrab", "Report a problem, a missing quality or an idea. No account needed."),
+        "bn": ("মতামত ও বাগ রিপোর্ট — MediaGrab", "সমস্যা, অনুপস্থিত কোয়ালিটি বা আইডিয়া জানান। অ্যাকাউন্ট লাগে না।")}},
     "contact": {"path": "/contact", "prio": "0.5", "meta": {
         "en": ("Contact — MediaGrab", "Get in touch about support, feedback or copyright requests."),
         "bn": ("যোগাযোগ — MediaGrab", "সাপোর্ট, মতামত বা কপিরাইট অনুরোধের জন্য যোগাযোগ করুন।")}},
@@ -117,13 +120,21 @@ def base_url(request: Request) -> str:
     return f"{proto or request.url.scheme}://{host}"
 
 
+# Languages with server-rendered copy. Mirrors i18n-langs.js CORE_LANGS: `en` and `bn` have translated
+# templates; the other six translate the client-rendered interface (pickers, queue, quality list) and fall
+# back to English for the long-form page copy, which is exactly what the picker says they do.
+LANGS = ("en", "bn", "hi", "ar", "es", "fr", "id", "pt-BR")
+RTL_LANGS = {"ar", "ur", "fa", "he"}
+
+
 def lang_of(request: Request) -> str:
     q = request.query_params.get("lang")
-    if q in ("en", "bn"):
+    if q in LANGS:
         return q
     c = request.cookies.get("mg_lang")
-    if c in ("en", "bn"):
+    if c in LANGS:
         return c
+    # No explicit choice: only Bengali has translated templates, so don't guess a language we cannot render.
     return "bn" if request.headers.get("accept-language", "").lower().startswith("bn") else "en"
 
 
@@ -142,10 +153,13 @@ def render(request: Request, template: str, key: str, status: int = 200, **ctx) 
     title, desc = page["meta"].get(lang, page["meta"]["en"])
     base = base_url(request)
     path = page["path"] if key in PAGES else request.url.path
-    canonical = base + path + ("?lang=bn" if lang == "bn" else "")
+    canonical = base + path + (f"?lang={lang}" if lang not in ("en",) else "")
     html = env.get_template(template).render(
-        request=request, lang=lang, t=CHROME[lang], key=key, title=title, description=desc,
+        # CHROME only carries translated template copy for en/bn. The other six languages translate the
+        # client-rendered interface, so their server-rendered chrome legitimately falls back to English.
+        request=request, lang=lang, t=CHROME.get(lang, CHROME["en"]), key=key, title=title, description=desc,
         base=base, path=path, canonical=canonical, alt_en=base + path, alt_bn=base + path + "?lang=bn",
+        dir="rtl" if lang in RTL_LANGS else "ltr", lang_list=LANGS,
         version=settings.version, app_name=settings.app_name, contact_email=settings.contact_email,
         admin_enabled=settings.admin_enabled, build_date=BUILD_DATE, year=time.gmtime().tm_year,
         settings=settings, json=json, **ctx,
@@ -206,7 +220,7 @@ async def comments_redirect():
     return RedirectResponse("/tools?tool=image", status_code=301)
 
 
-for _key in ("platforms", "how-to-use", "faq", "about", "contact", "privacy", "terms", "dmca", "api-docs"):
+for _key in ("platforms", "how-to-use", "faq", "about", "contact", "feedback", "privacy", "terms", "dmca", "api-docs"):
     router.add_api_route(PAGES[_key]["path"], _page(_key), methods=["GET"])
 
 
@@ -231,8 +245,10 @@ async def sitemap(request: Request):
         loc = base + p["path"]
         urls.append(
             f"<url><loc>{loc}</loc><lastmod>{BUILD_DATE}</lastmod><priority>{p['prio']}</priority>"
-            f'<xhtml:link rel="alternate" hreflang="en" href="{loc}"/>'
-            f'<xhtml:link rel="alternate" hreflang="bn" href="{loc}?lang=bn"/></url>'
+            + "".join(
+                f'<xhtml:link rel="alternate" hreflang="{code}" '
+                f'href="{loc}{"" if code == "en" else "?lang=" + code}"/>' for code in ("en", "bn")
+            ) + "</url>"
         )
     xml = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
            'xmlns:xhtml="http://www.w3.org/1999/xhtml">' + "".join(urls) + "</urlset>")

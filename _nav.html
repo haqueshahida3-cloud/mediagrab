@@ -23,6 +23,7 @@
     ("how-to-use", "/how-to-use", t.nav_how, "nav.howto", "help", "3-step guide"),
     ("faq", "/faq", t.nav_faq, "nav.faq", "message", "Answers & troubleshooting"),
     ("about", "/about", t.about, "nav.about", "info", "Why MediaGrab exists"),
+    ("feedback", "/feedback", "Feedback", "nav.feedback", "message", "Report a bug or send an idea"),
     ("contact", "/contact", t.contact, "nav.contact", "mail", "Support & copyright"),
     ("api-docs", "/api-docs", t.api, "nav.api", "code", "REST API reference"),
     ("privacy", "/privacy", t.privacy, "nav.privacy", "shield", "Privacy policy"),
@@ -50,6 +51,15 @@
     {% endfor %}
   </nav>
 
+  <div class="side-help">
+    <button class="side-link side-feedback" type="button" data-feedback="bug" data-i18n-title="nav.feedback" title="{{ 'Feedback & bug report' if lang != 'bn' else 'মতামত ও বাগ রিপোর্ট' }}">
+      <i data-icon="message"></i><span data-i18n="nav.feedback">{{ 'Feedback & bug report' if lang != 'bn' else 'মতামত ও বাগ রিপোর্ট' }}</span>
+    </button>
+    <a class="side-link side-mail" href="mailto:{{ contact_email }}" title="{{ contact_email }}">
+      <i data-icon="mail"></i><span class="side-mail-text">{{ contact_email }}</span>
+    </a>
+  </div>
+
   <div class="go-premium">
     <span class="gp-crown"><i data-icon="smartphone"></i></span>
     <b data-i18n="nav.installTitle">Install MediaGrab</b>
@@ -71,7 +81,10 @@
   <div class="topbar-actions">
     <span class="status-pill" id="topStatus" data-state="checking" role="status"><span class="status-dot"></span><span class="status-text" data-i18n="nav.online">Systems online</span></span>
     <button id="installBtn" class="btn btn-ghost btn-sm hidden" type="button"><i data-icon="smartphone"></i><span class="hide-sm" data-i18n="nav.install">Install app</span></button>
-    <button id="langBtn" class="icon-btn lang-btn" type="button" aria-label="Change language / ভাষা পরিবর্তন" data-lang-target="{{ 'en' if lang == 'bn' else 'bn' }}"><i data-icon="globe"></i><span id="langLabel">{{ t.lang }}</span></button>
+    <div class="nav-more" id="langWrap">
+      <button id="langBtn" class="icon-btn lang-btn" type="button" aria-label="Change language / ভাষা" aria-haspopup="listbox" aria-expanded="false" aria-controls="langMenu" title="Language"><i data-icon="globe"></i><span id="langLabel">{{ t.lang }}</span></button>
+      <div class="menu-pop theme-pop lang-pop hidden" id="langMenu" role="listbox" aria-label="Language"></div>
+    </div>
     <div class="nav-more" id="themeWrap">
       <button id="themeBtn" class="icon-btn" type="button" aria-label="Theme" aria-haspopup="true" aria-expanded="false"><i data-icon="palette" id="themeIcon"></i></button>
       <div class="menu-pop theme-pop hidden" id="themeMenu" role="group"></div>
@@ -90,5 +103,7 @@
     <div class="mm-group" data-i18n="{{ gkey }}">{{ glabel }}</div>
     {% for k, href, label, i18n, icon_name, hint in items %}<a href="{{ href }}"{% if key == k %} class="active"{% endif %}><i data-icon="{{ icon_name }}"></i><span data-i18n="{{ i18n }}">{{ label }}</span></a>{% endfor %}
     {% endfor %}
+    <button class="mm-feedback" type="button" data-feedback="bug"><i data-icon="message"></i><span data-i18n="nav.feedback">{{ 'Feedback & bug report' if lang != 'bn' else 'মতামত ও বাগ রিপোর্ট' }}</span></button>
+    <a class="mm-mail" href="mailto:{{ contact_email }}"><i data-icon="mail"></i><span>{{ contact_email }}</span></a>
   </nav>
 </div>

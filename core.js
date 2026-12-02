@@ -1,10 +1,19 @@
 // MediaGrab shared core: helpers, i18n, formatting, API, toasts, modal, theme engine, page chrome.
 import { STRINGS } from './i18n.js';
 import { EXTRA } from './i18n-v2.js';
+import { ALL_LANGS, SMALL, NEW_EN, NEW_BN, LANG_LIST, CORE_LANGS, assertLangParity } from './i18n-langs.js';
 import { icon, brandIcon, hydrateIcons, PLATFORM_META } from './icons.js';
 
-for (const l of Object.keys(EXTRA)) Object.assign(STRINGS[l] || (STRINGS[l] = {}), EXTRA[l]);
-export { STRINGS, icon, brandIcon, hydrateIcons, PLATFORM_META };
+// Merge order matters: base strings → v2 extras → v4 language pack → the small per-language key packs.
+// Later packs win, and a missing key falls through to English inside t(), so no language can show a raw key.
+for (const l of Object.keys(STRINGS)) {
+  STRINGS[l] = { ...STRINGS[l], ...(EXTRA[l] || {}), ...(ALL_LANGS[l] || {}), ...(SMALL[l] || {}) };
+}
+for (const [l, pack] of Object.entries(ALL_LANGS)) if (!STRINGS[l]) STRINGS[l] = { ...STRINGS.en, ...pack, ...(SMALL[l] || {}) };
+Object.assign(STRINGS.en, NEW_EN);
+Object.assign(STRINGS.bn || (STRINGS.bn = {}), NEW_BN);
+for (const code of CORE_LANGS) if (!STRINGS[code]) STRINGS[code] = {};
+export { STRINGS, icon, brandIcon, hydrateIcons, PLATFORM_META, LANG_LIST, CORE_LANGS };
 
 /* ------------------------------------------------------------------ helpers */
 export const $ = (s, el = document) => el.querySelector(s);
@@ -19,8 +28,12 @@ export const store = {
   raw(k, v) { try { if (v === undefined) return localStorage.getItem('mg.' + k); if (v === null) return localStorage.removeItem('mg.' + k); localStorage.setItem('mg.' + k, v); } catch { return null; } },
 };
 
+const meta = (name) => document.querySelector(`meta[name="mg:${name}"]`)?.getAttribute('content') || '';
+export const CONTACT_EMAIL = meta('contact') || 'requirepart@gmail.com';
+
 export const ui = {
   lang: STRINGS[document.documentElement.lang] ? document.documentElement.lang : 'en',
+  langChosen: false,
   spa: false,
   installPrompt: null,
   langListeners: [],
@@ -34,7 +47,15 @@ export function t(key, vars) {
   if (vars) s = s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? ''));
   return s;
 }
-export const locale = () => (ui.lang === 'bn' ? 'bn-BD' : 'en-US');
+// Every language in the picker maps to a real Intl locale. `en` is deliberately *not* pinned to en-US:
+// a Gujarati-speaking visitor who picked English gets 1,024, not 1 024 with a stray comma rule.
+export const INTL_LOCALE = {
+  en: undefined, bn: 'bn-BD', hi: 'hi-IN', ar: 'ar-EG', es: 'es-ES', fr: 'fr-FR', id: 'id-ID', 'pt-BR': 'pt-BR',
+  'zh-Hans': 'zh-CN', ru: 'ru-RU', ur: 'ur-PK', tr: 'tr-TR', de: 'de-DE', ja: 'ja-JP', ko: 'ko-KR',
+};
+export const RTL_LANGS = new Set(['ar', 'ur', 'fa', 'he']);
+export const locale = () => INTL_LOCALE[ui.lang] || (ui.lang === 'bn' ? 'bn-BD' : 'en-US');
+export const isRTL = () => RTL_LANGS.has(ui.lang);
 export const bnDigits = (s) => String(s).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
 export const localDigits = (s) => (ui.lang === 'bn' ? bnDigits(s) : String(s));
 export const fmtNum = (n) => new Intl.NumberFormat(locale()).format(n);
@@ -73,26 +94,34 @@ export function applyI18n(root = document) {
   $$('[data-i18n-placeholder]', root).forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
   $$('[data-i18n-label]', root).forEach((el) => { el.label = t(el.dataset.i18nLabel); });
 }
+export const langName = (code, english = false) => {
+  const row = LANG_LIST.find((l) => l.code === code);
+  return row ? (english ? row.english : row.native) : code;
+};
 export function setLang(lang) {
   lang = STRINGS[lang] ? lang : 'en';
+  ui.langChosen = true;
   store.raw('lang', lang);
   document.cookie = `mg_lang=${lang};path=/;max-age=31536000;samesite=lax`;
-  if (!ui.spa) {  // server-rendered pages: reload in the other language
-    const u = new URL(location.href);
-    if (lang === 'bn') u.searchParams.set('lang', 'bn'); else u.searchParams.delete('lang');
+  const u = new URL(location.href);
+  if (lang === 'en') u.searchParams.delete('lang'); else u.searchParams.set('lang', lang);
+  if (!ui.spa) {  // server-rendered pages: reload so <html lang/dir> and the server-rendered copy follow
     location.href = u.toString();
     return;
   }
   ui.lang = lang;
   document.documentElement.lang = lang;
+  document.documentElement.dir = RTL_LANGS.has(lang) ? 'rtl' : 'ltr';
   const lb = $('#langLabel');
-  if (lb) lb.textContent = lang === 'bn' ? 'English' : 'বাংলা';
-  const u = new URL(location.href);
-  if (lang === 'bn') u.searchParams.set('lang', 'bn'); else u.searchParams.delete('lang');
+  if (lb) lb.textContent = langName(lang);
   history.replaceState(history.state, '', u.toString());
   applyI18n();
   renderThemeMenu();
+  renderLangMenu();
   ui.langListeners.forEach((cb) => cb(lang));
+  // CustomEvent is constructed from the page's own window: a bare CustomEvent from another realm is
+  // rejected by dispatchEvent (and would be on iOS Safari < 15 too).
+  document.dispatchEvent(new (document.defaultView || window).CustomEvent('mg:lang', { detail: lang }));
 }
 export const onLang = (cb) => ui.langListeners.push(cb);
 
@@ -545,6 +574,59 @@ export function bindThemeMenu() {
   document.addEventListener('click', close);
 }
 
+/* ------------------------------------------------------------------ language picker */
+/**
+ * The picker is a popover, not a toggle: fifteen languages cannot be cycled through one button.
+ * Languages with a complete interface come first and are labelled as such; the rest are listed under
+ * "interface in English" instead of being presented as finished translations.
+ */
+export function renderLangMenu() {
+  const menu = $('#langMenu');
+  if (!menu) return;
+  const q = (menu.dataset.q || '').trim().toLowerCase();
+  const rows = LANG_LIST.filter((l) => !q || l.native.toLowerCase().includes(q) || l.english.toLowerCase().includes(q) || l.code.toLowerCase().includes(q));
+  const row = (l) => `<button type="button" class="lang-row${l.code === ui.lang ? ' on' : ''}" data-lang="${esc(l.code)}" role="option" aria-selected="${l.code === ui.lang}" lang="${esc(l.code)}">
+      <span class="lr-native">${esc(l.native)}</span>${l.code === 'en' ? '' : `<span class="lr-en">${esc(l.english)}</span>`}
+      ${l.code === ui.lang ? '<i class="lr-tick">✓</i>' : ''}</button>`;
+  const core = rows.filter((l) => l.core), more = rows.filter((l) => !l.core);
+  menu.innerHTML = `
+    <div class="tp-head">${icon('globe')}<span>${esc(t('lang.title'))}</span></div>
+    <input class="lang-search" id="langSearch" type="search" autocomplete="off" placeholder="${esc(t('lang.search'))}" value="${esc(menu.dataset.q || '')}" aria-label="${esc(t('lang.search'))}">
+    <div class="lang-list" role="listbox" aria-label="${esc(t('lang.title'))}">
+      ${core.length ? `<div class="label">${esc(t('lang.core'))}</div>${core.map(row).join('')}` : ''}
+      ${more.length ? `<div class="label">${esc(t('lang.more'))}</div>${more.map(row).join('')}` : ''}
+      ${rows.length ? '' : `<div class="label">${esc(t('lang.none'))}</div>`}
+    </div>
+    <p class="lang-note">${esc(t('lang.note'))}</p>`;
+  const search = $('#langSearch', menu);
+  search?.addEventListener('input', () => { menu.dataset.q = search.value; renderLangMenu(); });
+  menu.querySelectorAll('[data-lang]').forEach((b) => b.addEventListener('click', () => {
+    setLang(b.dataset.lang);
+    menu.classList.add('hidden');
+    $('#langBtn')?.setAttribute('aria-expanded', 'false');
+  }));
+  if (menu.dataset.open === '1') search?.focus();
+}
+
+export function bindLangMenu() {
+  const btn = $('#langBtn'), menu = $('#langMenu');
+  if (!btn || !menu) return;
+  const close = () => { menu.classList.add('hidden'); btn.setAttribute('aria-expanded', 'false'); };
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = menu.classList.contains('hidden');
+    menu.dataset.open = open ? '1' : '0';
+    menu.classList.toggle('hidden', !open);
+    btn.setAttribute('aria-expanded', String(open));
+    if (open) { menu.dataset.q = ''; renderLangMenu(); }
+  });
+  menu.addEventListener('click', (e) => e.stopPropagation());
+  document.addEventListener('click', close);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !menu.classList.contains('hidden')) { close(); btn.focus(); }
+  });
+}
+
 /* ------------------------------------------------------------------ shortcuts help */
 export const SHORTCUTS = [
   [['/'], 'kb.focus'], [['Ctrl', 'V'], 'kb.paste'], [['D'], 'kb.downloads'], [['H'], 'kb.history'], [['S'], 'kb.settings'],
@@ -600,7 +682,9 @@ export function initChrome({ spa = false, onKey } = {}) {
   renderThemeMenu();
   if (bgPref() === 'image') loadBgImage();
 
-  $('#langBtn')?.addEventListener('click', () => setLang(ui.lang === 'bn' ? 'en' : 'bn'));
+  bindLangMenu();
+  renderLangMenu();
+  document.documentElement.dir = RTL_LANGS.has(ui.lang) ? 'rtl' : 'ltr';
   $('#sideLightBtn')?.addEventListener('click', () => setTheme('light'));
   $('#sideDarkBtn')?.addEventListener('click', () => setTheme('dark'));
 
@@ -620,7 +704,7 @@ export function initChrome({ spa = false, onKey } = {}) {
     const k = e.key.toLowerCase();
     if (e.key === '?') { e.preventDefault(); showShortcuts(); }
     else if (k === 't') cycleTheme();
-    else if (k === 'l') setLang(ui.lang === 'bn' ? 'en' : 'bn');
+    else if (k === 'l') $('#langBtn')?.click();
     else if (k === 'm' && location.pathname !== '/tools') location.href = '/tools';
   });
   setupPWA();

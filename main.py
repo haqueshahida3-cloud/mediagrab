@@ -24,8 +24,8 @@ from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddle
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.concurrency import run_in_threadpool
 
-from . import botguard, comment_analytics, comments, pages
-from .admin import router as admin_router
+from . import botguard, comment_analytics, comments, feedback, pages
+from .admin import require_admin, router as admin_router
 from .config import settings
 from .detect import analyze
 from .extras import download_subtitle
@@ -237,6 +237,16 @@ class CommentRepliesRequest(BaseModel):
 
 class ProfilePostsRequest(BaseModel):
     url: str = Field(..., min_length=4, max_length=2048)
+
+
+class FeedbackRequest(BaseModel):
+    """A user report. Every field is clamped server-side too (feedback.normalize), not just here."""
+    kind: str = Field("bug", max_length=20)
+    severity: str = Field("normal", max_length=12)
+    message: str = Field(..., min_length=10, max_length=4000)
+    email: str = Field("", max_length=254)
+    reply: bool = False
+    meta: dict = Field(default_factory=dict)
 
 
 class SubtitleRequest(BaseModel):
@@ -647,6 +657,47 @@ async def comments_analytics(request: Request,
         "comments": payload["comments"],
         "report": report,
     }
+
+
+@app.post("/api/feedback", tags=["system"])
+async def api_feedback(body: FeedbackRequest, request: Request):
+    """Store one feedback / bug report. No account, no email required, rate-limited per IP.
+
+    Returns the stored id so the UI can say "report ab12cd34 is saved" instead of a vague thank-you.
+    """
+    ip = client_ip(request)
+    limiter.enforce(f"fb:{ip}", settings.rate_limit_info)
+    try:
+        result = await run_in_threadpool(
+            feedback.submit,
+            {"kind": body.kind, "severity": body.severity, "message": body.message,
+             "email": body.email, "reply": body.reply, "meta": body.meta},
+            ip,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except feedback.FeedbackError as exc:
+        raise HTTPException(503, str(exc)) from None
+    return result
+
+
+@app.get("/api/feedback", tags=["system"])
+async def api_feedback_read(request: Request, limit: int = Query(50, ge=1, le=500)):
+    """Recent reports. Admin session required — the file itself never leaves the server otherwise."""
+    require_admin(request)
+    return {"items": feedback.recent(limit), "stats": feedback.stats()}
+
+
+@app.post("/api/feedback/export", tags=["system"])
+async def api_feedback_export(request: Request):
+    """Download the whole feedback file as JSON (admin session + CSRF header, same as every admin POST)."""
+    require_admin(request)
+    rows = feedback.recent(10_000)
+    body = json.dumps(rows, ensure_ascii=False, indent=2)
+    return Response(body, media_type="application/json", headers={
+        "Content-Disposition": content_disposition("feedback.json", "mediagrab-feedback"),
+        "Cache-Control": "no-store",
+    })
 
 
 @app.post("/api/subtitles", tags=["media"])

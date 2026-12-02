@@ -3,10 +3,12 @@ import {
   $, $$, esc, sleep, truncate, store, ui, t, STRINGS, locale, localDigits, fmtNum, fmtCompact, fmtBytes, fmtSpeed, fmtDur,
   fmtDate, timeAgo, applyI18n, setLang, onLang, extractUrl, detectPlatform, pname, api, toast, openModal, closeModal,
   modalOpen, icon, brandIcon, hydrateIcons, initChrome, showShortcuts, THEMES, ACCENTS, BACKGROUNDS, themePref, setTheme,
+  langName,
   accentKey, setAccent, bgPref, setBg, setBgImage, motionReduced, setMotion, saveUrl, PLATFORM_META,
   themeCardsHTML, accentPickerHTML, bgCardsHTML, liveStripHTML, bindAccentCustom, bindThemePreview, paintBgPreviews, endThemePreview,
 } from './core.js';
 import { commentStat, contentHint } from './comments-viewer.js';
+import { springTo, resetSpring, progressReadout } from './liquid.js';
 
 const ACTIVE = new Set(['queued', 'preparing', 'downloading', 'processing']);
 const DEFAULT_SETTINGS = {
@@ -428,11 +430,49 @@ function dlButton(kind, quality, label, extra = '') {
   return `<button class="btn-dl" type="button" data-dl data-kind="${kind}" data-quality="${esc(quality)}" data-label="${esc(label)}" ${extra}>${icon('download')}<span>${esc(t('btn.download'))}</span></button>`;
 }
 
+/**
+ * The quality sheet: one liquid chip per rung (8K · 4K · 1440p · 1080p · 720p · 480p · 360p · 240p …) plus
+ * "Other" for anything unusual, built *only* from the formats this link actually offers. A rung the source
+ * doesn't have is shown disabled rather than hidden, so the list is predictable across links and nobody is
+ * promised an 8K that does not exist; "Other" reveals the full format table, which stays the source of truth.
+ */
+const RUNG_BADGE = { 4320: '8K', 2160: '4K', 1080: 'FHD', 720: 'HD', 480: 'SD', 360: 'SD', 240: 'SD' };
+const RUNG_ORDER = [4320, 2160, 1440, 1080, 720, 480, 360, 240, 144];
+function rungOf(v) {
+  const r = Number(v.res) || 0;
+  const hit = RUNG_ORDER.find((x) => Math.abs(r - x) <= Math.max(24, x * 0.04));
+  return hit || r;
+}
+function qualitySheet(d) {
+  if (!d.video.length) return '';
+  const have = new Map();
+  for (const v of d.video) {
+    const rung = rungOf(v);
+    if (!have.has(rung) || (Number(v.res) || 0) > (Number(have.get(rung).res) || 0)) have.set(rung, v);
+  }
+  const rungs = [...RUNG_ORDER].filter((r) => have.has(r)).sort((a, b) => b - a);
+  const extra = [...have.keys()].filter((r) => !RUNG_ORDER.includes(r)).sort((a, b) => b - a);
+  const chip = (rung) => {
+    const v = have.get(rung);
+    const label = rung >= 1000 ? `${localDigits(rung / 1000 * 10 / 10)}K` : `${localDigits(rung)}p`;
+    const name = rung === 4320 ? '8K' : rung === 2160 ? '4K' : label;
+    const badge = v.badge || RUNG_BADGE[rung] || (rung >= 2160 ? '4K' : rung >= 720 ? 'HD' : 'SD');
+    return `<button type="button" class="qchip" data-qrung="${rung}" data-qid="${esc(v.id === 'best' ? 'best' : v.id)}" aria-pressed="false"><b class="q-${esc(badge)}">${esc(name)}</b>${v.size ? `<span>${fmtBytes(v.size)}</span>` : ''}</button>`;
+  };
+  return `<div class="qsheet" data-qsheet>
+    <div class="qsheet-head"><b>${esc(t('qs.title'))}</b><small>${esc(t('qs.onlyReal'))}</small></div>
+    <div class="qsheet-chips" role="group" aria-label="${esc(t('qs.title'))}">
+      ${rungs.map(chip).join('')}
+      ${extra.length ? `<button type="button" class="qchip" data-qrung="other" aria-pressed="false"><b class="q-SD">${esc(t('qs.other'))}</b><span>${localDigits(extra.length)}</span></button>` : ''}
+    </div>
+  </div>`;
+}
+
 function videoPanel(d) {
   if (!d.video.length) return `<div class="empty-note">${esc(t('rc.noVideo'))}</div>`;
-  return `<div class="fmt-list">${d.video.map((v) => {
+  return `${qualitySheet(d)}<div class="fmt-list">${d.video.map((v) => {
     const extra = [v.ext.toUpperCase(), (v.codecs && v.codecs.length > 1 ? v.codecs.join('/') : v.codec), v.fps && v.fps > 30 ? `${v.fps}fps` : ''].filter(Boolean).join(' · ');
-    return `<div class="fmt-row">
+    return `<div class="fmt-row" data-qrow="${rungOf(v)}">
       <span class="q-badge q-${v.badge}">${esc(v.badge)}</span>
       <div class="fmt-main"><b>${esc(v.label)}${v.hdr ? ' <span class="tag hdr">HDR</span>' : ''}${v === d.video[0] ? ` <span class="tag">${esc(t('rc.best'))}</span>` : ''}</b><small>${v.original ? `<span class="orig">${esc(t('rc.orig', { r: localDigits(v.original) }))}</span> · ` : ''}${esc(extra)}</small></div>
       <span class="fmt-size">${v.size ? '~' + fmtBytes(v.size) : '—'}</span>
@@ -580,6 +620,24 @@ function bindResult(d) {
   const root = $('#result');
   $$('.rc-tab', root).forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
   $('#rcDesc')?.addEventListener('click', (e) => e.currentTarget.classList.toggle('open'));
+  const sheet = $('[data-qsheet]', root);
+  if (sheet) {
+    sheet.querySelectorAll('[data-qrung]').forEach((chip) => chip.addEventListener('click', () => {
+      const val = chip.dataset.qrung;
+      const other = val === 'other';
+      const already = chip.classList.contains('on');
+      sheet.querySelectorAll('[data-qrung]').forEach((c) => { c.classList.remove('on'); c.setAttribute('aria-pressed', 'false'); });
+      $$('[data-qrow]', root).forEach((row) => {
+        row.classList.remove('is-dim', 'is-hit');
+        const match = other ? !RUNG_ORDER.includes(Number(row.dataset.qrow)) : Number(row.dataset.qrow) === Number(val);
+        row.classList.toggle('is-dim', !already && !match);
+        row.classList.toggle('is-hit', !already && match);
+      });
+      if (!already) { chip.classList.add('on'); chip.setAttribute('aria-pressed', 'true'); }
+      const first = $('.fmt-row.is-hit', root);
+      if (first && !already) first.scrollIntoView({ block: 'nearest', behavior: motionReduced() ? 'auto' : 'smooth' });
+    }));
+  }
   $('#loadPlaylistBtn')?.addEventListener('click', () => fetchInfo(d.playlist_url, { playlist: true }));
   $('#shareBtn')?.addEventListener('click', () => navigator.share({ title: d.title, url: d.webpage_url }).catch(() => {}));
   const th = $('#rcThumb');
@@ -587,6 +645,10 @@ function bindResult(d) {
     if (d.platform === 'youtube' && d.id) openModal(d.title, `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(d.id)}?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`);
     else window.open(d.webpage_url, '_blank', 'noopener');
   };
+  $$('[data-dl]', root).forEach((b) => b.addEventListener('click', () => {
+    $$('[data-qrow]', root).forEach((row) => row.classList.remove('is-dim', 'is-hit'));
+    sheet?.querySelectorAll('[data-qrung]').forEach((c) => { c.classList.remove('on'); c.setAttribute('aria-pressed', 'false'); });
+  }, { capture: true }));
   th?.addEventListener('click', preview);
   th?.addEventListener('keydown', (e) => { if (e.key === 'Enter') preview(); });
   $$('[data-dl]', root).forEach((btn) => btn.addEventListener('click', () => onRowDownload(btn)));
@@ -1241,7 +1303,7 @@ function queueItemHtml(j) {
       <div class="q-meta" data-slot="meta">${c.meta}</div>
       ${j.status === 'error' ? `<div class="q-err" data-slot="err">${esc(j.error)}</div>`
         : j.status === 'cancelled' ? ''
-        : `<div class="progress ${c.indet ? 'indeterminate' : ''} ${j.status === 'finished' ? 'done' : ''}" data-slot="bar"><div class="bar" style="width:${c.pct}%"></div></div>`}
+        : `<div class="progress liquid ${c.indet ? 'indeterminate' : ''} ${j.status === 'finished' ? 'done' : ''}" data-slot="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(c.pct)}"><div class="bar" style="--p:${c.pct};width:${c.pct}%"><span class="bar-meniscus"></span></div></div>`}
       ${j.status === 'cancelled' || j.status === 'error' ? '' : `<div class="q-sub" data-slot="sub"><span>${esc(c.left)}</span><span>${esc(c.right)}</span></div>`}
       ${j.status === 'paused' ? `<div class="q-sub" data-slot="pausedNote"><span>${esc(t('q.pausedNote'))}</span></div>` : ''}
       ${j.status === 'finished' ? `<div class="q-media-wrap" data-slot="chips">${mediaChips(j)}</div>` : ''}
@@ -1256,9 +1318,11 @@ function itemContent(j) {
   const running = j.status === 'downloading' || j.status === 'preparing' || j.status === 'processing';
   const indet = (j.status !== 'downloading' && j.status !== 'finished' && j.status !== 'paused') || (j.status === 'downloading' && !j.progress);
   const pct = j.status === 'finished' ? 100 : j.progress || 0;
+  const ro = progressReadout({ ...j, progress: pct }, fmtBytes, fmtDur);
   const left = (j.status === 'downloading' || j.status === 'paused') && (j.downloaded || pct)
-    ? `${localDigits(Math.floor(pct))}%${j.downloaded ? ' · ' + fmtBytes(j.downloaded) : ''}${j.total ? ' / ' + fmtBytes(j.total) : ''}` : '';
-  const right = j.status === 'downloading' ? [fmtSpeed(j.speed), j.eta != null ? t('q.eta', { t: fmtDur(j.eta) }) : ''].filter(Boolean).join(' · ') : '';
+    ? `${localDigits(ro.shown)}%${ro.left ? ' · ' + ro.left : ''}` : '';
+  const right = j.status === 'downloading'
+    ? [fmtSpeed(ro.speed), ro.eta != null ? t('q.eta', { t: fmtDur(ro.eta) }) : ''].filter(Boolean).join(' · ') : '';
   let actions = '';
   if (j.pausable && running) actions += `<button class="chip-btn" data-qa="pause">${icon('pause')}${esc(t('q.pause'))}</button>`;
   if (j.status === 'paused') actions += `<button class="chip-btn primary" data-qa="resume">${icon('play')}${esc(t('q.resume'))}</button>`;
@@ -1364,6 +1428,11 @@ function renderQueueItem(j) {
   }
   const c = itemContent(j);
   const n = nodesFor(el);
+  // Set the exact reported width immediately (so the card is correct even before a frame paints);
+  // the spring in liquid.js then animates from whatever is on screen towards that value.
+  if (n.fill && j.status !== 'queued' && j.status !== 'preparing' && n.fill.style.width !== `${c.pct}%`) {
+    n.fill.style.width = `${c.pct}%`;
+  }
   if (n.stage) {
     const txt = stageText(j);
     const last = n.stage.lastChild;
@@ -1376,8 +1445,12 @@ function renderQueueItem(j) {
     if (n.bar.classList.contains('indeterminate') !== c.indet) n.bar.classList.toggle('indeterminate', c.indet);
     const done = j.status === 'finished';
     if (n.bar.classList.contains('done') !== done) n.bar.classList.toggle('done', done);
-    const w = `${c.pct}%`;
-    if (n.fill && n.fill.style.width !== w) n.fill.style.width = w;
+    if (n.bar.getAttribute('aria-valuenow') !== String(Math.round(c.pct))) {
+      n.bar.setAttribute('aria-valuenow', String(Math.round(c.pct)));
+    }
+    // A restarted job must go back to zero; anything else is a forward-only spring.
+    if (j.status === 'queued' || j.status === 'preparing') resetSpring(n.bar, 0);
+    else springTo(n.bar, c.pct, { bar: n.fill });
   }
   if (n.subL && n.subL.textContent !== c.left) n.subL.textContent = c.left;
   if (n.subR && n.subR.textContent !== c.right) n.subR.textContent = c.right;
@@ -1391,6 +1464,8 @@ if (typeof window !== 'undefined') {
   window.__mgOnJobUpdate = onJobUpdate;
   window.__mgSubmitJob = submitJob;
   window.__mgPollDelay = pollDelay;
+  window.__mgLastResult = () => (state.info ? { url: state.infoUrl, platform: state.info.platform, screen: (state.info.media_type || 'video') } : null);
+  window.__mgLastJob = () => { const jobs = [...state.jobs.values()]; const j = jobs.sort((a, b) => (b.created || 0) - (a.created || 0))[0]; return j || null; };
   window.__mgFlushPaint = () => { if (paintFrame) { cancelAnimationFrame(paintFrame); flushQueuePaint(); } };
 }
 
@@ -1503,8 +1578,8 @@ function renderSettings() {
       <input type="file" accept="image/*" id="setBgFile" hidden>
       <div class="set-row"><div class="st"><b>${esc(t('theme.motion'))}</b><small>${esc(t('theme.motionD'))}</small></div>
         <label class="switch"><input type="checkbox" id="setMotion" ${motionReduced() ? 'checked' : ''}><span class="track"></span></label></div>
-      <div class="set-row"><div class="st"><b>${esc(t('s.lang'))}</b><small>English / বাংলা</small></div>
-        <button class="chip-btn" id="setLang">${icon('globe')}${ui.lang === 'bn' ? 'English' : 'বাংলা'}</button></div>
+      <div class="set-row"><div class="st"><b>${esc(t('s.lang'))}</b><small>${esc(t('lang.core'))} · ${esc(t('lang.more'))}</small></div>
+        <button class="chip-btn" id="setLang">${icon('globe')}${esc(langName(ui.lang))}</button></div>
 
       <div class="set-section">${esc(t('fav.title'))}</div>
       <p class="muted" style="font-size:.8rem;margin:0 2px 8px">${esc(t('fav.hint'))}</p>
@@ -1542,7 +1617,7 @@ function renderSettings() {
   paintBgPreviews(panel);
   $('#setBgFile').addEventListener('change', async (e) => { if (e.target.files[0]) { await setBgImage(e.target.files[0]); renderSettings(); } });
   $('#setMotion').addEventListener('change', (e) => setMotion(e.target.checked));
-  $('#setLang').onclick = () => setLang(ui.lang === 'bn' ? 'en' : 'bn');
+  $('#setLang').onclick = () => { closeDrawer(); $('#langBtn')?.click(); };
   $('#setKeys').onclick = showShortcuts;
   $('#resetAll').onclick = () => {
     ['jobs', 'history', 'recent', 'settings', 'clipLast'].forEach((k) => localStorage.removeItem('mg.' + k));
@@ -1706,7 +1781,7 @@ async function init() {
   // honour the language stored on this device (the server may have rendered another one)
   const stored = store.raw('lang');
   if (stored && stored !== ui.lang && STRINGS[stored]) { ui.lang = stored; document.documentElement.lang = stored; }
-  $('#langLabel').textContent = ui.lang === 'bn' ? 'English' : 'বাংলা';
+  $('#langLabel').textContent = langName(ui.lang);
   applyI18n();
   onLang(rerenderForLang);
   renderHeroTitle();

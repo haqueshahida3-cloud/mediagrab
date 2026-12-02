@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% set bn = lang == "bn" %}
+{% block main %}
+{{ m.page_hero("Feedback & bug report" if not bn else "মতামত ও বাগ রিপোর্ট",
+   "Something broken, a quality missing, or an idea? Send it here — no account needed." if not bn else
+   "কিছু ভাঙা, কোয়ালিটি নেই, নাকি নতুন আইডিয়া? এখানেই পাঠান — অ্যাকাউন্ট লাগে না।") }}
+<section class="container page-body"><div class="prose">
+  <div class="info-grid">
+    <div class="info-card"><div class="ic"><i data-icon="message"></i></div>
+      <h3>{{ "রিপোর্ট ফর্ম" if bn else "Report form" }}</h3>
+      <p>{{ "যা হয়েছে লিখে পাঠান। লিংক, প্ল্যাটফর্ম ও কোয়ালিটি নিজে থেকেই সাথে যায় — কোনো ব্যক্তিগত ফাইল যায় না।" if bn else "Describe what happened. The link, platform and quality you were using are attached automatically — never any personal file." }}</p>
+      <p style="margin-top:10px"><button class="btn btn-primary" type="button" data-feedback="bug"><i data-icon="message"></i><span>{{ "ফর্ম খুলুন" if bn else "Open the form" }}</span></button></p></div>
+    <div class="info-card"><div class="ic"><i data-icon="mail"></i></div>
+      <h3>{{ "ইমেইল" if bn else "Email" }}</h3>
+      <p><a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
+      <p style="margin-top:10px"><a class="chip-btn" href="mailto:{{ contact_email }}?subject=MediaGrab%20bug"><i data-icon="mail"></i>{{ "ইমেইল করুন" if bn else "Write an email" }}</a></p></div>
+    <div class="info-card"><div class="ic"><i data-icon="shield"></i></div>
+      <h3>{{ "কী সংরক্ষণ হয়" if bn else "What is stored" }}</h3>
+      <p>{{ "আপনার লেখা বার্তা, বেছে নেওয়া ধরন, সময় এবং ডিভাইসের সাধারণ তথ্য (ব্রাউজার, ভাষা, ভার্সন)। আইপি শুধু হ্যাশ করে রাখা হয়। কোনো ফাইল আপলোড হয় না।" if bn else "Your message, the category you pick, the time, and basic device context (browser, language, version). The IP is stored only as a hash. No file is ever uploaded." }}</p></div>
+  </div>
+</div></section>
+{% endblock %}

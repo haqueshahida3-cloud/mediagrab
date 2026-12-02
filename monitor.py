@@ -42,6 +42,7 @@ class Monitor:
         self.started = time.time()
         self.errors: deque[dict] = deque(maxlen=200)
         self.counters: Counter[str] = Counter()
+        self.times: Counter[str] = Counter()   # monotonic seconds spent in a subsystem (feedback store, etc.)
         self.platforms: dict[str, Counter[str]] = {}
         self.rate_limited: Counter[str] = Counter()
         self.notices: dict[str, dict] = {}
@@ -52,6 +53,11 @@ class Monitor:
     def count(self, key: str, n: int = 1) -> None:
         with self.lock:
             self.counters[key] += n
+
+    def spend(self, key: str, seconds: float) -> None:
+        """Total time spent in a subsystem — cheap and lock-protected, no per-call history kept."""
+        with self.lock:
+            self.times[key] += max(0.0, float(seconds))
 
     def result(self, area: str, platform: str, ok: bool) -> None:
         """area: info | download | gallery | convert"""

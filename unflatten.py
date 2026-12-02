@@ -65,6 +65,11 @@ MANIFEST = {
  "faq.html": "templates/pages/faq.html",
  "about.html": "templates/pages/about.html",
  "contact.html": "templates/pages/contact.html",
+ "feedback.html": "templates/pages/feedback.html",
+ "i18n-langs.js": "static/js/i18n-langs.js",
+ "liquid.js": "static/js/liquid.js",
+ "feedback.js": "static/js/feedback.js",
+ "feedback.py": "app/feedback.py",
  "platforms.html": "templates/pages/platforms.html",
  "dmca.html": "templates/pages/dmca.html",
  "how-to-use.html": "templates/pages/how-to-use.html",
@@ -94,18 +99,31 @@ OPTIONAL_ASSETS = ["static/js/mediagrab-ux-upgrade.js", "static/js/dashboard-add
 NUMBERED = re.compile(r"^(?P<stem>.+?)\s*\((?P<n>\d+)\)(?P<ext>\.[^.]+)$")
 
 # 1) "name (1).js" -> "name.js" (highest number wins over an older copy)
+#
+# This must never destroy a *tracked* file. A stray "index (1).html" in the repo used to silently replace
+# templates/index.html, so a clean checkout of main rendered the previous release's home page — tests passed
+# against the old markup and the deploy shipped stale copy. Now: if the base name is part of the project
+# (in MANIFEST, or already on disk), the duplicate is deleted and the real file is left alone. Only a
+# numbered file with no base at all is renamed into place.
 copies = {}
 for f in os.listdir("."):
     m = NUMBERED.match(f)
     if m and os.path.isfile(f):
         copies.setdefault(m["stem"] + m["ext"], []).append((int(m["n"]), f))
 for base, items in copies.items():
-    if base in MANIFEST or base.endswith((".js", ".css")):
-        items.sort()
-        os.replace(items[-1][1], base)
-        for _, extra in items[:-1]:
-            os.remove(extra)
+    items.sort()
+    keep = base if os.path.isfile(base) else None
+    if keep is None and (base in MANIFEST or base.endswith((".js", ".css"))):
+        keep = items[-1][1]
+        os.replace(keep, base)
         print(f"[unflatten] renamed {items[-1][1]!r} -> {base!r}")
+    elif keep and (base in MANIFEST or base.endswith((".js", ".css"))):
+        print(f"[unflatten] ignored {items[-1][1]!r} — {base!r} already exists")
+    if not keep:
+        continue
+    for _, extra in items:
+        if extra != keep and extra != base and os.path.exists(extra):
+            os.remove(extra)
 
 # 2) known files into their folders. A file uploaded flat in the repo root is the newest copy, so it WINS
 #    over an older copy that already sits in its folder (and the log says so).

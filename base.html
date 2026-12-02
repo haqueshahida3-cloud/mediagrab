@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ lang }}" data-theme="dark" data-bg="aurora">
+<html lang="{{ lang }}" dir="{{ dir }}" data-theme="dark" data-bg="aurora">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -23,8 +23,8 @@
   <meta property="og:image" content="{{ base }}/static/icons/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:locale" content="{{ 'bn_BD' if lang == 'bn' else 'en_US' }}">
-  <meta property="og:locale:alternate" content="{{ 'en_US' if lang == 'bn' else 'bn_BD' }}">
+  <meta property="og:locale" content="{{ { 'bn': 'bn_BD', 'hi': 'hi_IN', 'ar': 'ar_AR', 'es': 'es_ES', 'fr': 'fr_FR', 'id': 'id_ID', 'pt-BR': 'pt_BR' }.get(lang, 'en_US') }}">
+  <meta property="og:locale:alternate" content="{{ 'en_US' if lang != 'en' else 'bn_BD' }}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ title }}">
   <meta name="twitter:description" content="{{ description }}">
@@ -39,6 +39,10 @@
   <link rel="stylesheet" href="/static/css/mediagrab-ux-upgrade.css?v={{ version }}">
   <link rel="stylesheet" href="/static/css/button-effects.css?v={{ version }}">
   <script src="/static/js/boot.js?v={{ version }}"></script>
+  <meta name="mg:contact" content="{{ contact_email }}">
+  <meta name="mg:version" content="{{ version }}">
+  <meta name="mg:lang" content="{{ lang }}">
+  <link rel="alternate" hreflang="x-default" href="{{ alt_en }}">
   <script type="application/ld+json">{{ ldjson({"@context": "https://schema.org", "@type": "Organization", "name": app_name, "url": base + "/", "logo": base + "/static/icons/icon-512.png"}) }}</script>
   {% block jsonld %}{% endblock %}
   {% block head %}{% endblock %}
@@ -55,6 +59,8 @@
   <script type="module" src="/static/js/mediagrab-ux-upgrade.js?v={{ version }}"></script>
   <script type="module" src="/static/js/dashboard-addon.js?v={{ version }}"></script>
   <script type="module" src="/static/js/button-effects.js?v={{ version }}"></script>
+  <script type="module" src="/static/js/liquid.js?v={{ version }}"></script>
+  <script type="module" src="/static/js/feedback.js?v={{ version }}"></script>
   {% block scripts %}<script type="module" src="/static/js/page.js?v={{ version }}"></script>{% endblock %}
 </body>
 </html>

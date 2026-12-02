@@ -9,6 +9,9 @@
       {% if contact_email %}<p><a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
       <p style="margin-top:10px"><a class="btn btn-primary btn-sm" href="mailto:{{ contact_email }}?subject=MediaGrab"><i data-icon="mail"></i><span>{{ "ইমেইল লিখুন" if bn else "Write an email" }}</span></a></p>
       {% else %}<p>{{ "এই সাইটের পরিচালক এখনো যোগাযোগের ঠিকানা প্রকাশ করেননি।" if bn else "The operator of this site hasn't published a contact address yet." }}</p>{% endif %}</div>
+    <div class="info-card"><div class="ic"><i data-icon="message"></i></div><h3>{{ "বাগ রিপোর্ট" if bn else "Report a bug" }}</h3>
+      <p>{{ "কিছু কাজ না করলে বা কোয়ালিটি না পেলে ফর্মটি দিয়ে জানান — রিপোর্ট সাথে সাথে আমাদের সার্ভারে চলে যায়।" if bn else "If something breaks or a quality is missing, use the form — the report goes straight to our server and is stored for review." }}</p>
+      <p style="margin-top:10px"><button class="btn btn-primary btn-sm" type="button" data-feedback="bug"><i data-icon="message"></i><span>{{ "রিপোর্ট ফর্ম খুলুন" if bn else "Open the report form" }}</span></button></p></div>
     <div class="info-card"><div class="ic"><i data-icon="help"></i></div><h3>{{ "দ্রুত সাহায্য" if bn else "Quick help" }}</h3><p>{{ "বেশিরভাগ প্রশ্নের উত্তর FAQ ও ব্যবহারবিধি পেজে আছে।" if bn else "Most questions are answered in the FAQ and the How to use guide." }}</p>
       <p style="margin-top:10px"><a class="chip-btn" href="/faq">FAQ</a> <a class="chip-btn" href="/how-to-use">{{ t.nav_how }}</a></p></div>
     <div class="info-card"><div class="ic"><i data-icon="shield"></i></div><h3>{{ "কপিরাইট" if bn else "Copyright" }}</h3><p>{{ "কপিরাইট সংক্রান্ত অভিযোগের প্রক্রিয়া DMCA পেজে দেখুন।" if bn else "For copyright concerns, please follow the process on our DMCA page." }}</p>

@@ -9,7 +9,7 @@ import secrets
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-VERSION = "3.8.1"
+VERSION = "4.0.0"
 
 
 def _env_int(name: str, default: int) -> int:
@@ -38,7 +38,8 @@ class Settings:
 
         # Public identity (used for canonical URLs, sitemap, Open Graph). Empty = derive from the request.
         self.public_base_url: str = os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")
-        self.contact_email: str = os.getenv("CONTACT_EMAIL", "").strip()
+        # Support address shown on /contact, in the footer and in the feedback form's mail fallback.
+        self.contact_email: str = os.getenv("CONTACT_EMAIL", "").strip() or "requirepart@gmail.com"
 
         # Paths
         self.static_dir: Path = BASE_DIR / "static"
@@ -48,6 +49,7 @@ class Settings:
         self.tmp_dir: Path = self.data_dir / "tmp"
         self.cache_dir: Path = self.data_dir / "cache"
         self.upload_dir: Path = self.data_dir / "uploads"
+        self.feedback_file: Path = Path(os.getenv("FEEDBACK_FILE", str(self.data_dir / "feedback.jsonl")))
 
         # Limits
         self.file_ttl_minutes: int = _env_int("FILE_TTL_MINUTES", 30)
