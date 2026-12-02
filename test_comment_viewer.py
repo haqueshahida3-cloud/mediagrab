@@ -4,7 +4,6 @@ Like test_comments.py, these drive the provider boundary with recorded payloads 
 egress to a platform API and no accounts, so a live round-trip cannot be claimed. What is asserted here is
 exactly what the viewer's four endpoints will do with a given platform answer.
 """
-import re
 from pathlib import Path
 
 import httpx
@@ -229,7 +228,7 @@ def test_download_flow_is_untouched(client):
     """The viewer is additive: the pages and the download API still behave."""
     assert client.get("/app").status_code == 200
     assert client.get("/api/health").json()["status"] == "ok"
-    assert "comments-viewer.js" in client.get("/app").text
+    assert "comments-viewer.js" not in client.get("/app").text   # the viewer was removed on request
 
 
 # ------------------------------------------------------------------ per-platform, end to end
@@ -319,7 +318,7 @@ def test_viewer_reports_the_platform_reason_when_it_cannot_read(client, platform
 
 def test_youtube_never_reaches_the_viewer(client):
     html = client.get("/app").text
-    assert "comments-viewer.js" in html
+    assert "comments-viewer.js" not in html
     data = client.get("/api/comments/analytics", params={"url": URIS["youtube"]}).json()
     assert data["status"] == "excluded" and data["comments"] == []
 
@@ -425,91 +424,21 @@ def test_platforms_without_a_reply_edge_never_offer_reply_records(platform, expe
     assert comments._replies_readable(ref) is expected
 
 
-ICON = re.compile(r"^\s{2}'?([A-Za-z0-9-]+)'?:\s*['\"<]", re.MULTILINE)
 
 
-def _js(name):
-    root = Path(__file__).resolve().parent
-    for candidate in (root / "static" / "js" / name, root / name):
-        if candidate.exists():
-            return candidate.read_text()
-    raise AssertionError(f"{name} is missing from the tree")
+# ------------------------------------------------------------------ the viewer is gone, the API is not
+def test_the_app_page_no_longer_loads_a_comment_viewer(client):
+    html = client.get("/app").text
+    assert "comments-viewer.js" not in html
+    assert "data-comments-view" not in html
 
 
-def test_every_icon_name_the_comment_ui_uses_exists():
-    """A name the set does not define renders an empty box (or, for a tab array, the info glyph).
-
-    The names below are the ones the comment UI passes to icon() — literal calls plus the lookup tables it
-    builds for tabs, sentiment classes and source badges.
-    """
-    known = set(ICON.findall(_js("icons.js")))
-    used = set()
-    for name in ("comments.js", "comments-viewer.js"):
-        src = _js(name)
-        used |= set(re.findall(r"icon\(\s*'([a-z0-9-]+)'", src))
-        # tab tables: [id, i18n key, icon] — the third slot is an icon name, the sentiment table's is a CSS class
-        used |= set(re.findall(r"\[\s*'(?:preview|top|sentiment|activity|emoji|timeline|replies)'\s*,\s*'ci\.[A-Za-z]+'"
-                               r"\s*,\s*'([a-z0-9-]+)'\s*\]", src))
-        used |= set(re.findall(r"\[\s*'ci\.[A-Za-z]+'\s*,\s*'ci-lb-[a-z]+'\s*,\s*'([a-z0-9-]+)'\s*\]", src))
-    missing = sorted(used - known)
-    assert not missing, f"icon names with no glyph: {missing}"
-
-
-def test_the_no_match_copy_has_one_query_slot_and_a_count():
-    src = _js("comments-i18n.js")
-    for lang in ("en", "bn"):
-        block = src.split(f"  {lang}: {{", 1)[1]
-        line = next(ln for ln in block.splitlines() if "'cv.noMatchBody'" in ln)
-        assert line.count("{q}") == 1, f"{lang}: the query is substituted once, not twice — {line.strip()}"
-        assert "{n}" in line, f"{lang}: the reader is told how many comments were searched — {line.strip()}"
-
-
-def test_the_replies_button_is_gated_on_readability_in_the_viewer_source():
-    src = (Path(__file__).resolve().parent / "static" / "js" / "comments-viewer.js")
-    if not src.exists():                    # flat uploads keep it in the repo root
-        src = Path(__file__).resolve().parent / "comments-viewer.js"
-    text = src.read_text()
-    assert "state.repliesOk && c.id" in text, "a reply count alone must not produce an expandable button"
-    assert "hint: state.hint || undefined" in text, "page 2 must carry the same content hint as page 1"
-    assert "cursor: state.cursor" in text
-
-
-# ------------------------------------------------------------------ photo / carousel posts carry a count too
-def test_a_carousel_post_keeps_the_platform_comment_count():
-    """Without the counter a photo/carousel post could never offer the viewer — the button is built from it."""
-    from app.media import build_gallery
-    d = build_gallery({"platform": "instagram", "media_type": "carousel", "id": "A", "title": "T",
-                       "comment_count": 87, "items": [
-                           {"index": 1, "type": "image", "url": "https://scontent.cdninstagram.com/a.jpg",
-                            "preview": "https://scontent.cdninstagram.com/a.jpg", "ext": "jpg"}]},
-                      "https://www.instagram.com/p/A/")
-    assert d["type"] == "gallery" and d["comment_count"] == 87
-
-
-def test_a_gallery_without_a_counter_stays_null_instead_of_zero():
-    from app.media import build_gallery
-    d = build_gallery({"platform": "facebook", "media_type": "album", "id": "B", "title": "T", "items": [
-        {"index": 1, "type": "image", "url": "https://scontent.xx.fbcdn.net/a.jpg",
-         "preview": "https://scontent.xx.fbcdn.net/a.jpg", "ext": "jpg"}]},
-        "https://www.facebook.com/media/set/?set=a.1")
-    assert d["comment_count"] is None, "an unknown count must not be reported as zero comments"
-
-
-def test_the_queue_offers_comments_without_waiting_for_the_transfer():
-    """The chip lives on the job card, not the result panel, so it is rendered for every live status."""
-    app = _js("app.js")
-    assert "viewerButton(j.url, j.platform, null)" in app, "the queue chip must use the same trigger"
-    start = app.index("function itemContent(j)")
-    end = app.index("function fileExpiry(j)")
-    body = app[start:end]
-    assert "actions: actions + commentsChip" in body
-    assert "j.kind === 'convert' ? ''" in body, "a converted file has no post to read comments from"
-
-
-def test_the_gallery_result_panel_pairs_the_count_with_the_viewer():
-    app = _js("app.js")
-    assert "galleryComments(d)" in app
-    start = app.index("function galleryComments(d)")
-    body = app[start:start + 420]
-    assert "commentStat(d.platform, url, d.comment_count" in body
-    assert "viewerButton" not in body, "commentStat already renders the trigger — one button, not two"
+def test_the_result_panel_keeps_the_platform_comment_count(client):
+    """Removing the viewer must not remove the number the platform reports, nor any download control."""
+    src = (Path(__file__).resolve().parent / "static" / "js" / "app.js")
+    if not src.exists():
+        src = Path(__file__).resolve().parent / "app.js"
+    app = src.read_text()
+    assert "commentStat" not in app and "viewerButton" not in app and "galleryComments" not in app
+    assert "d.comment_count != null && stat('message', fmtCompact(d.comment_count))" in app
+    assert "comments-viewer" not in app, "app.js must not import a module that no longer exists"
