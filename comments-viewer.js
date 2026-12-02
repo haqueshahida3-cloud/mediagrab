@@ -10,7 +10,7 @@
 //     both numbers are genuinely known;
 //   * unavailable platforms get an explanation, never an empty list pretending to be real;
 //   * YouTube never reaches this module (the button is not rendered for it).
-import { $, esc, icon, toast, ui, localDigits, fmtCompact, t, hydrateIcons } from './core.js';
+import { $, esc, icon as iconv, toast, ui, localDigits, fmtCompact, t, hydrateIcons } from './core.js';
 import { CI } from './comments-i18n.js';
 
 const STR = CI[ui.lang === 'bn' ? 'bn' : 'en'];
@@ -96,15 +96,27 @@ export function commentsButton(platform, url, commentCount, hint) {
   const label = commentCount != null ? V('view') : V('viewMaybe');
   const h = hint ? ` data-hint="${esc(encodeURIComponent(JSON.stringify(hint)))}"` : '';
   return `<button class="stat stat-btn" type="button" data-comments-view="${esc(url)}" data-platform="${esc(platform)}"${h}
-      title="${esc(V('openTitle'))}">${icon('message')}${esc(label)}</button>`;
+      title="${esc(V('openTitle'))}">${iconv('message')}${esc(label)}</button>`;
 }
 
 /** app.js keeps the stat row as a string; this turns the count into the count + button pair. */
 export function commentStat(platform, url, commentCount, hint) {
   if (!SUPPORTED.has(platform) || !url) return '';
   const count = commentCount != null
-    ? `<span class="stat">${icon('message')}${esc(fmtCompact(commentCount))}</span>` : '';
+    ? `<span class="stat">${iconv('message')}${esc(fmtCompact(commentCount))}</span>` : '';
   return count + commentsButton(platform, url, commentCount, hint);
+}
+
+/** A ready-to-render trigger for any surface outside the result panel (e.g. a queue card).
+ *
+ * It is the same button the result panel uses, so one delegated listener opens the viewer and there is exactly
+ * one code path — nothing about the comment feature is duplicated for the download list.
+ */
+export function viewerButton(url, platform, hint, { cls = 'chip-btn', label = null, glyph = 'message' } = {}) {
+  if (!SUPPORTED.has(platform) || !url) return '';
+  const h = hint ? ` data-hint="${esc(encodeURIComponent(JSON.stringify(hint)))}"` : '';
+  return `<button class="${esc(cls)}" type="button" data-comments-view="${esc(url)}" data-platform="${esc(platform)}"${h}
+      title="${esc(V('openTitle'))}">${iconv(glyph)}${esc(label || V('view'))}</button>`;
 }
 
 /** The tiny hint the server may use to refine the content type (carousel / photo / video).
@@ -145,11 +157,11 @@ function overlay() {
           <h2 id="cvTitle">${esc(V('title'))}</h2>
           <p class="cv-sub" id="cvSub"></p>
         </div>
-        <button class="icon-btn" id="cvClose" type="button" aria-label="${esc(V('close'))}">${icon('x')}</button>
+        <button class="icon-btn" id="cvClose" type="button" aria-label="${esc(V('close'))}">${iconv('x')}</button>
       </header>
       <div class="cv-toolbar" id="cvToolbar">
         <div class="cv-search">
-          ${icon('search')}
+          ${iconv('search')}
           <input type="search" id="cvSearch" placeholder="${esc(V('search'))}" aria-label="${esc(V('search'))}"
                  autocomplete="off" enterkeyhint="search">
         </div>
@@ -390,7 +402,7 @@ function renderBody() {
     $('#cvToolbar', el).classList.add('hidden');
     body.innerHTML = `
       <div class="cv-state">
-        <div class="cv-state-ico">${icon(state.fix === 'credentials' ? 'lock' : state.fix === 'retry' ? 'refresh' : 'message')}</div>
+        <div class="cv-state-ico">${iconv(state.fix === 'credentials' ? 'lock' : state.fix === 'retry' ? 'refresh' : 'message')}</div>
         <h3>${esc(V(state.fix === 'credentials' ? 'unavailableTitle' : 'notRetrievedTitle'))}</h3>
         <p>${esc(state.reason || V('unavailable'))}</p>
         ${state.support?.required?.length ? `<p class="cv-req"><b>${esc(V('required'))}</b> ${state.support.required.map((r) => `<code>${esc(r)}</code>`).join(' ')}</p>` : ''}
@@ -403,9 +415,9 @@ function renderBody() {
   if (state.status === 'error') {
     body.innerHTML = `
       <div class="cv-state">
-        <div class="cv-state-ico">${icon('alert')}</div>
+        <div class="cv-state-ico">${iconv('alert')}</div>
         <h3>${esc(V('errorTitle'))}</h3><p>${esc(state.reason)}</p>
-        <button class="btn btn-primary" id="cvRetry" type="button">${icon('refresh')}<span>${esc(V('retry'))}</span></button>
+        <button class="btn btn-primary" id="cvRetry" type="button">${iconv('refresh')}<span>${esc(V('retry'))}</span></button>
       </div>`;
     foot.innerHTML = '';
     $('#cvRetry', body).addEventListener('click', () => load({ refresh: true }));
@@ -420,9 +432,9 @@ function renderBody() {
           <div class="cv-c-body">
             <p class="cv-text">${esc(p.text || V('noCaption'))}</p>
             <div class="cv-meta">${p.created_at ? `<time>${esc(fmtWhen(p.created_at))}</time>` : ''}
-              ${p.comments != null ? `<span>${icon('message')}${esc(fmtCompact(p.comments))}</span>` : ''}
-              ${p.permalink ? `<a href="${esc(p.permalink)}" target="_blank" rel="noopener noreferrer nofollow">${esc(V('openPost'))}${icon('external')}</a>` : ''}</div>
-            ${p.permalink ? `<div class="cv-actions"><button class="chip-btn" data-cv-post="${esc(p.permalink)}" type="button">${icon('message')}${esc(V('viewThese'))}</button></div>` : ''}
+              ${p.comments != null ? `<span>${iconv('message')}${esc(fmtCompact(p.comments))}</span>` : ''}
+              ${p.permalink ? `<a href="${esc(p.permalink)}" target="_blank" rel="noopener noreferrer nofollow">${esc(V('openPost'))}${iconv('external')}</a>` : ''}</div>
+            ${p.permalink ? `<div class="cv-actions"><button class="chip-btn" data-cv-post="${esc(p.permalink)}" type="button">${iconv('message')}${esc(V('viewThese'))}</button></div>` : ''}
           </div>
         </article>`).join('') : `<div class="cv-state"><h3>${esc(V('noPosts'))}</h3><p>${esc(state.reason || '')}</p></div>`}
     </div>`;
@@ -441,7 +453,7 @@ function renderBody() {
     $('#cvToolbar', el).classList.add('hidden');
     body.innerHTML = `
       <div class="cv-state">
-        <div class="cv-state-ico">${icon('message')}</div>
+        <div class="cv-state-ico">${iconv('message')}</div>
         <h3>${esc(V(empty))}</h3>
         ${total != null && total > 0 ? `<p>${esc(V('noneReturnedWhy', { n: num(total) }))}</p>` : ''}
         ${state.notice ? `<p class="cv-fine">${esc(state.notice)}</p>` : ''}
@@ -471,19 +483,19 @@ function commentCard(c) {
     <div class="cv-c-body">
       <div class="cv-c-head">
         ${name}${handle}
-        ${c.verified === true ? `<span class="cv-verified" title="${esc(V('verified'))}">${icon('verified')}</span>` : ''}
+        ${c.verified === true ? `<span class="cv-verified" title="${esc(V('verified'))}">${iconv('verified')}</span>` : ''}
         ${c.created_at ? `<time class="cv-time" datetime="${esc(c.created_at)}">${esc(fmtWhen(c.created_at))}</time>` : ''}
       </div>
       ${c.text ? `<p class="cv-text">${esc(c.text)}</p>` : `<p class="cv-text cv-text-empty">${esc(V('noText'))}</p>`}
       <div class="cv-meta">
-        ${c.likes != null ? `<span title="${esc(V('likes'))}">${icon('heart')}${esc(num(c.likes))}</span>` : ''}
-        ${c.replies != null ? `<span title="${esc(V('replies'))}">${icon('message')}${esc(num(c.replies))}</span>` : ''}
-        ${c.permalink ? `<a href="${esc(c.permalink)}" target="_blank" rel="noopener noreferrer nofollow">${esc(V('openComment'))}${icon('external')}</a>` : ''}
+        ${c.likes != null ? `<span title="${esc(V('likes'))}">${iconv('heart')}${esc(num(c.likes))}</span>` : ''}
+        ${c.replies != null ? `<span title="${esc(V('replies'))}">${iconv('message')}${esc(num(c.replies))}</span>` : ''}
+        ${c.permalink ? `<a href="${esc(c.permalink)}" target="_blank" rel="noopener noreferrer nofollow">${esc(V('openComment'))}${iconv('external')}</a>` : ''}
       </div>
       <div class="cv-actions">
-        <button class="chip-btn" type="button" data-cv-copy="${esc(c._key)}">${icon('copy')}${esc(V('copy'))}</button>
+        <button class="chip-btn" type="button" data-cv-copy="${esc(c._key)}">${iconv('copy')}${esc(V('copy'))}</button>
         ${state.repliesOk && c.id ? `<button class="chip-btn" type="button" data-cv-replies="${esc(c._key)}"
-            aria-expanded="${!!(replies && replies.open)}">${icon('message')}${esc(replies && replies.open ? V('hideReplies') : V('showReplies'))}${c.replies != null ? ` · ${esc(num(c.replies))}` : ''}</button>` : ''}
+            aria-expanded="${!!(replies && replies.open)}">${iconv('message')}${esc(replies && replies.open ? V('hideReplies') : V('showReplies'))}${c.replies != null ? ` · ${esc(num(c.replies))}` : ''}</button>` : ''}
       </div>
       ${replies && replies.open ? repliesBlock(c, replies) : ''}
     </div>
@@ -508,7 +520,7 @@ function repliesBlock(c, r) {
             ${rep.created_at ? `<time class="cv-time">${esc(fmtWhen(rep.created_at))}</time>` : ''}
           </div>
           <p class="cv-text">${esc(rep.text || '')}</p>
-          <div class="cv-meta">${rep.likes != null ? `<span>${icon('heart')}${esc(num(rep.likes))}</span>` : ''}</div>
+          <div class="cv-meta">${rep.likes != null ? `<span>${iconv('heart')}${esc(num(rep.likes))}</span>` : ''}</div>
         </div>
       </div>`).join('')}
     ${r.hasMore ? `<div class="cv-r-state">${esc(V('repliesPartial'))}</div>` : ''}
@@ -521,7 +533,7 @@ function renderList() {
   const rows = visible();
   $('#cvSub', el).textContent = summaryLine();
   if (!state.comments.length) {
-    body.innerHTML = `<div class="cv-state"><div class="cv-state-ico">${icon('message')}</div>
+    body.innerHTML = `<div class="cv-state"><div class="cv-state-ico">${iconv('message')}</div>
       <h3>${esc(V('emptyTitle'))}</h3><p>${esc(V('emptyBody'))}</p></div>`;
     renderFooter();
     return;
@@ -593,7 +605,7 @@ function renderFooter() {
   foot.innerHTML = `
     <span class="cv-count">${esc(V('shown', { shown: num(rows), total: num(state.comments.length) }))}</span>
     ${state.nextCursor ? `<button class="btn btn-ghost" id="cvMore" type="button"${state.loadingMore ? ' disabled' : ''}>
-        ${icon('download')}<span>${esc(state.loadingMore ? V('loadingMore') : V('loadMore'))}</span></button>`
+        ${iconv('download')}<span>${esc(state.loadingMore ? V('loadingMore') : V('loadMore'))}</span></button>`
       : `<span class="cv-end">${esc(V('endOfRetrieved'))}</span>`}`;
   hydrateIcons(foot);
   $('#cvMore', foot)?.addEventListener('click', loadMore);

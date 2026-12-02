@@ -1,5 +1,47 @@
 # Changelog
 
+## 4.1.0 — 2026-11-30
+
+Comments are now reachable everywhere a download happens, for videos **and** photos, on all four supported
+platforms.
+
+### Added — "View comments" while a file is downloading
+- Every download-queue card now carries the same comment trigger the result panel uses. It is present while the
+  job is **queued, preparing, downloading, paused, finished or failed**, so the comments of a post can be read
+  without waiting for the file — and without pausing, restarting or cancelling the transfer.
+- The result panel already offered it for video and audio; **photo / carousel posts** now offer it too. Each
+  extractor carries the platform's own comment counter through (`comment_count`), read from a structured field
+  only — Facebook's post JSON, Instagram's media object, TikTok's `stats.commentCount`, X's `reply_count`. When a
+  platform does not publish one, it stays `null`, so no button promises records that cannot be found.
+- One implementation: `viewerButton()` in `comments-viewer.js` renders the trigger for every surface, so a single
+  delegated listener opens a single viewer.
+
+### What the viewer shows
+Only records the platform actually returned for that post: the commenter's **name / @handle** (linked only when
+the API supplied a profile URL), their **avatar** when provided, the **comment text as written**, plus timestamp,
+like count, reply count, verification badge and a permalink when the platform returned them. Nothing is generated,
+sampled or inferred, and a field that is missing stays missing.
+
+### Honest limits (unchanged, restated in `docs/languages-and-feedback.md` §5)
+| Platform | Records + author names | Needs |
+| --- | --- | --- |
+| Facebook | `/comments` edge | `META_ACCESS_TOKEN`; pages the token administers or Page Public Content Access |
+| Instagram | Graph `/comments`, or the public web endpoint with a session | `INSTAGRAM_ACCESS_TOKEN` / `META_ACCESS_TOKEN`, or `INSTAGRAM` cookies |
+| TikTok | Research API `video/comment/list` | approved `TIKTOK_CLIENT_KEY`/`SECRET` |
+| X | API v2 `conversation_id:` search | `X_BEARER_TOKEN`, 7-day window |
+
+A missing token is reported for that post, with the variable to set — never as "this post has no comments".
+
+Two limits belong to the platforms, and the viewer states them plainly rather than working around them:
+Facebook **albums** have no album-level comment list (comments live on each photo's own post — the viewer names the
+photo to open), and Instagram's public path is rate-limited by Instagram itself, so some public posts stay
+unavailable even with a session cookie.
+
+### Tests
+445 Python tests (7 new: gallery counters per platform, queue chip, no-count-stays-null) and a new jsdom harness
+`cv-queue.mjs` (21 checks) that drives a real Facebook photo job through the queue and opens the viewer mid-download.
+
+
 ## 4.0.1 — 2026-11-30
 
 Comment viewer and comment-page bug fix. No new features; every change makes an existing claim true.
