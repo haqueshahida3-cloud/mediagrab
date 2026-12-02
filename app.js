@@ -7,7 +7,6 @@ import {
   accentKey, setAccent, bgPref, setBg, setBgImage, motionReduced, setMotion, saveUrl, PLATFORM_META,
   themeCardsHTML, accentPickerHTML, bgCardsHTML, liveStripHTML, bindAccentCustom, bindThemePreview, paintBgPreviews, endThemePreview,
 } from './core.js';
-import { commentStat, contentHint, viewerButton } from './comments-viewer.js';
 import { springTo, resetSpring, progressReadout } from './liquid.js';
 
 const ACTIVE = new Set(['queued', 'preparing', 'downloading', 'processing']);
@@ -356,16 +355,10 @@ function renderVideo(d, keepTab = false) {
   const prevAdv = keepTab ? readAdvancedRaw() : null;
   const first = d.video[0];
   const portrait = first && first.width && first.height && first.height > first.width;
-  // The comment count comes from the platform, but the records behind it are a separate question — so the
-  // count is paired with a "View comments" button that fetches (and explains) what is actually readable.
-  // YouTube is never offered: commentStat() only handles Facebook, Instagram, TikTok and X.
-  const commentPart = commentStat(d.platform, d.webpage_url || d.url || state.infoUrl, d.comment_count,
-    contentHint(d));
   const stats = [
     d.view_count != null && stat('eye', t('meta.views', { n: fmtCompact(d.view_count) })),
     d.like_count != null && stat('heart', fmtCompact(d.like_count)),
-    d.comment_count != null && !commentPart && stat('message', fmtCompact(d.comment_count)),
-    commentPart,
+    d.comment_count != null && stat('message', fmtCompact(d.comment_count)),
     d.upload_date && stat('calendar', fmtDate(d.upload_date)),
   ].filter(Boolean).join('');
   const tabs = [
@@ -776,14 +769,6 @@ document.addEventListener('error', (e) => { if (e.target?.classList?.contains('a
   document.head.appendChild(l);
 })();
 
-/** Photo / carousel posts have comments too — the same counter and the same viewer button as a video. */
-function galleryComments(d) {
-  const url = d.webpage_url || d.url || state.infoUrl;
-  const part = commentStat(d.platform, url, d.comment_count, contentHint(d));
-  if (!part) return '';
-  return `<div class="rc-stats" style="margin-top:10px">${part}</div>`;
-}
-
 function renderGallery(d, keep = false) {
   const visual = d.items.filter((i) => i.type !== 'audio');
   if (!keep) state.gsel = new Set(visual.map((i) => i.index));
@@ -804,7 +789,6 @@ function renderGallery(d, keep = false) {
         <h2>${esc(d.title)}</h2>
         <div class="g-sub">${sub}</div>
         ${d.account ? accountHtml(d.account) : ''}
-        ${galleryComments(d)}
         ${captionOf(d) ? `<div class="rc-links" style="margin-top:10px">${captionBtn(d)}</div>` : ''}
       </div>
     </div>
@@ -1338,12 +1322,8 @@ function itemContent(j) {
   if (ACTIVE.has(j.status) || j.status === 'paused') actions += `<button class="chip-btn danger" data-qa="cancel">${icon('x')}${esc(t('q.cancel'))}</button>`;
   else if (j.status === 'finished') actions += `<button class="chip-btn primary" data-qa="save">${icon('save')}${esc(t('btn.saveFile'))}</button>${j.kind !== 'gallery' ? `<button class="chip-btn" data-qa="preview">${icon('play')}${esc(t('q.preview'))}</button>` : ''}<button class="chip-btn danger" data-qa="remove" aria-label="Remove">${icon('trash')}</button>`;
   else actions += `<button class="chip-btn" data-qa="retry">${icon('refresh')}${esc(t('btn.retry'))}</button><button class="chip-btn danger" data-qa="remove" aria-label="Remove">${icon('trash')}</button>`;
-  // Reading comments is independent of the transfer: the chip stays on the card while it downloads, pauses,
-  // finishes or fails, so a post's comments can be opened without waiting for the file.
-  const commentsChip = j.kind === 'convert' ? '' : viewerButton(j.url, j.platform, null);
   return {
-    indet, pct, left, right,
-    actions: actions + commentsChip,
+    indet, pct, left, right, actions,
     meta: `<span class="q-tag">${esc(j.label || j.quality)}</span><span class="q-stage ${j.status === 'finished' ? 'ok' : j.status === 'error' ? 'err' : ''}"><span class="st-dot"></span>${esc(stageText(j))}</span>`,
   };
 }

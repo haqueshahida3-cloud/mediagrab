@@ -338,9 +338,6 @@ def _slim_ig_product(p: dict) -> dict:
     out["verified"] = bool(user.get("is_verified"))
     out["caption"] = ((p.get("caption") or {}).get("text") or "")[:2000]
     out["taken_at"] = p.get("taken_at")
-    # The comment counter the platform publishes for the post. It is only a number — the records behind it are
-    # read separately by comments.py — but without it a photo/carousel post could never offer "View comments".
-    out["comment_count"] = p.get("comment_count")
     return out
 
 

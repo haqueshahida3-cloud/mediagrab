@@ -1,5 +1,25 @@
 # Changelog
 
+## 4.2.0 — 2026-11-30
+
+The comment viewer is removed from the download UI, on request.
+
+### Removed
+- The result panel's **"View comments"** button and the comment modal behind it.
+- The same trigger on photo/carousel results and on download-queue cards (added in 4.1.0).
+- `static/js/comments-viewer.js`, every `.cv-*` style, and the extra `comment_count` field that was added to
+  photo/carousel payloads only so the button could appear.
+- The jsdom harnesses `cv.mjs`, `cv-mobile.mjs` and `cv-queue.mjs`.
+
+### Unchanged
+- The result panel shows the platform's own comment **count**, as before.
+- Download flow, quality sheet, gallery, queue, history, languages, feedback and the contact address.
+- The `/api/comments*` endpoints and `comments.py` themselves are untouched.
+
+Tests: 437 passed. `cv`-related source assertions were replaced with ones that fail if the viewer is ever
+re-imported by the page or by `app.js`.
+
+
 ## 4.1.0 — 2026-11-30
 
 Comments are now reachable everywhere a download happens, for videos **and** photos, on all four supported
