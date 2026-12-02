@@ -4,6 +4,9 @@ Like test_comments.py, these drive the provider boundary with recorded payloads 
 egress to a platform API and no accounts, so a live round-trip cannot be claimed. What is asserted here is
 exactly what the viewer's four endpoints will do with a given platform answer.
 """
+import re
+from pathlib import Path
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -319,3 +322,153 @@ def test_youtube_never_reaches_the_viewer(client):
     assert "comments-viewer.js" in html
     data = client.get("/api/comments/analytics", params={"url": URIS["youtube"]}).json()
     assert data["status"] == "excluded" and data["comments"] == []
+
+
+# ------------------------------------------------------------------ the contracts "Load more" depends on
+def test_analytics_hands_back_the_cursor_that_continues_the_collection(client, monkeypatch):
+    """The viewer's "Load more" POSTs this cursor. Without it the button could only repeat page one."""
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    monkeypatch.setattr(settings, "comments_max_pages", 1)   # stop while the platform still has more
+    _mock_client(monkeypatch, FB_PAGE)
+    body = client.get("/api/comments/analytics", params={"url": FB_URL}).json()
+    assert body["has_more"] is True
+    assert body["next_cursor"] == "CURSOR2", "the cursor the next request needs must travel with the answer"
+
+
+def test_analytics_never_offers_a_cursor_when_there_is_nothing_more(client, monkeypatch):
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    _mock_client(monkeypatch, {**FB_PAGE, "paging": {}})
+    body = client.get("/api/comments/analytics", params={"url": FB_URL}).json()
+    assert body["has_more"] is False and body["next_cursor"] is None
+
+
+def test_a_repeated_cursor_cannot_loop_forever(monkeypatch):
+    """A provider that echoes the same cursor must not make fetch_all spin to the record cap."""
+    calls = {"n": 0}
+
+    def fake_fetch(url, *, cursor=None, limit=25, refresh=False, info=None):
+        calls["n"] += 1
+        return {"ok": True, "platform": "facebook", "comments": [{"id": f"c{calls['n']}"}],
+                "next_cursor": "SAME", "platform_total": None, "support": {}}
+
+    monkeypatch.setattr(comments, "fetch", fake_fetch)
+    out = comments.fetch_all(FB_URL, max_pages=8)
+    assert calls["n"] == 2, "page one + the page that stopped it — not all eight"
+    assert out["has_more"] is False and out["next_cursor"] is None
+
+
+def test_the_record_ceiling_is_not_reported_as_more_available(monkeypatch):
+    monkeypatch.setattr(settings, "comments_max_records", 2)
+    pages = {"n": 0}
+
+    def fake_fetch(url, *, cursor=None, limit=25, refresh=False, info=None):
+        pages["n"] += 1
+        return {"ok": True, "platform": "facebook", "comments": [{"id": f"p{pages['n']}{i}"} for i in range(2)],
+                "next_cursor": f"C{pages['n']}", "platform_total": None, "support": {}}
+
+    monkeypatch.setattr(comments, "fetch", fake_fetch)
+    out = comments.fetch_all(FB_URL, max_pages=8)
+    assert out["retrieved"] == 2 and out["has_more"] is False and out["next_cursor"] is None
+
+
+# ------------------------------------------------------------------ records the platform sends without ids
+def test_a_comment_without_an_id_is_kept_and_not_merged_into_another(monkeypatch):
+    """``str(raw.get("id"))`` used to make every id-less record the string "None" — dedupe then ate all
+    but the first one, silently shortening the list the reader sees."""
+    page = {"data": [{"message": "first, id-less", "from": {"name": "A"}},
+                     {"message": "second, id-less", "from": {"name": "B"}},
+                     {"id": "7", "message": "has an id", "from": {"name": "C"}}],
+            "paging": {}, "summary": {"total_count": 3}}
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    _mock_client(monkeypatch, page)
+    out = comments.fetch_all(FB_URL)
+    texts = [c["text"] for c in out["comments"]]
+    assert texts == ["first, id-less", "second, id-less", "has an id"], texts
+    assert out["comments"][0]["id"] is None, 'a missing id must be null, never the string "None"'
+
+
+def test_the_same_id_less_record_from_two_pages_is_still_deduplicated(monkeypatch):
+    identical = {"message": "same", "from": {"name": "A"}, "created_time": "2026-11-20T10:00:00+0000"}
+    pages = [{"data": [identical], "paging": {"cursors": {"after": "N"}, "next": "x"}},
+             {"data": [identical], "paging": {}}]
+    state = {"i": 0}
+
+    def handler(request):
+        body = pages[min(state["i"], len(pages) - 1)]
+        state["i"] += 1
+        return httpx.Response(200, json=body, request=request)
+
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    monkeypatch.setattr(comments, "_client",
+                        lambda extra=None: httpx.Client(transport=httpx.MockTransport(handler)))
+    out = comments.fetch_all(FB_URL, max_pages=2)
+    assert len(out["comments"]) == 1
+
+
+# ------------------------------------------------------------------ replies: counts are not records
+def test_reply_records_are_only_offered_where_they_can_be_read(monkeypatch):
+    """A reply *count* is always available; the reply *records* need the Graph surface plus a token."""
+    ref = comments.media_ref(URIS["facebook"])
+    assert comments._replies_readable(ref) is False, "no token → no promise of reply records"
+
+    monkeypatch.setenv("META_ACCESS_TOKEN", "tok")
+    comments.cache.clear()
+    _mock_client(monkeypatch, FB_PAGE)
+    assert comments.fetch(URIS["facebook"], limit=5)["replies_available"] is True
+
+
+@pytest.mark.parametrize("platform,expected", [("facebook", False), ("instagram", False),
+                                               ("tiktok", False), ("twitter", False)])
+def test_platforms_without_a_reply_edge_never_offer_reply_records(platform, expected, monkeypatch):
+    """The single predicate the viewer's button depends on: no edge (TikTok, X) or no token → no button."""
+    ref = comments.media_ref(URIS[platform])
+    assert comments._replies_readable(ref) is expected
+
+
+ICON = re.compile(r"^\s{2}'?([A-Za-z0-9-]+)'?:\s*['\"<]", re.MULTILINE)
+
+
+def _js(name):
+    root = Path(__file__).resolve().parent
+    for candidate in (root / "static" / "js" / name, root / name):
+        if candidate.exists():
+            return candidate.read_text()
+    raise AssertionError(f"{name} is missing from the tree")
+
+
+def test_every_icon_name_the_comment_ui_uses_exists():
+    """A name the set does not define renders an empty box (or, for a tab array, the info glyph).
+
+    The names below are the ones the comment UI passes to icon() — literal calls plus the lookup tables it
+    builds for tabs, sentiment classes and source badges.
+    """
+    known = set(ICON.findall(_js("icons.js")))
+    used = set()
+    for name in ("comments.js", "comments-viewer.js"):
+        src = _js(name)
+        used |= set(re.findall(r"icon\(\s*'([a-z0-9-]+)'", src))
+        # tab tables: [id, i18n key, icon] — the third slot is an icon name, the sentiment table's is a CSS class
+        used |= set(re.findall(r"\[\s*'(?:preview|top|sentiment|activity|emoji|timeline|replies)'\s*,\s*'ci\.[A-Za-z]+'"
+                               r"\s*,\s*'([a-z0-9-]+)'\s*\]", src))
+        used |= set(re.findall(r"\[\s*'ci\.[A-Za-z]+'\s*,\s*'ci-lb-[a-z]+'\s*,\s*'([a-z0-9-]+)'\s*\]", src))
+    missing = sorted(used - known)
+    assert not missing, f"icon names with no glyph: {missing}"
+
+
+def test_the_no_match_copy_has_one_query_slot_and_a_count():
+    src = _js("comments-i18n.js")
+    for lang in ("en", "bn"):
+        block = src.split(f"  {lang}: {{", 1)[1]
+        line = next(ln for ln in block.splitlines() if "'cv.noMatchBody'" in ln)
+        assert line.count("{q}") == 1, f"{lang}: the query is substituted once, not twice — {line.strip()}"
+        assert "{n}" in line, f"{lang}: the reader is told how many comments were searched — {line.strip()}"
+
+
+def test_the_replies_button_is_gated_on_readability_in_the_viewer_source():
+    src = (Path(__file__).resolve().parent / "static" / "js" / "comments-viewer.js")
+    if not src.exists():                    # flat uploads keep it in the repo root
+        src = Path(__file__).resolve().parent / "comments-viewer.js"
+    text = src.read_text()
+    assert "state.repliesOk && c.id" in text, "a reply count alone must not produce an expandable button"
+    assert "hint: state.hint || undefined" in text, "page 2 must carry the same content hint as page 1"
+    assert "cursor: state.cursor" in text
