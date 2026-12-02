@@ -405,6 +405,8 @@ def build_gallery(g: dict, source_url: str) -> dict:
         "items": items,
         "note": g.get("note"),
         "total": g.get("total"),
+        # A photo / carousel post has comments too. Carried through so the result panel can offer the viewer.
+        "comment_count": g.get("comment_count"),
     }
 
 

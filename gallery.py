@@ -135,6 +135,7 @@ def from_instagram(info: dict, source_url: str) -> dict | None:
         "account": A.make("instagram", name=p.get("full_name") or p.get("username"), handle=p.get("username"),
                           avatar=p.get("avatar"), verified=p.get("verified")),
         "upload_date": _date(p.get("taken_at")),
+        "comment_count": p.get("comment_count"),
         "items": items,
     })
 
@@ -209,6 +210,7 @@ def tiktok_photo(url: str) -> dict | None:
                           avatar=author.get("avatarMedium") or author.get("avatarLarger") or author.get("avatarThumb"),
                           verified=author.get("verified"), followers=(data.get("authorStats") or {}).get("followerCount")),
         "upload_date": _date(data.get("createTime")),
+        "comment_count": (data.get("stats") or {}).get("commentCount"),
         "items": items,
     })
 
@@ -266,6 +268,7 @@ def twitter_media(url: str) -> dict | None:
                           avatar=(user.get("profile_image_url_https") or "").replace("_normal.", "_200x200."),
                           verified=user.get("is_blue_verified") or user.get("verified"), followers=user.get("followers_count")),
         "upload_date": (status.get("created_at") or "")[:10] or None,
+        "comment_count": status.get("reply_count"),
         "items": items,
     })
 
@@ -415,6 +418,15 @@ def facebook_media(url: str) -> dict | None:
             meta["partial"] = total_photos
         title = re.search(r'<meta property="og:title" content="([^"]*)"', page)
         desc = re.search(r'<meta property="og:description" content="([^"]*)"', page)
+        # The page embeds its own comment counter in the post JSON. Only a structured key is trusted — a loose
+        # "N comments" text match can pick up an unrelated number on a busy page, and a wrong count is worse
+        # than none (the viewer would then promise records it cannot find).
+        m_comments = re.search(r'"comment_?[Cc]ount":\s*(\d+)', page)
+        if m_comments:
+            try:
+                meta["comment_count"] = int(m_comments.group(1))
+            except ValueError:
+                pass
         meta.update({"caption": htmllib.unescape(desc.group(1)) if desc else "",
                      "username": htmllib.unescape(title.group(1)) if title else ""})
     if not items:
@@ -430,6 +442,7 @@ def facebook_media(url: str) -> dict | None:
         "uploader": meta.get("username") or None,
         "uploader_url": None,
         "upload_date": meta.get("date") or None,
+        "comment_count": meta.get("comment_count"),
         "items": items,
         "_album": bool(FB_ALBUM_RE.search(url)),
         "note": "partial" if meta.get("partial") else None,

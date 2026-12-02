@@ -472,3 +472,44 @@ def test_the_replies_button_is_gated_on_readability_in_the_viewer_source():
     assert "state.repliesOk && c.id" in text, "a reply count alone must not produce an expandable button"
     assert "hint: state.hint || undefined" in text, "page 2 must carry the same content hint as page 1"
     assert "cursor: state.cursor" in text
+
+
+# ------------------------------------------------------------------ photo / carousel posts carry a count too
+def test_a_carousel_post_keeps_the_platform_comment_count():
+    """Without the counter a photo/carousel post could never offer the viewer — the button is built from it."""
+    from app.media import build_gallery
+    d = build_gallery({"platform": "instagram", "media_type": "carousel", "id": "A", "title": "T",
+                       "comment_count": 87, "items": [
+                           {"index": 1, "type": "image", "url": "https://scontent.cdninstagram.com/a.jpg",
+                            "preview": "https://scontent.cdninstagram.com/a.jpg", "ext": "jpg"}]},
+                      "https://www.instagram.com/p/A/")
+    assert d["type"] == "gallery" and d["comment_count"] == 87
+
+
+def test_a_gallery_without_a_counter_stays_null_instead_of_zero():
+    from app.media import build_gallery
+    d = build_gallery({"platform": "facebook", "media_type": "album", "id": "B", "title": "T", "items": [
+        {"index": 1, "type": "image", "url": "https://scontent.xx.fbcdn.net/a.jpg",
+         "preview": "https://scontent.xx.fbcdn.net/a.jpg", "ext": "jpg"}]},
+        "https://www.facebook.com/media/set/?set=a.1")
+    assert d["comment_count"] is None, "an unknown count must not be reported as zero comments"
+
+
+def test_the_queue_offers_comments_without_waiting_for_the_transfer():
+    """The chip lives on the job card, not the result panel, so it is rendered for every live status."""
+    app = _js("app.js")
+    assert "viewerButton(j.url, j.platform, null)" in app, "the queue chip must use the same trigger"
+    start = app.index("function itemContent(j)")
+    end = app.index("function fileExpiry(j)")
+    body = app[start:end]
+    assert "actions: actions + commentsChip" in body
+    assert "j.kind === 'convert' ? ''" in body, "a converted file has no post to read comments from"
+
+
+def test_the_gallery_result_panel_pairs_the_count_with_the_viewer():
+    app = _js("app.js")
+    assert "galleryComments(d)" in app
+    start = app.index("function galleryComments(d)")
+    body = app[start:start + 420]
+    assert "commentStat(d.platform, url, d.comment_count" in body
+    assert "viewerButton" not in body, "commentStat already renders the trigger — one button, not two"
