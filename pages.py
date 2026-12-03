@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
+from . import extensions
 from .config import settings
 
 router = APIRouter(include_in_schema=False)
@@ -40,11 +41,11 @@ BUILD_DATE = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 PAGES: dict[str, dict] = {
     "home": {"path": "/app", "prio": "0.9", "meta": {
         "en": ("MediaGrab — Download Videos, Photos & MP3 from YouTube, Facebook, Instagram, X & TikTok",
-               "Free online downloader for YouTube, Facebook, Instagram, X (Twitter) and TikTok. Save videos in "
-               "genuine HD, 4K and 8K, download photos, carousels and albums, or convert to MP3 — no signup."),
+               "Free video downloader for mobile and desktop. Paste a YouTube, Facebook, Instagram, X or TikTok "
+               "link and save genuine HD, 4K or 8K video, photos or MP3 to your phone — no signup, no watermark."),
         "bn": ("MediaGrab — YouTube, Facebook, Instagram, X ও TikTok থেকে ভিডিও, ছবি ও MP3 ডাউনলোড",
-               "ফ্রি অনলাইন ডাউনলোডার — আসল HD, 4K ও 8K ভিডিও, ছবি, ক্যারোসেল ও অ্যালবাম ডাউনলোড করুন বা MP3-তে "
-               "রূপান্তর করুন। কোনো সাইন-আপ লাগে না।")}},
+               "ফ্রি ভিডিও ডাউনলোডার — মোবাইল ও কম্পিউটারে YouTube, Facebook, Instagram, X বা TikTok লিংক পেস্ট করে "
+               "আসল HD, 4K বা 8K ভিডিও, ছবি ও MP3 ডাউনলোড করুন। কোনো সাইন-আপ লাগে না।")}},
     "tools": {"path": "/tools", "prio": "0.9", "meta": {
         "en": ("Media Tools — Video to MP3, Image Converter, Metadata Viewer | MediaGrab",
                "Convert video to MP3, WAV or M4A, convert JPG, PNG and WebP images, grab video frames and inspect "
@@ -62,8 +63,8 @@ PAGES: dict[str, dict] = {
                "Step-by-step guide: copy a link, paste it into MediaGrab and choose a genuine quality, MP3 or photos."),
         "bn": ("কীভাবে ব্যবহার করবেন | MediaGrab", "৩ ধাপে ভিডিও ও ছবি ডাউনলোড করার সহজ গাইড।")}},
     "faq": {"path": "/faq", "prio": "0.7", "meta": {
-        "en": ("FAQ — MediaGrab Video & Photo Downloader", "Answers about quality, 4K/8K, photos, MP3, privacy, "
-               "limits and errors."),
+        "en": ("FAQ — MediaGrab Video & Photo Downloader", "Answers about downloading on mobile and desktop, quality, "
+               "4K/8K, photos, MP3, privacy, limits and errors."),
         "bn": ("সাধারণ প্রশ্ন (FAQ) | MediaGrab", "কোয়ালিটি, 4K/8K, ছবি, MP3, প্রাইভেসি ও সমস্যা সমাধান নিয়ে প্রশ্নোত্তর।")}},
     "about": {"path": "/about", "prio": "0.6", "meta": {
         "en": ("About MediaGrab", "Why MediaGrab exists, how it works and what we stand for."),
@@ -83,6 +84,13 @@ PAGES: dict[str, dict] = {
     "dmca": {"path": "/dmca", "prio": "0.4", "meta": {
         "en": ("DMCA & Copyright Policy — MediaGrab", "How to report copyright concerns and how MediaGrab handles them."),
         "bn": ("DMCA ও কপিরাইট নীতি — MediaGrab", "কপিরাইট সংক্রান্ত অভিযোগ কীভাবে জানাবেন।")}},
+    "extensions": {"path": "/extensions", "prio": "0.7", "meta": {
+        "en": ("Browser Extensions — MediaGrab for Chrome & Firefox",
+               "Install the MediaGrab extension for Chrome, Edge, Brave or Firefox. Right-click a video or photo "
+               "link and open it in MediaGrab. Minimal permissions, no content scripts, no tracking."),
+        "bn": ("ব্রাউজার এক্সটেনশন — Chrome ও Firefox-এর জন্য MediaGrab",
+               "Chrome, Edge, Brave বা Firefox-এ MediaGrab এক্সটেনশন ইনস্টল করুন। যেকোনো ভিডিও বা ছবির লিংকে "
+               "রাইট-ক্লিক করে MediaGrab-এ খুলুন। ন্যূনতম অনুমতি, কোনো ট্র্যাকিং নেই।")}},
     "api-docs": {"path": "/api-docs", "prio": "0.5", "meta": {
         "en": ("API Documentation — MediaGrab", "REST API for media detection, downloads, jobs, photos and tools."),
         "bn": ("API ডকুমেন্টেশন — MediaGrab", "মিডিয়া ডিটেকশন, ডাউনলোড, জব, ছবি ও টুলসের REST API।")}},
@@ -92,7 +100,7 @@ CHROME = {
     "en": {"nav_home": "Downloader", "nav_tools": "Media Tools", "nav_platforms": "Platforms",
            "nav_how": "How to use", "nav_faq": "FAQ", "nav_more": "More", "about": "About us", "contact": "Contact",
            "privacy": "Privacy Policy", "terms": "Terms of Service", "dmca": "DMCA / Copyright",
-           "api": "API Documentation", "comments": "Comment Intelligence", "rights": "All rights reserved.", "product": "Product", "company": "Company",
+           "api": "API Documentation", "comments": "Comment Intelligence", "extensions": "Extensions", "rights": "All Rights Reserved.", "product": "Product", "company": "Company",
            "legal": "Legal", "skip": "Skip to content", "menu": "Menu", "theme": "Theme", "lang": "বাংলা",
            "disclaimer": "MediaGrab is a tool for saving content you own or have permission to use. Respect "
                          "copyright and each platform's terms. Files are deleted from our server automatically.",
@@ -101,7 +109,7 @@ CHROME = {
     "bn": {"nav_home": "ডাউনলোডার", "nav_tools": "মিডিয়া টুলস", "nav_platforms": "প্ল্যাটফর্ম",
            "nav_how": "ব্যবহারবিধি", "nav_faq": "প্রশ্নোত্তর", "nav_more": "আরও", "about": "আমাদের সম্পর্কে",
            "contact": "যোগাযোগ", "privacy": "প্রাইভেসি পলিসি", "terms": "ব্যবহারের শর্তাবলি",
-           "dmca": "DMCA / কপিরাইট", "api": "API ডকুমেন্টেশন", "comments": "কমেন্ট ইন্টেলিজেন্স", "rights": "সর্বস্বত্ব সংরক্ষিত।",
+           "dmca": "DMCA / কপিরাইট", "api": "API ডকুমেন্টেশন", "comments": "কমেন্ট ইন্টেলিজেন্স", "extensions": "এক্সটেনশন", "rights": "সর্বস্বত্ব সংরক্ষিত।",
            "product": "প্রোডাক্ট", "company": "প্রতিষ্ঠান", "legal": "আইনি", "skip": "মূল কনটেন্টে যান",
            "menu": "মেনু", "theme": "থিম", "lang": "English",
            "disclaimer": "MediaGrab শুধুমাত্র আপনার নিজের বা অনুমতিপ্রাপ্ত কনটেন্ট সংরক্ষণের জন্য। কপিরাইট ও "
@@ -176,7 +184,7 @@ def _page(key: str, template: str | None = None):
 
 
 # "/" is the 3D landing page; the downloader itself lives at "/app".
-APP_PARAMS = {"url", "text", "title", "open", "source", "lang"}  # old share links / bookmarklets / PWA launches
+APP_PARAMS = {"url", "text", "title", "open", "source", "lang", "quality"}  # old share links / bookmarklets / PWA launches
 
 
 @router.get("/")
@@ -187,7 +195,10 @@ async def landing_page(request: Request):
     page = STATIC / "landing" / "index.html"
     if not page.is_file():  # landing files missing: keep the site usable by showing the downloader
         return render(request, "index.html", "home")
-    return FileResponse(page, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
+    # The landing page is a static file, but its asset URLs carry the release version so a cached
+    # stylesheet from an older release can never survive an upgrade. Substitute it at serve time.
+    body = page.read_text(encoding="utf-8").replace("__VERSION__", settings.version)
+    return HTMLResponse(body, headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/landing")
@@ -222,6 +233,13 @@ async def comments_redirect():
 
 for _key in ("platforms", "how-to-use", "faq", "about", "contact", "feedback", "privacy", "terms", "dmca", "api-docs"):
     router.add_api_route(PAGES[_key]["path"], _page(_key), methods=["GET"])
+
+
+@router.get("/extensions")
+async def extensions_page(request: Request):
+    """Chrome / Firefox packages, with the deployment address baked into each download."""
+    return render(request, "pages/extensions.html", "extensions",
+                  ext=extensions.catalog(base_url(request)))
 
 
 @router.get("/admin")

@@ -51,7 +51,8 @@ export const STRINGS = {
     'faq.title': 'Frequently asked questions',
     'faq.q1': 'Is MediaGrab free?', 'faq.a1': 'Yes — completely free. No signup and no limit on the number of downloads (only fair-use rate limits apply).',
     'faq.q2': 'Which sites are supported?', 'faq.a2': 'YouTube, Facebook, Instagram, X/Twitter and TikTok are fully supported, plus 1000+ other sites supported by yt-dlp (Vimeo, Reddit, SoundCloud, Dailymotion…).',
-    'faq.q3': 'How do I download on my phone?', 'faq.a3': 'Copy the link in the app (Share → Copy link), open MediaGrab in your browser and paste it. Tip: install MediaGrab as an app — then you can share videos to it directly.',
+    'faq.q3': 'Does this video downloader allow you to download a video on mobile?',
+    'faq.a3': 'Yes. MediaGrab works in any mobile browser — Chrome on Android, Safari on iPhone or any other — with no app required. Copy the video link in the YouTube, Facebook, Instagram, X or TikTok app (Share → Copy link), open MediaGrab, paste the link and tap Download. Pick a genuine quality and the file is saved to your phone: video goes to Downloads/Files, photos to Photos. On Android you can also install MediaGrab as an app from the browser menu and share links straight to it.',
     'faq.q4': 'Why does an Instagram / Facebook video fail?', 'faq.a4': 'Private posts, stories and some content need a logged-in account. MediaGrab downloads public content by default; the site admin can add a cookies file to unlock more.',
     'faq.q5': 'Can I download a whole YouTube playlist?', 'faq.a5': 'Yes. Paste the playlist link (or a video link containing <code>list=</code> and tap “Load full playlist”), choose a format and click “Download selected”.',
     'faq.q6': 'Are TikTok downloads watermark-free?', 'faq.a6': 'Yes. MediaGrab picks the original watermark-free stream in the best available quality (up to 1080p).',
@@ -62,6 +63,9 @@ export const STRINGS = {
 
     'load.connect': 'Connecting to {p}…', 'load.reading': 'Reading video information…', 'load.formats': 'Finding the best qualities…',
     'load.playlist': 'Loading playlist items…', 'load.almost': 'Almost there…',
+    'load.fast': 'Fast processing', 'load.stage1': 'Connecting', 'load.stage2': 'Reading formats',
+    'load.stage3': 'Preparing result', 'load.ready': 'Ready', 'load.failed': 'Could not finish',
+    'load.elapsed': '{t} elapsed',
 
     'err.title': "Couldn't fetch this link", 'err.retry': 'Try again', 'err.another': 'Try another link',
     'err.invalidUrl': 'Please paste a valid video link (https://…)', 'err.clipboard': 'Clipboard access is blocked — press Ctrl+V in the box instead.',
@@ -89,6 +93,7 @@ export const STRINGS = {
     'rc.best': 'BEST', 'rc.popular': 'POPULAR', 'rc.original': 'Original',
     'aq.original': 'Original quality', 'aq.lossless': 'Lossless', 'aq.uncompressed': 'Uncompressed', 'aq.best': 'highest quality', 'aq.small': 'smallest file', 'aq.source': 'source ~{k} kbps',
     'btn.download': 'Download', 'btn.save': 'Save', 'btn.saveFile': 'Save file', 'btn.retry': 'Retry',
+    'btn.suggested': 'Suggested quality',
     'subs.auto': 'Auto-generated', 'subs.manual': 'Uploaded by creator', 'subs.translated': 'Auto-translated',
 
     'adv.trim': 'Trim / Cut', 'adv.start': 'Start', 'adv.end': 'End', 'adv.endShort': 'end', 'adv.chapter': 'Jump to a chapter…',
@@ -104,6 +109,8 @@ export const STRINGS = {
     'pl.kicker': '{p} playlist', 'pl.count': '{n} items', 'pl.showing': 'showing first {n}', 'pl.selectAll': 'Select all',
     'pl.download': 'Download selected ({n})', 'pl.open': 'Open',
 
+    'pr.stepPrepare': 'Prepare', 'pr.stepTransfer': 'Transfer', 'pr.stepFinish': 'Finish',
+    'pr.fast': 'Fast processing', 'pr.rail': 'Download stages',
     'stage.queued': 'Waiting in queue…', 'stage.preparing': 'Preparing…', 'stage.retrying': 'Retrying…', 'stage.downloading': 'Downloading…',
     'stage.downloading_video': 'Downloading video…', 'stage.downloading_audio': 'Downloading audio…', 'stage.merging': 'Merging video & audio…',
     'stage.converting': 'Converting…', 'stage.embedding_thumbnail': 'Adding cover art…', 'stage.thumbnail': 'Processing thumbnail…',
@@ -188,7 +195,8 @@ export const STRINGS = {
     'faq.title': 'সচরাচর জিজ্ঞাসা',
     'faq.q1': 'MediaGrab কি ফ্রি?', 'faq.a1': 'হ্যাঁ, পুরোপুরি ফ্রি। কোনো সাইনআপ লাগে না, ডাউনলোডের সংখ্যারও কোনো সীমা নেই (শুধু ন্যায্য ব্যবহারের রেট-লিমিট আছে)।',
     'faq.q2': 'কোন কোন সাইট সাপোর্ট করে?', 'faq.a2': 'YouTube, Facebook, Instagram, X/Twitter ও TikTok সম্পূর্ণ সাপোর্টেড। এছাড়া yt-dlp সাপোর্ট করে এমন ১০০০+ সাইট (Vimeo, Reddit, SoundCloud, Dailymotion…) থেকেও ডাউনলোড করা যায়।',
-    'faq.q3': 'মোবাইল থেকে কীভাবে ডাউনলোড করব?', 'faq.a3': 'অ্যাপ থেকে লিংক কপি করুন (Share → Copy link), ব্রাউজারে MediaGrab খুলে পেস্ট করুন। টিপস: MediaGrab অ্যাপ হিসেবে ইনস্টল করলে সরাসরি শেয়ার করেই ডাউনলোড করতে পারবেন।',
+    'faq.q3': 'এই ভিডিও ডাউনলোডার কি মোবাইলে ভিডিও ডাউনলোড করতে দেয়?',
+    'faq.a3': 'হ্যাঁ। MediaGrab যেকোনো মোবাইল ব্রাউজারে কাজ করে — Android-এর Chrome, iPhone-এর Safari বা অন্য যেকোনো ব্রাউজারে, কোনো অ্যাপ ইনস্টল ছাড়াই। YouTube, Facebook, Instagram, X বা TikTok অ্যাপে ভিডিওর লিংক কপি করুন (Share → Copy link), MediaGrab খুলে পেস্ট করে Download চাপুন। আসল কোয়ালিটি বেছে নিলে ফাইলটি ফোনে সেভ হয় — ভিডিও Downloads/Files-এ, ছবি Photos-এ। Android-এ ব্রাউজার মেনু থেকে অ্যাপ হিসেবে ইনস্টলও করা যায়, তখন অন্য অ্যাপ থেকে সরাসরি শেয়ার করা যায়।',
     'faq.q4': 'Instagram / Facebook ভিডিও কেন ডাউনলোড হচ্ছে না?', 'faq.a4': 'প্রাইভেট পোস্ট, স্টোরি ও কিছু কনটেন্টের জন্য লগইন করা অ্যাকাউন্ট লাগে। MediaGrab ডিফল্টভাবে শুধু পাবলিক কনটেন্ট ডাউনলোড করে; সাইট অ্যাডমিন কুকিজ ফাইল যোগ করে আরও কনটেন্ট আনলক করতে পারেন।',
     'faq.q5': 'পুরো YouTube প্লেলিস্ট কি ডাউনলোড করা যায়?', 'faq.a5': 'হ্যাঁ। প্লেলিস্টের লিংক পেস্ট করুন (অথবা <code>list=</code> যুক্ত ভিডিও লিংক দিয়ে “পুরো প্লেলিস্ট লোড করুন” চাপুন), ফরম্যাট বাছাই করে “নির্বাচিতগুলো ডাউনলোড” চাপুন।',
     'faq.q6': 'TikTok ভিডিও কি ওয়াটারমার্ক ছাড়া হয়?', 'faq.a6': 'হ্যাঁ, MediaGrab অরিজিনাল ওয়াটারমার্ক-ছাড়া স্ট্রিম সেরা কোয়ালিটিতে (1080p পর্যন্ত) ডাউনলোড করে।',
@@ -199,6 +207,9 @@ export const STRINGS = {
 
     'load.connect': '{p}-এর সাথে কানেক্ট হচ্ছে…', 'load.reading': 'ভিডিওর তথ্য পড়া হচ্ছে…', 'load.formats': 'সেরা কোয়ালিটিগুলো খোঁজা হচ্ছে…',
     'load.playlist': 'প্লেলিস্টের ভিডিওগুলো লোড হচ্ছে…', 'load.almost': 'প্রায় হয়ে গেছে…',
+    'load.fast': 'দ্রুত প্রসেসিং', 'load.stage1': 'কানেক্ট হচ্ছে', 'load.stage2': 'ফরম্যাট পড়া হচ্ছে',
+    'load.stage3': 'ফলাফল তৈরি হচ্ছে', 'load.ready': 'প্রস্তুত', 'load.failed': 'শেষ করা যায়নি',
+    'load.elapsed': '{t} সময়',
 
     'err.title': 'লিংকটি আনা যায়নি', 'err.retry': 'আবার চেষ্টা করুন', 'err.another': 'অন্য লিংক দিন',
     'err.invalidUrl': 'দয়া করে সঠিক ভিডিও লিংক দিন (https://…)', 'err.clipboard': 'ক্লিপবোর্ড অ্যাক্সেস বন্ধ — বক্সে ক্লিক করে Ctrl+V চাপুন।',
@@ -226,6 +237,7 @@ export const STRINGS = {
     'rc.best': 'সেরা', 'rc.popular': 'জনপ্রিয়', 'rc.original': 'অরিজিনাল',
     'aq.original': 'অরিজিনাল কোয়ালিটি', 'aq.lossless': 'লসলেস', 'aq.uncompressed': 'আনকম্প্রেসড', 'aq.best': 'সর্বোচ্চ কোয়ালিটি', 'aq.small': 'সবচেয়ে ছোট ফাইল', 'aq.source': 'সোর্স ~{k} kbps',
     'btn.download': 'ডাউনলোড', 'btn.save': 'সেভ', 'btn.saveFile': 'ফাইল সেভ', 'btn.retry': 'আবার চেষ্টা',
+    'btn.suggested': 'প্রস্তাবিত কোয়ালিটি',
     'subs.auto': 'অটো-জেনারেটেড', 'subs.manual': 'ক্রিয়েটরের আপলোড করা', 'subs.translated': 'অটো-ট্রান্সলেটেড',
 
     'adv.trim': 'ট্রিম / কাট', 'adv.start': 'শুরু', 'adv.end': 'শেষ', 'adv.endShort': 'শেষ', 'adv.chapter': 'চ্যাপ্টার বাছাই করুন…',
@@ -241,6 +253,8 @@ export const STRINGS = {
     'pl.kicker': '{p} প্লেলিস্ট', 'pl.count': '{n}টি ভিডিও', 'pl.showing': 'প্রথম {n}টি দেখানো হচ্ছে', 'pl.selectAll': 'সব নির্বাচন',
     'pl.download': 'নির্বাচিতগুলো ডাউনলোড ({n})', 'pl.open': 'খুলুন',
 
+    'pr.stepPrepare': 'প্রস্তুতি', 'pr.stepTransfer': 'ট্রান্সফার', 'pr.stepFinish': 'শেষ',
+    'pr.fast': 'দ্রুত প্রসেসিং', 'pr.rail': 'ডাউনলোডের ধাপ',
     'stage.queued': 'কিউতে অপেক্ষমাণ…', 'stage.preparing': 'প্রস্তুত হচ্ছে…', 'stage.retrying': 'আবার চেষ্টা করা হচ্ছে…', 'stage.downloading': 'ডাউনলোড হচ্ছে…',
     'stage.downloading_video': 'ভিডিও ডাউনলোড হচ্ছে…', 'stage.downloading_audio': 'অডিও ডাউনলোড হচ্ছে…', 'stage.merging': 'ভিডিও ও অডিও যুক্ত হচ্ছে…',
     'stage.converting': 'কনভার্ট হচ্ছে…', 'stage.embedding_thumbnail': 'কভার আর্ট যুক্ত হচ্ছে…', 'stage.thumbnail': 'থাম্বনেইল প্রসেস হচ্ছে…',

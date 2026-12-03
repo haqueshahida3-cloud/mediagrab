@@ -11,9 +11,10 @@ import secrets
 import time
 
 import yt_dlp
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
+from . import feedback
 from .config import settings
 from .jobs import manager
 from .monitor import monitor
@@ -149,6 +150,7 @@ async def overview(request: Request):
         "notices": snap["notices"],
         "errors": snap["errors"][:100],
         "cache": {"info": len(info_cache), "gallery": len(gallery_cache)},
+        "feedback": feedback.stats(),
         "limits": {"max_filesize_mb": settings.max_filesize_mb, "max_duration_minutes": settings.max_duration_minutes,
                    "max_upload_mb": settings.max_upload_mb, "file_ttl_minutes": settings.file_ttl_minutes,
                    "auto_retries": settings.auto_retries},
@@ -180,3 +182,44 @@ async def clear_cache(request: Request):
         with cache._lock:  # noqa: SLF001
             cache._data.clear()  # noqa: SLF001
     return {"ok": True}
+
+
+# ------------------------------------------------------------------ feedback management
+class FeedbackStatusBody(BaseModel):
+    status: str = Field(..., min_length=1, max_length=20)
+    note: str | None = Field(None, max_length=500)
+
+
+@router.get("/feedback")
+async def admin_feedback(request: Request,
+                         limit: int = Query(200, ge=1, le=2000),
+                         status: str | None = Query(None, max_length=20),
+                         kind: str | None = Query(None, max_length=20),
+                         severity: str | None = Query(None, max_length=12),
+                         q: str | None = Query(None, max_length=120)):
+    """The triage list. Same data the export contains, filtered and with each report's status."""
+    require_admin(request)
+    items = feedback.list_reports(limit, status=status, kind=kind, severity=severity, query=q)
+    return {
+        "items": items,
+        "stats": feedback.stats(),
+        "statuses": [{"id": k, "label": v} for k, v in feedback.STATUSES.items()],
+        "kinds": [{"id": k, "label": v} for k, v in feedback.KINDS.items()],
+        "filters": {"status": status, "kind": kind, "severity": severity, "q": q or ""},
+    }
+
+
+@router.post("/feedback/{report_id}")
+async def admin_feedback_status(report_id: str, body: FeedbackStatusBody, request: Request):
+    """Set one report's triage state. Never rewrites feedback.jsonl — see feedback.set_status."""
+    require_admin(request)
+    if len(report_id) > 64:
+        raise HTTPException(404, "Feedback report not found")
+    try:
+        return {"ok": True, "item": feedback.set_status(report_id, body.status, body.note or "")}
+    except ValueError as exc:
+        message = str(exc)
+        raise HTTPException(404 if "No feedback" in message else 400, message) from None
+    except OSError as exc:
+        monitor.error("feedback", "feedback", "feedback_status_write_failed", str(exc)[:200])
+        raise HTTPException(503, "Could not save the status right now. Try again.") from None

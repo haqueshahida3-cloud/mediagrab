@@ -1942,3 +1942,46 @@ html[lang="bn"] .page-home .hero-title { letter-spacing: -.01em; line-height: 1.
 .footer-sep { color: var(--muted); }
 .footer li .footer-report { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
 .footer li .footer-report:hover { color: var(--text); }
+
+/* ==========================================================================
+   4.3.0 — /extensions page
+   ========================================================================== */
+.ext-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 18px 0 8px; }
+.ext-card { position: relative; padding: 20px; border-radius: 20px; background: var(--panel); border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 var(--sheen); }
+.ext-card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.ext-card-head h2 { margin: 0; font-size: 1.2rem; }
+.ext-card-head .meta { margin: 3px 0 0; }
+.ext-logo { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; flex: none;
+  background: var(--grad-soft); border: 1px solid color-mix(in srgb, var(--a1) 34%, transparent); color: var(--text); }
+.ext-logo .i { width: 22px; height: 22px; }
+.ext-logo.ext-firefox { background: linear-gradient(135deg, color-mix(in srgb, #ff8a00 22%, transparent), color-mix(in srgb, #ff2fb3 18%, transparent));
+  border-color: color-mix(in srgb, #ff8a00 40%, transparent); }
+.ext-steps { margin: 10px 0 16px; padding-left: 20px; color: var(--text-2); font-size: .9rem; }
+.ext-steps li { margin: 6px 0; }
+.ext-dl { width: 100%; justify-content: center; }
+.ext-note { margin: 10px 0 0; text-align: center; color: var(--muted); font-size: .78rem; }
+.ext-perms { width: 100%; border-collapse: collapse; margin: 10px 0 18px; font-size: .9rem; }
+.ext-perms td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--text-2); }
+.ext-perms td:first-child { width: 130px; white-space: nowrap; }
+.ext-perms code { font-size: .84rem; }
+.ext-page .notice { display: flex; gap: 10px; padding: 14px 16px; border-radius: 14px;
+  background: color-mix(in srgb, var(--a1) 10%, transparent); border: 1px solid color-mix(in srgb, var(--a1) 26%, transparent); }
+.ext-page .notice .i { flex: none; margin-top: 2px; }
+@media (max-width: 560px) {
+  .ext-perms td:first-child { width: auto; }
+  .ext-perms td { padding: 8px; }
+}
+
+/* Suggested quality from a browser-extension deep link — a hint, never an automatic download. */
+.btn-dl.is-suggested { position: relative; box-shadow: 0 0 0 2px var(--a2), 0 0 26px -4px color-mix(in srgb, var(--a2) 65%, transparent);
+  animation: suggestPulse 1.8s var(--ease) 3; }
+.btn-dl.is-suggested::after {
+  content: attr(data-suggest); position: absolute; top: -9px; right: -6px;
+  padding: 2px 7px; border-radius: 999px; background: var(--a2); color: #fff;
+  font-size: .62rem; font-weight: 700; letter-spacing: .03em; white-space: nowrap;
+  box-shadow: 0 6px 14px -6px rgba(0,0,0,.7);
+}
+[dir="rtl"] .btn-dl.is-suggested::after { right: auto; left: -6px; }
+@keyframes suggestPulse { 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--a2) 60%, transparent), 0 0 30px 2px color-mix(in srgb, var(--a2) 45%, transparent); } }
+[data-motion="reduce"] .btn-dl.is-suggested { animation: none; }

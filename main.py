@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import json
 import mimetypes
 from pathlib import Path
 import re
@@ -24,7 +25,7 @@ from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddle
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.concurrency import run_in_threadpool
 
-from . import botguard, comment_analytics, comments, feedback, pages
+from . import botguard, comment_analytics, comments, extensions, feedback, pages
 from .admin import require_admin, router as admin_router
 from .config import settings
 from .detect import analyze
@@ -662,6 +663,33 @@ async def comments_analytics(request: Request,
     }
 
 
+# ---------------------------------------------------------------------------- browser extensions
+@app.get("/api/extensions", tags=["system"])
+async def api_extensions(request: Request):
+    """The extension catalogue. Public: the files contain no secrets, only the deployment address."""
+    return extensions.catalog(pages.base_url(request))
+
+
+@app.get("/api/extensions/{browser}.zip", tags=["system"])
+async def api_extension_zip(browser: str, request: Request):
+    """Build the Chrome/Firefox package on demand for this deployment.
+
+    The address in the package is the one the visitor downloaded it from (or PUBLIC_BASE_URL), so a
+    self-hosted MediaGrab does not send its extension to somebody else's site.
+    """
+    browser = browser.lower()
+    if browser not in extensions.BROWSERS:
+        raise HTTPException(404, "Unknown browser extension")
+    base = pages.base_url(request)
+    data = await run_in_threadpool(extensions.build_zip, browser, base)
+    name = f"mediagrab-{browser}-{settings.version}.zip"
+    return Response(data, media_type="application/zip", headers={
+        "Content-Disposition": content_disposition(name),
+        "Cache-Control": "no-store",
+        "X-Extension-Version": settings.version,
+    })
+
+
 @app.post("/api/feedback", tags=["system"])
 async def api_feedback(body: FeedbackRequest, request: Request):
     """Store one feedback / bug report. No account, no email required, rate-limited per IP.
@@ -692,13 +720,23 @@ async def api_feedback_read(request: Request, limit: int = Query(50, ge=1, le=50
 
 
 @app.post("/api/feedback/export", tags=["system"])
-async def api_feedback_export(request: Request):
-    """Download the whole feedback file as JSON (admin session + CSRF header, same as every admin POST)."""
+async def api_feedback_export(request: Request, format: str = Query("json", pattern="^(json|csv)$")):
+    """Download every report as JSON, or as CSV for a spreadsheet.
+
+    Admin session + CSRF header, same as every admin POST. Triage state (status / note) is included;
+    the original feedback.jsonl is never modified by exporting it.
+    """
     require_admin(request)
-    rows = feedback.recent(10_000)
+    rows = feedback.list_reports(10_000)
+    if format == "csv":
+        body = feedback.export_rows(rows)
+        return Response(body, media_type="text/csv; charset=utf-8", headers={
+            "Content-Disposition": content_disposition("feedback.csv"),
+            "Cache-Control": "no-store",
+        })
     body = json.dumps(rows, ensure_ascii=False, indent=2)
     return Response(body, media_type="application/json", headers={
-        "Content-Disposition": content_disposition("feedback.json", "mediagrab-feedback"),
+        "Content-Disposition": content_disposition("feedback.json"),
         "Cache-Control": "no-store",
     })
 

@@ -1,7 +1,7 @@
 {
   "name": "MediaGrab — Video, Photo & MP3 Downloader",
   "short_name": "MediaGrab",
-  "description": "Download videos in genuine HD, 4K or 8K, photos and carousels in original quality, or MP3 — YouTube, Facebook, Instagram, X & TikTok.",
+  "description": "Free video downloader for mobile and desktop — save genuine HD, 4K or 8K video, photos or MP3 from YouTube, Facebook, Instagram, X and TikTok to your phone.",
   "id": "/",
   "start_url": "/app?source=pwa",
   "scope": "/",

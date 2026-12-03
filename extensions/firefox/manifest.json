@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "MediaGrab — Video Downloader",
+  "short_name": "MediaGrab",
+  "version": "4.3.0",
+  "description": "Send the video, photo or audio link on any page to MediaGrab and save it on your phone or computer.",
+  "homepage_url": "__BASE__/extensions",
+  "permissions": ["activeTab", "contextMenus", "storage"],
+  "background": { "scripts": ["config.js", "background.js"] },
+  "action": {
+    "default_title": "Download with MediaGrab",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+  },
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "extensions@mediagrab.app",
+      "strict_min_version": "115.0"
+    }
+  }
+}

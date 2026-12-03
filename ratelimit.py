@@ -39,6 +39,11 @@ class RateLimiter:
                 headers={"Retry-After": str(int(retry) + 1)},
             )
 
+    def reset(self) -> None:
+        """Drop every counter. Used by tests; safe to call at runtime (it only forgets history)."""
+        with self._lock:
+            self._hits.clear()
+
     def prune(self, window: float = 300.0) -> None:
         now = time.monotonic()
         with self._lock:

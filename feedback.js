@@ -2,6 +2,7 @@
 // Posts to /api/feedback → the report is stored server-side; the mailto address is always offered
 // as a second route, and used automatically when the server cannot store the report.
 import { $, esc, icon, hydrateIcons, t, toast, openModal, closeModal, ui, store, CONTACT_EMAIL, isRTL } from './core.js';
+import { topStart, topDone, topFail } from './loading.js';
 
 const KINDS = ['bug', 'idea', 'quality', 'slow', 'ui', 'other'];
 const SEVERITIES = ['low', 'normal', 'high', 'blocker'];
@@ -110,6 +111,7 @@ export function openFeedback(preset = {}) {
     const btn = $('#fbSend');
     btn.disabled = true;
     btn.classList.add('loading');
+    topStart(t('fb.send'));
     try {
       const res = await fetch('/api/feedback', {
         method: 'POST', headers: { 'content-type': 'application/json' },
@@ -117,11 +119,13 @@ export function openFeedback(preset = {}) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || t('fb.failed'));
+      topDone();
       store.set('feedback.email', draft.email || '');
       closeModal();
       toast(t('fb.saved', { id: data.id || '' }), 'ok', { timeout: 9000 });
     } catch (err) {
       // never claim success when the server did not store it — offer the email route instead
+      topFail();
       btn.disabled = false;
       btn.classList.remove('loading');
       toast(String(err.message || t('fb.failed')), 'err', { timeout: 10000 });

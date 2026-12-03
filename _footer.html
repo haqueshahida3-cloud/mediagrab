@@ -10,6 +10,7 @@
         <li><a href="/tools" data-i18n="nav.tools">{{ t.nav_tools }}</a></li>
         <li><a href="/platforms" data-i18n="nav.platforms">{{ t.nav_platforms }}</a></li>
         <li><a href="/how-to-use" data-i18n="nav.howto">{{ t.nav_how }}</a></li>
+        <li><a href="/extensions" data-i18n="nav.extensions">{{ t.extensions }}</a></li>
         <li><a href="/api-docs" data-i18n="nav.api">{{ t.api }}</a></li></ul></div>
       <div><h4 data-i18n="footer.company">{{ t.company }}</h4><ul>
         <li><a href="/about" data-i18n="nav.about">{{ t.about }}</a></li>
@@ -30,7 +31,7 @@
       <button class="footer-report" type="button" data-feedback="bug"><i data-icon="message"></i><span data-i18n="footer.report">{{ "Report a bug" if lang != "bn" else "বাগ জানান" }}</span></button>
     </div>
     <div class="footer-bottom">
-      <span>© {{ year }} {{ app_name }}. <span data-i18n="footer.rights">{{ t.rights }}</span></span>
+      <span>Copyright © {{ year }} by {{ app_name }} <span data-i18n="footer.rights">{{ t.rights }}</span></span>
       <span id="footerVersion">v{{ version }}</span>
     </div>
   </div>

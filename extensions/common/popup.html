@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MediaGrab</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="pop">
+    <header class="pop-head">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="30" height="30" fill="none">
+          <rect x="2" y="2" width="28" height="28" rx="9" fill="url(#g)"/>
+          <path d="M16 9v9m0 0 4-4m-4 4-4-4M9.5 21.5h13" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs><linearGradient id="g" x1="2" y1="2" x2="30" y2="30"><stop stop-color="#8b5cf6"/><stop offset="1" stop-color="#ff2fb3"/></linearGradient></defs>
+        </svg>
+      </span>
+      <div class="brand"><b>Media<b class="grad">Grab</b></b><small>Video downloader</small></div>
+      <span class="ver" id="ver"></span>
+    </header>
+
+    <p class="status" id="status" role="status"><span class="dot"></span><span id="statusText">Reading this tab…</span></p>
+
+    <section class="card">
+      <label class="lbl" for="url">Page link</label>
+      <div class="url-row">
+        <input id="url" class="input" type="url" spellcheck="false" readonly aria-label="Page link">
+        <button id="copy" class="icon-btn" type="button" title="Copy link" aria-label="Copy link">⧉</button>
+      </div>
+
+      <div class="chips">
+        <span class="chip" id="platform">Checking…</span>
+        <span class="chip muted" id="kindChip">video · photos · audio</span>
+      </div>
+
+      <label class="lbl" for="quality">Suggested quality</label>
+      <select id="quality" class="input">
+        <option value="best">Best available</option>
+        <option value="2160">4K (when available)</option>
+        <option value="1080">1080p</option>
+        <option value="720">720p</option>
+        <option value="480">480p</option>
+        <option value="mp3-320">MP3 · 320 kbps</option>
+        <option value="photos">Original photos / carousel</option>
+      </select>
+
+      <button id="go" class="primary" type="button" disabled>
+        <span>Download with MediaGrab</span>
+        <span aria-hidden="true">→</span>
+      </button>
+      <p class="hint" id="hint">Opens MediaGrab with this link and highlights the quality you picked. The file is saved by MediaGrab — never uploaded to the extension.</p>
+    </section>
+
+    <footer class="pop-foot">
+      <button id="settingsBtn" class="link-btn" type="button">Settings</button>
+      <a id="siteLink" class="link-btn" href="#" target="_blank" rel="noopener">Open MediaGrab</a>
+    </footer>
+
+    <section id="settings" class="settings hidden" aria-label="Extension settings">
+      <label class="lbl" for="base">MediaGrab address</label>
+      <input id="base" class="input" type="url" spellcheck="false" placeholder="https://your-mediagrab-site">
+      <div class="settings-row">
+        <button id="saveBase" class="primary small" type="button">Save</button>
+        <button id="resetBase" class="link-btn" type="button">Reset</button>
+      </div>
+      <p class="hint">Use the address of the MediaGrab site you trust. Nothing else is stored.</p>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

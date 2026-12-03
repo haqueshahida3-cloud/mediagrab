@@ -46,6 +46,7 @@ const LINE = {
   hd: '<rect x="2" y="4" width="20" height="16" rx="3"/><path d="M6.5 9v6M6.5 12h4M10.5 9v6M14 9v6h1.5a3 3 0 0 0 0-6z"/>',
   wand: '<path d="m15 4 5 5L9 20H4v-5z"/><path d="m13 6 5 5"/>',
   save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
+  puzzle: '<path d="M20.5 12.5h-1.8a2.7 2.7 0 0 1-2.7-2.7V8a2 2 0 0 0-3.4-1.4l-.9.9a2 2 0 0 1-2.8 0l-.9-.9A2 2 0 0 0 4.6 8v2.8H3.5a2.5 2.5 0 0 0 0 5h1.1V19a2 2 0 0 0 2 2h3.2v-1.1a2.5 2.5 0 0 1 5 0V21H18a2 2 0 0 0 2-2v-3.5h.5a2.5 2.5 0 0 0 0-5z"/>',
 };
 
 const FILLED = {

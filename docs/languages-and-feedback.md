@@ -115,10 +115,23 @@ If the line cannot be written (read-only mount, full disk), the endpoint returns
 address in the message. The form keeps itself open, shows the error and pulses the email button. It never
 reports success for a report that was not stored.
 
-### Reading reports
+### Reading + managing reports (4.3.0)
 
-`GET /api/feedback` (recent, with stats) and `POST /api/feedback/export` (whole file as JSON) both require the
-admin session (`require_admin`). There is no public read path.
+`GET /api/feedback` (recent, with stats) and `POST /api/feedback/export?format=json|csv` (whole collection)
+both require the admin session (`require_admin`). There is no public read path.
+
+The admin dashboard now has a **Feedback** tab (`/admin` → Feedback):
+
+* list, search (`q`) and filter by `status`, `kind` and `severity`;
+* stats for open / needs-reply / fixed / today with a per-kind and per-severity breakdown;
+* one triage state per report — `new`, `reviewing`, `planned`, `fixed`, `wontfix`, `spam` — plus an
+  **internal note** and the time it changed;
+* JSON and CSV export (the CSV flattens `meta.*` into columns for a spreadsheet).
+
+State lives in a **sidecar file** next to the report log (`feedback.jsonl.status.json`, override with
+`FEEDBACK_STATUS_FILE`), keyed by report id. `feedback.jsonl` is never rewritten, so `cat` still shows exactly
+what users sent even after triage. A missing or corrupt sidecar is treated as "everything is new" rather than
+an error; deleting it resets the board without touching a single report.
 
 ---
 

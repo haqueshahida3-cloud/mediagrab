@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% set bn = lang == "bn" %}
+{% block jsonld %}
+<script type="application/ld+json">{{ ldjson({
+  "@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MediaGrab Browser Extension",
+  "applicationCategory": "BrowserApplication", "operatingSystem": "Chrome, Edge, Brave, Opera, Firefox",
+  "softwareVersion": ext.version, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+  "description": description, "url": base + "/extensions"
+}) }}</script>
+{% endblock %}
+{% block main %}
+{{ m.page_hero(
+  "ব্রাউজার এক্সটেনশন" if bn else "MediaGrab for your browser",
+  "যেকোনো ভিডিও বা ছবির লিংকে রাইট-ক্লিক করে MediaGrab-এ খুলুন — Chrome, Edge, Brave ও Firefox-এর জন্য।" if bn else
+  "Right-click any video, photo or post link and open it in MediaGrab — for Chrome, Edge, Brave and Firefox."
+) }}
+
+<section class="container page-body ext-page">
+  <div class="prose">
+    <p class="lead">{{ "এক্সটেনশনটি শুধু একটি শর্টকাট: আপনি যে পেজে আছেন তার লিংকটি MediaGrab-এ নিয়ে যায়, তারপর ডাউনলোড হয় সাধারণ ব্রাউজার ট্যাবেই। এটি পেজের ভেতর পড়ে না, স্ক্রিপ্ট ঢোকায় না, কোথাও ট্র্যাকিং পাঠায় না।" if bn else
+      "The extension is a shortcut, not a second downloader: it sends the link of the page you are on to MediaGrab, and the download happens in a normal browser tab. It does not read page contents, inject scripts or send analytics anywhere." }}</p>
+
+    <div class="ext-grid">
+      {% for b in ext.browsers %}
+      <article class="ext-card" id="{{ b.id }}">
+        <div class="ext-card-head">
+          <span class="ext-logo ext-{{ b.id }}" aria-hidden="true"><i data-icon="puzzle"></i></span>
+          <div>
+            <h2>{{ b.short }}</h2>
+            <p class="meta">{{ b.min_version }}</p>
+          </div>
+        </div>
+        <p>{{ "Chrome, Edge, Brave বা Opera-তে ম্যানুয়ালি ইনস্টল করুন — নিচের ধাপগুলো অনুসরণ করুন।" if bn and b.id == "chrome" else
+              "Firefox ডেস্কটপ ও Android-এ ইনস্টল করুন — নিচের ধাপগুলো অনুসরণ করুন।" if bn else
+              ("Install manually in Chrome, Edge, Brave or Opera — the steps are below." if b.id == "chrome"
+               else "Install in Firefox on desktop or Android — the steps are below.") }}</p>
+        <ol class="ext-steps">
+          {% for step in b.install %}<li>{{ step }}</li>{% endfor %}
+        </ol>
+        <a class="btn btn-primary ext-dl" href="{{ b.download }}" download>
+          <i data-icon="download"></i><span>{{ "ডাউনলোড (.zip)" if bn else "Download the package (.zip)" }}</span>
+        </a>
+        <p class="ext-note">{{ "সংস্করণ" if bn else "Version" }} {{ ext.version }} · {{ b.permissions|join(" · ") }}</p>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="notice info" style="margin:18px 0">
+      <i data-icon="info"></i>
+      <div>
+        <b>{{ "স্টোর সম্পর্কে সৎ কথা" if bn else "An honest note about stores" }}</b><br>
+        {{ "এক্সটেনশনটি এখনো Chrome Web Store বা addons.mozilla.org-এ প্রকাশিত হয়নি, তাই উপরের প্যাকেজটি ম্যানুয়ালি লোড করতে হয়। Chrome এটিকে “Developer mode” এক্সটেনশন হিসেবে দেখাবে; Firefox অস্থায়ীভাবে লোড করলে ব্রাউজার বন্ধ করলে সেটি মুছে যায় — স্থায়ী ইনস্টলের জন্য Firefox-এ সাইন করা প্যাকেজ দরকার।" if bn else
+           "The extension is not listed in the Chrome Web Store or on addons.mozilla.org yet, so the package above is installed manually. Chrome will show it as a developer-mode extension; Firefox treats a package loaded this way as temporary until it is signed, so a permanent install needs a signed build." }}
+      </div>
+    </div>
+
+    <h2>{{ "এক্সটেনশনটি কী করে" if bn else "What the extension does" }}</h2>
+    <div class="info-grid">
+      <div class="info-card"><div class="ic"><i data-icon="link"></i></div>
+        <h3>{{ "লিংক পাঠায়" if bn else "Sends the link" }}</h3>
+        <p>{{ "টুলবার আইকনে ক্লিক করুন বা লিংকে রাইট-ক্লিক করে “Download this link with MediaGrab” বেছে নিন।" if bn else
+              "Click the toolbar icon, or right-click a link and choose “Download this link with MediaGrab”." }}</p></div>
+      <div class="info-card"><div class="ic"><i data-icon="sliders"></i></div>
+        <h3>{{ "কোয়ালিটি বেছে নেয়" if bn else "Carries your quality choice" }}</h3>
+        <p>{{ "পপআপে Best, 4K, 1080p, 720p, 480p, MP3 বা ছবি বাছুন — MediaGrab খুললে সেই অপশনটি হাইলাইট হয়।" if bn else
+              "Pick Best, 4K, 1080p, 720p, 480p, MP3 or photos in the popup — MediaGrab highlights that option when it opens." }}</p></div>
+      <div class="info-card"><div class="ic"><i data-icon="shield"></i></div>
+        <h3>{{ "ন্যূনতম অনুমতি" if bn else "Minimal permissions" }}</h3>
+        <p>{{ "শুধু activeTab, contextMenus ও storage — কোনো content script নেই, কোনো পেজ পড়া নেই, কোনো ট্র্যাকিং নেই।" if bn else
+              "Only activeTab, contextMenus and storage — no content script, no page reading, no tracking." }}</p></div>
+    </div>
+
+    <h2>{{ "অনুমতিগুলো কীভাবে ব্যবহৃত হয়" if bn else "How each permission is used" }}</h2>
+    <table class="ext-perms"><tbody>
+      <tr><td><code>activeTab</code></td><td>{{ "আপনি আইকনে ক্লিক করার সময় বর্তমান ট্যাবের ঠিকানাটি পড়তে।" if bn else "Read the address of the current tab, only after you click the icon or a context menu." }}</td></tr>
+      <tr><td><code>contextMenus</code></td><td>{{ "রাইট-ক্লিক মেনুতে MediaGrab এন্ট্রি যোগ করতে।" if bn else "Add the MediaGrab entry to the right-click menu." }}</td></tr>
+      <tr><td><code>storage</code></td><td>{{ "আপনি সেটিংসে দেওয়া MediaGrab ঠিকানাটি এই ব্রাউজারে রাখতে।" if bn else "Remember the MediaGrab address you set in Settings, in this browser only." }}</td></tr>
+    </tbody></table>
+    <p>{{ "এক্সটেনশনটি কোনো ফাইল ডাউনলোড বা আপলোড করে না — ফাইল সার্ভ হয় MediaGrab সাইট থেকে, ঠিক যেমন সাধারণ ব্রাউজারে হয়।" if bn else
+          "The extension never downloads or uploads a file itself — files are served by the MediaGrab site, exactly as they are in a normal browser tab." }}</p>
+
+    <h2>{{ "প্রশ্নোত্তর" if bn else "Questions" }}</h2>
+    <div class="faq">
+      <details open><summary>{{ "এটি কি YouTube/Facebook/Instagram/TikTok-এ কাজ করে?" if bn else "Does it work with YouTube, Facebook, Instagram and TikTok?" }}</summary>
+        <div class="ans">{{ "হ্যাঁ। যেকোনো পেজে লিংকটি MediaGrab-এ পাঠানো হয়; MediaGrab তার আগে থেকেই থাকা এক্সট্র্যাকশন ইঞ্জিন দিয়ে সেটি প্রসেস করে — প্ল্যাটফর্ম অনুযায়ী কোয়ালিটি ও ছবি একই থাকে।" if bn else
+          "Yes. Any page link is sent to MediaGrab, which processes it with the same extraction engine as always — the platform support and quality list are identical." }}</div></details>
+      <details><summary>{{ "এক্সটেনশনটি কি চোখের আড়ালে কিছু পাঠায়?" if bn else "Does the extension send anything in the background?" }}</summary>
+        <div class="ans">{{ "না। নেটওয়ার্ক অনুরোধ শুধু তখনই হয় যখন আপনি “Download with MediaGrab” চাপেন বা কনটেক্সট মেনু বেছে নেন।" if bn else
+          "No. A network request happens only when you press “Download with MediaGrab” or choose the context menu item." }}</div></details>
+      <details><summary>{{ "আমার নিজের সার্ভারে এক্সটেনশনটি ব্যবহার করা যাবে?" if bn else "Can I use it with my own MediaGrab deployment?" }}</summary>
+        <div class="ans">{{ "হ্যাঁ। এই সাইট থেকে ডাউনলোড করা প্যাকেজে ডিফল্ট ঠিকানা হিসেবে এই সাইটের URL বসানো থাকে। পপআপের Settings থেকে যেকোনো সময় বদলানো যায়।" if bn else
+          "Yes. The package downloaded here already points at this site; open Settings in the popup to change the address at any time." }}</div></details>
+    </div>
+
+    {{ m.cta() }}
+  </div>
+</section>
+{% endblock %}

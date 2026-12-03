@@ -8,6 +8,7 @@ import {
   themeCardsHTML, accentPickerHTML, bgCardsHTML, liveStripHTML, bindAccentCustom, bindThemePreview, paintBgPreviews, endThemePreview,
 } from './core.js';
 import { springTo, resetSpring, progressReadout } from './liquid.js';
+import { topStart, topDone, topFail, FastLoader, processorHTML } from './loading.js';
 
 const ACTIVE = new Set(['queued', 'preparing', 'downloading', 'processing']);
 const DEFAULT_SETTINGS = {
@@ -33,6 +34,7 @@ const state = {
   health: null,
   pollTimer: null,
   clipLast: store.raw('clipLast') || '',
+  prefQuality: '',
 };
 const maxParallel = () => Math.min(5, Math.max(1, +state.settings.parallel || 3));
 const saveSettings = () => store.set('settings', state.settings);
@@ -246,6 +248,11 @@ async function fetchInfo(raw, { playlist = false, force = false } = {}) {
 
   const cached = force ? null : infoFromCache(key);
   if (cached) {
+    // A cached result replaces the skeleton immediately: stop the previous loader and its top bar so
+    // they cannot keep animating over a result that is already on screen.
+    skeletonLoader?.destroy();
+    skeletonLoader = null;
+    topDone();
     state.info = cached;
     renderInfo(cached);
     setLoading(false);
@@ -255,6 +262,7 @@ async function fetchInfo(raw, { playlist = false, force = false } = {}) {
   }
 
   setLoading(true);
+  topStart(t('load.fast'));
   renderSkeleton(detectPlatform(url), playlist);
   scrollToResult();
 
@@ -273,12 +281,16 @@ async function fetchInfo(raw, { playlist = false, force = false } = {}) {
     const data = await request;
     if (token !== state.fetchToken) return;  // a newer submit already took over
     state.info = data;
+    skeletonLoader?.complete(t('load.ready'));
+    topDone();
     renderInfo(data);
     addHistory(data, url);
     requestAnimationFrame(() => scrollToResult(true));
   } catch (e) {
     if (token !== state.fetchToken || e.name === 'AbortError') return;
     state.info = null;
+    skeletonLoader?.fail(t('load.failed'));
+    topFail();
     renderError(e, url, playlist);
   } finally {
     if (token === state.fetchToken) { setLoading(false); clearInterval(skeletonTimer); }
@@ -289,6 +301,39 @@ function renderInfo(d, keep = false) {
   if (d.type === 'playlist') renderPlaylist(d, keep);
   else if (d.type === 'gallery') renderGallery(d, keep);
   else renderVideo(d, keep);
+  if (!keep) applyPrefQuality();
+}
+
+/* The browser extension can deep-link a quality (/app?url=…&quality=1080). Highlight the matching
+   control instead of silently downloading: the visitor still presses Download, and an absent rung
+   falls back to the closest lower one — never to an invented quality. */
+function applyPrefQuality() {
+  const pref = state.prefQuality;
+  if (!pref) return;
+  const escSel = (v) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(v) : String(v).replace(/["\\]/g, '\\$&'));
+  let btn = null;
+  if (pref === 'photos') btn = $('[data-dl][data-kind="gallery"]');
+  else {
+    btn = $(`[data-dl][data-quality="${escSel(pref)}"]`);
+    if (!btn && /^(mp3|m4a|audio|opus|wav|flac)/i.test(pref)) btn = $('[data-dl][data-kind="audio"]');
+    if (!btn) {
+      const want = parseInt(pref, 10);
+      if (Number.isFinite(want)) {
+        const rows = $$('[data-dl][data-kind="video"]')
+          .map((el) => ({ el, q: parseInt(el.dataset.quality, 10) }))
+          .filter((x) => Number.isFinite(x.q) && x.q <= want)
+          .sort((a, b) => b.q - a.q);
+        btn = rows[0]?.el || $('[data-dl][data-quality="best"]');
+      } else {
+        btn = $('[data-dl][data-kind="audio"]');
+      }
+    }
+  }
+  if (!btn) return;
+  btn.classList.add('is-suggested');
+  btn.setAttribute('data-suggest', t('btn.suggested'));
+  requestAnimationFrame(() => btn.scrollIntoView({ block: 'center', behavior: motionReduced() ? 'auto' : 'smooth' }));
+  setTimeout(() => btn.classList.remove('is-suggested'), 9000);
 }
 
 function scrollToResult(onlyIfHidden = false) {
@@ -300,9 +345,16 @@ function scrollToResult(onlyIfHidden = false) {
 }
 
 let skeletonTimer = null;
+let skeletonLoader = null;
 function renderSkeleton(platform, playlist) {
   clearInterval(skeletonTimer);
+  skeletonLoader?.destroy();
   const msgs = [t('load.connect', { p: pname(platform || 'other') }), t('load.reading'), playlist ? t('load.playlist') : t('load.formats'), t('load.almost')];
+  const stages = [
+    { id: 'connect', label: t('load.stage1') },
+    { id: 'read', label: t('load.stage2') },
+    { id: 'prepare', label: t('load.stage3') },
+  ];
   $('#result').innerHTML = `
     <div class="card skeleton-card" aria-busy="true">
       <div class="rc-top">
@@ -314,9 +366,11 @@ function renderSkeleton(platform, playlist) {
           <div style="display:flex;gap:8px"><div class="sk" style="height:28px;width:90px;border-radius:99px"></div><div class="sk" style="height:28px;width:70px;border-radius:99px"></div><div class="sk" style="height:28px;width:110px;border-radius:99px"></div></div>
         </div>
       </div>
+      ${processorHTML(stages, { label: t('load.fast') })}
       <div class="sk-status"><span class="spinner"></span><span id="skMsg">${esc(msgs[0])}</span></div>
       <div style="display:grid;gap:8px;margin-top:18px">${'<div class="sk" style="height:58px"></div>'.repeat(3)}</div>
     </div>`;
+  skeletonLoader = new FastLoader($('#result [data-proc]'), { stages, label: t('load.fast'), stepMs: 1100 }).mount();
   let i = 0;
   skeletonTimer = setInterval(() => {
     const el = $('#skMsg');
@@ -1286,6 +1340,26 @@ function bodySlots(j) {
   return slots;
 }
 
+/* The download pipeline as the server reports it. No fabricated percentages: the rail only says which
+   real stage the job is in, while the bar below carries the measured byte progress. */
+const RAIL = ['pr.stepPrepare', 'pr.stepTransfer', 'pr.stepFinish'];
+function railHtml(j) {
+  if (j.status === 'cancelled') return '';
+  const done = new Set();
+  let active = -1;
+  if (j.status === 'preparing') active = 0;
+  else if (j.status === 'downloading') { done.add(0); active = 1; }
+  else if (j.status === 'processing') { done.add(0); done.add(1); active = 2; }
+  else if (j.status === 'finished') { done.add(0); done.add(1); done.add(2); }
+  else if (j.status === 'paused' || j.status === 'error') active = (j.progress || 0) > 0 ? 1 : 0;
+  const parts = [];
+  RAIL.forEach((key, i) => {
+    if (i) parts.push(`<span class="q-rail-line" data-after="${i - 1}" aria-hidden="true"></span>`);
+    parts.push(`<span class="q-rail-step${done.has(i) ? ' done' : ''}${i === active ? ' active' : ''}" data-step="${i}"><span class="qr-dot" aria-hidden="true"></span><span>${esc(t(key))}</span></span>`);
+  });
+  return `<div class="q-rail" role="group" aria-label="${esc(t('pr.rail'))}">${parts.join('')}</div>`;
+}
+
 function queueItemHtml(j) {
   const kindIcon = j.kind === 'audio' ? 'music' : j.kind === 'gallery' ? 'images' : 'film';
   const c = itemContent(j);
@@ -1294,6 +1368,7 @@ function queueItemHtml(j) {
     <div class="q-body">
       <div class="q-title" data-slot="title" title="${esc(j.title || j.url)}">${esc(j.title || j.url)}</div>
       <div class="q-meta" data-slot="meta">${c.meta}</div>
+      ${railHtml(j)}
       ${j.status === 'error' ? `<div class="q-err" data-slot="err">${esc(j.error)}</div>`
         : j.status === 'cancelled' ? ''
         : `<div class="progress liquid ${c.indet ? 'indeterminate' : ''} ${j.status === 'finished' ? 'done' : ''}" data-slot="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(c.pct)}"><div class="bar" style="--p:${c.pct};width:${c.pct}%"><span class="bar-meniscus"></span></div></div>`}
@@ -1324,7 +1399,7 @@ function itemContent(j) {
   else actions += `<button class="chip-btn" data-qa="retry">${icon('refresh')}${esc(t('btn.retry'))}</button><button class="chip-btn danger" data-qa="remove" aria-label="Remove">${icon('trash')}</button>`;
   return {
     indet, pct, left, right, actions,
-    meta: `<span class="q-tag">${esc(j.label || j.quality)}</span><span class="q-stage ${j.status === 'finished' ? 'ok' : j.status === 'error' ? 'err' : ''}"><span class="st-dot"></span>${esc(stageText(j))}</span>`,
+    meta: `<span class="q-tag">${esc(j.label || j.quality)}</span><span class="q-stage ${j.status === 'finished' ? 'ok' : j.status === 'error' ? 'err' : ''}"><span class="st-dot"></span>${esc(stageText(j))}</span>${j.status === 'processing' ? `<span class="q-fast">${esc(t('pr.fast'))}</span>` : ''}`,
   };
 }
 
@@ -1795,8 +1870,11 @@ async function init() {
   restoreJobs();
   checkClipboard();
 
-  // share target / deep link: /?url=...  or  ?text=... (Android share sheet)
+  // share target / deep link: /?url=...  or  ?text=... (Android share sheet, extensions)
   const params = new URLSearchParams(location.search);
+  const pref = params.get('quality');
+  if (pref) { state.prefQuality = pref.slice(0, 20); params.delete('quality'); }
+  params.delete('source');
   if (params.get('open') === 'downloads') { params.delete('open'); history.replaceState({}, '', location.pathname); openDrawer('queue'); }
   const shared = params.get('url') || params.get('text') || params.get('title');
   if (shared) {
@@ -1804,6 +1882,9 @@ async function init() {
     params.delete('url'); params.delete('text'); params.delete('title');
     history.replaceState({}, '', location.pathname + (params.toString() ? '?' + params : ''));
     if (url) fetchInfo(url);
+  } else if (pref) {
+    // keep the deep link clean even if the shared URL only carried a suggested quality
+    history.replaceState({}, '', location.pathname + (params.toString() ? '?' + params : ''));
   }
 }
 

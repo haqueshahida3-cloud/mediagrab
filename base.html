@@ -42,12 +42,12 @@
   <meta name="mg:contact" content="{{ contact_email }}">
   <meta name="mg:version" content="{{ version }}">
   <meta name="mg:lang" content="{{ lang }}">
-  <link rel="alternate" hreflang="x-default" href="{{ alt_en }}">
   <script type="application/ld+json">{{ ldjson({"@context": "https://schema.org", "@type": "Organization", "name": app_name, "url": base + "/", "logo": base + "/static/icons/icon-512.png"}) }}</script>
   {% block jsonld %}{% endblock %}
   {% block head %}{% endblock %}
 </head>
 <body class="page-{{ key }} app-shell" data-page="{{ key }}" data-version="{{ version }}">
+  <div id="topProgress" class="top-progress" role="progressbar" aria-hidden="true" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="top-progress-fill"></span><span class="top-progress-glow"></span></div>
   <a class="skip-link" href="#main">{{ t.skip }}</a>
   <div class="bg-fx" aria-hidden="true"><div class="bg-image" id="bgImage"></div><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><div class="grid-overlay"></div><canvas id="bgParticles"></canvas></div>
   {% include "_nav.html" %}

@@ -1,5 +1,85 @@
 # Changelog
 
+## 4.3.0 — 2026-12-03
+
+Mobile-download answers, the requested copyright line, an advanced "Fast processing" loader, a real
+feedback-management screen, and Chrome/Firefox extensions. Several small defects found along the way are
+fixed rather than documented.
+
+### Added — browser extensions (Chrome + Firefox)
+- **`/extensions`** page with honest, step-by-step manual install instructions for Chrome, Edge, Brave,
+  Opera and Firefox — and a plain statement that neither store listing exists yet.
+- **`GET /api/extensions/{browser}.zip`** builds a ready-to-install Manifest V3 package per browser, on
+  demand. `manifest.json` carries the running version; `config.js` carries **this deployment's address**
+  (`PUBLIC_BASE_URL` or the request host), so a self-hosted install never sends users to another site.
+  Packages are deterministic: two downloads are byte-identical.
+- **Minimal permissions only** — `activeTab`, `contextMenus`, `storage`. No content script, no host
+  permission, no analytics, no background requests. The popup reads the current tab only after the user
+  clicks, lets them choose a quality and opens
+  `/app?url=…&quality=…&source=extension`. The right-click menu covers page, video, audio and link targets.
+- The app **highlights** the deep-linked quality (closest lower rung when absent); it never starts a
+  download by itself.
+- Sources live in `extensions/` (`common/` shared, `chrome/` + `firefox/` manifests); see
+  `docs/browser-extensions.md`.
+- The home tools grid and the header/footer/landing navigation link to `/extensions`.
+
+### Added — user feedback management
+- `/admin` now has a **Feedback** tab: list, full-text search, filters for status / kind / severity, stats
+  (open, needs reply, fixed, today, with email) and status-change inline notes.
+- Six triage states — `new`, `reviewing`, `planned`, `fixed`, `wontfix`, `spam` — plus an internal note and
+  the time it changed. `GET /api/admin/feedback` and `POST /api/admin/feedback/{id}` (CSRF-protected).
+- State is a **sidecar** file (`feedback.jsonl.status.json`, `FEEDBACK_STATUS_FILE` to override), keyed by
+  report id. `feedback.jsonl` is still append-only and never rewritten by triage; deleting the sidecar
+  resets the board to “new” without losing a report.
+- Exports: `POST /api/feedback/export?format=json|csv`. The CSV flattens `meta.*` into columns.
+- The admin auto-refresh stops on the Feedback tab so it cannot overwrite a note being typed.
+
+### Added — Fast Processing & advanced loading bars
+- New `static/js/loading.js`: a page-level `#topProgress` bar (trickles to ≤90 %, reaches 100 % only when
+  the request really finishes) used by link detection and the feedback form, plus a `FastLoader` staged
+  processor for the result skeleton.
+- The skeleton now shows **Connecting → Reading formats → Preparing result** with a live percentage,
+  elapsed time and a moving fill — real client/server stages, not fabricated download progress.
+- Queue cards gained a **Prepare → Transfer → Finish** stage rail and a “Fast processing” badge during
+  FFmpeg packaging. Download progress itself remains the measured byte percentage, spring-smoothed by
+  `liquid.js`.
+- Reduced-motion (OS or in-app) disables every animation; both bars remain readable.
+- New copy in English and Bangla (`load.*`, `pr.step*`, `btn.suggested`).
+
+### Added — mobile download answer
+- New FAQ entry: **“Does this video downloader allow you to download a video on mobile?”** — answering
+  yes, naming Chrome on Android / Safari on iPhone, where the file lands and how to install/share on
+  Android. On the home page the same question is `faq.q3` in both languages.
+- The home meta description now leads with mobile + desktop and “save … to your phone”; `/how-to-use`
+  has a dedicated **“Download a video on mobile”** section.
+- The PWA manifest description carries the same mobile-first wording (long-press install on Android/iOS).
+
+### Changed — copyright
+- Every page (and the landing footer) now reads **“Copyright © 2026 by MediaGrab All Rights Reserved.”**
+  The year still comes from the request clock; translations keep the localized rights phrase.
+
+### Fixed
+- **Feedback exports were served `inline`**, so browsers opened the JSON/CSV instead of downloading it.
+  `content_disposition(filename, inline=False)` was being called with a second positional argument that
+  landed in `inline`. Removed; both exports are attachments.
+- `main.py` called `json.dumps` for the export without importing `json` (the endpoint could only 500).
+- The app shell emitted **two identical `hreflang="x-default"` links**; one is enough and the duplicate is
+  gone.
+- The landing page pinned every stylesheet/script to `?v=3.0.0`. Static assets are cached for a week, so a
+  returning visitor would keep the old CSS/JS after an upgrade. The version is now substituted at serve time
+  from `settings.version` (and `__VERSION__` can never leak to the response).
+- Admin overview now includes feedback stats, so the tab badge and cards agree with `/api/admin/feedback`.
+- `RateLimiter.reset()` added; it lets the test suite clear its own login counters without weakening the
+  runtime limit.
+
+### Tests
+**478 passed, 2 skipped** (was 435 + 2). New files: `test_extensions.py` (13 checks: page, sitemap,
+catalogue, both packages, MV3 manifests, minimal permissions, injected base URL, deterministic bytes,
+unknown browser, sanitised base), `test_feedback_admin.py` (16 checks: access control, CSRF, triage,
+append-only log, sidecar defaults, filters/search, CSV/JSON export + attachment headers, validation), and
+`test_mobile_loading.py` (14 checks: exact copyright, versioned landing assets, mobile FAQ/meta/how-to,
+loading engine + markup + offline shell + reduced-motion + copy, single x-default, deep-link handling).
+
 ## 4.2.0 — 2026-11-30
 
 The comment viewer is removed from the download UI, on request.
