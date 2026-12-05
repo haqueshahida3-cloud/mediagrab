@@ -1,0 +1,105 @@
+{# ─────────────────────────────────────────────────────────────────────────────
+   How to Download — Video Tutorials
+   Content-driven: every card comes from content/tutorials.json (see docs/tutorials.md).
+   Included by base.html directly above the footer. Videos never autoplay: the
+   <video> src is only attached when a visitor opens the modal (tutorials.js).
+   ───────────────────────────────────────────────────────────────────────────── #}
+{% if show_tutorials and tutorials and tutorials.enabled and tutorials.cards %}
+{% set L = tutorials.labels or {} %}
+{% set bn = lang == "bn" %}
+{% set section_title = tutorials.title or ("কীভাবে ডাউনলোড করবেন – ভিডিও টিউটোরিয়াল" if bn else "How to Download – Video Tutorials") %}
+{% set watch_label = L.get("watch") or ("টিউটোরিয়াল দেখুন" if bn else "Watch Tutorial") %}
+{% set soon_label = L.get("soon") or ("শীঘ্রই আসছে" if bn else "Coming soon") %}
+{% set close_label = L.get("close") or ("বন্ধ করুন" if bn else "Close tutorial") %}
+{% set guide_label = L.get("guide") or ("৩ ধাপের গাইড দেখুন" if bn else "Read the 3-step guide") %}
+{% set empty_title = L.get("emptyTitle") or ("টিউটোরিয়াল ভিডিও শীঘ্রই আসছে" if bn else "Tutorial video coming soon") %}
+{% set empty_text = L.get("emptyText") or ("এই টিউটোরিয়ালটি এখন তৈরি হচ্ছে। ভিডিও আসার আগে নিচের ৩ ধাপের গাইডটি একই পদ্ধতি দেখায়।" if bn else "This walkthrough is being recorded. Until it is live, the three-step guide below covers the same flow.") %}
+{% set hint = L.get("hint") or ("শুরু করতে Play চাপুন। কোনো টিউটোরিয়াল নিজে থেকে চালু হয় না।" if bn else "Press play to start. Tutorials never autoplay.") %}
+
+<section class="container section mg-tutorials" id="tutorials" aria-labelledby="tutorialsTitle">
+  <div class="section-head mg-tut-head">
+    {% if tutorials.eyebrow %}<span class="eyebrow">{{ tutorials.eyebrow }}</span>{% endif %}
+    <h2 class="section-title" id="tutorialsTitle">{{ section_title }}</h2>
+    {% if tutorials.intro %}<p class="section-sub">{{ tutorials.intro }}</p>{% endif %}
+    <p class="mg-tut-pill"><span class="mg-tut-pill-dot" aria-hidden="true"></span><span>{{ tutorials.cards|length }} {{ "টি প্ল্যাটফর্ম" if bn else "platforms" }} · {{ "সংক্ষিপ্ত ও ধাপে ধাপে" if bn else "Short & step-by-step" }}</span></p>
+  </div>
+
+  <div class="mg-tut-grid">
+    {% for card in tutorials.cards %}
+    <article class="mg-tut-card" data-platform="{{ card.platform }}" style="--rd: {{ loop.index0 * 70 }}ms"
+             data-tut-id="{{ card.id }}"
+             data-tut-title="{{ card.title }}"
+             data-tut-name="{{ card.name }}"
+             data-tut-platform="{{ card.platform }}"
+             data-tut-desc="{{ card.description }}"
+             data-tut-poster="{{ card.poster }}"
+             data-tut-video="{{ card.video }}"
+             data-tut-duration="{{ card.duration }}">
+      <button class="mg-tut-cover" type="button" data-tut-open{% if not card.video %} data-soon="1"{% endif %}
+              aria-label="{{ (watch_label ~ ': ' ~ card.title) if card.video else (soon_label ~ ': ' ~ card.title) }}"
+              aria-haspopup="dialog">
+        {% if card.poster %}
+        <img class="mg-tut-poster" src="{{ card.poster }}" alt="{{ card.poster_alt }}"
+             width="1280" height="720" loading="lazy" decoding="async" fetchpriority="low">
+        {% endif %}
+        <span class="mg-tut-shade" aria-hidden="true"></span>
+        <span class="mg-tut-badge">
+          <span class="mg-tut-badge-ic" aria-hidden="true"><i data-brand="{{ card.platform }}"></i></span>
+          <b>{{ card.name }}</b>
+        </span>
+        <span class="mg-tut-play" aria-hidden="true"><i data-icon="play"></i></span>
+        {% if card.duration and card.video %}<span class="mg-tut-dur">{{ card.duration }}</span>{% endif %}
+        {% if not card.video %}<span class="mg-tut-soon">{{ soon_label }}</span>{% endif %}
+      </button>
+
+      <div class="mg-tut-body">
+        <h3 class="mg-tut-title">{{ card.title }}</h3>
+        {% if card.description %}<p class="mg-tut-desc">{{ card.description }}</p>{% endif %}
+        <button class="mg-tut-cta" type="button" data-tut-open aria-haspopup="dialog">
+          <span>{{ watch_label }}</span><i data-icon="arrow-right"></i>
+        </button>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  <noscript>
+    <p class="mg-tut-noscript">{{ "ভিডিও প্লেয়ার চালু করতে JavaScript দরকার। ধাপে ধাপে নির্দেশনা গাইডে আছে।" if bn else "The video player needs JavaScript. The step-by-step guide covers the same instructions." }} <a href="/how-to-use">{{ guide_label }}</a></p>
+  </noscript>
+</section>
+
+<dialog class="mg-tut-modal" id="tutorialsModal" aria-labelledby="tutModalTitle" aria-describedby="tutModalDesc">
+  <div class="mg-tut-shell" data-platform="facebook">
+    <header class="mg-tut-mhead">
+      <span class="mg-tut-brand-ic" id="tutModalBrand" aria-hidden="true"><i data-brand="facebook"></i></span>
+      <div class="mg-tut-mtitles">
+        <b id="tutModalTitle">{{ section_title }}</b>
+        <span id="tutModalPlatform"></span>
+      </div>
+      <button class="mg-tut-close" type="button" data-tut-close aria-label="{{ close_label }}"><i data-icon="x"></i></button>
+    </header>
+
+    <div class="mg-tut-stage">
+      <video id="tutVideo" class="mg-tut-video" controls playsinline preload="none" hidden
+             aria-label="{{ 'টিউটোরিয়াল ভিডিও' if bn else 'Tutorial video' }}">
+        {{ "আপনার ব্রাউজার এই ভিডিওটি চালাতে পারে না।" if bn else "Your browser can't play this video." }}
+      </video>
+      <div class="mg-tut-empty" id="tutEmpty" hidden>
+        <img class="mg-tut-empty-bg" id="tutEmptyBg" alt="" aria-hidden="true" decoding="async" hidden>
+        <span class="mg-tut-empty-icon" aria-hidden="true"><i data-icon="film"></i></span>
+        <b>{{ empty_title }}</b>
+        <p>{{ empty_text }}</p>
+        <a class="btn btn-ghost btn-sm" href="/how-to-use"><i data-icon="help"></i><span>{{ guide_label }}</span></a>
+      </div>
+    </div>
+
+    <footer class="mg-tut-mfoot">
+      <p id="tutModalDesc"></p>
+      <div class="mg-tut-mrow">
+        <span class="mg-tut-meta" id="tutModalMeta">{{ hint }}</span>
+        <a class="mg-tut-guide" href="/how-to-use"><span>{{ guide_label }}</span><i data-icon="arrow-right"></i></a>
+      </div>
+    </footer>
+  </div>
+</dialog>
+{% endif %}

@@ -1,5 +1,36 @@
 # Changelog
 
+## 4.2.1 — 2026-12-05
+
+A content-driven **"How to Download – Video Tutorials"** section now sits above the footer on every
+page: four glass cards (Facebook, Instagram, TikTok, X) with brand badges, poster thumbnails, play
+buttons and a *Watch Tutorial* action, plus an accessible glass player modal.
+
+### Added
+- `content/tutorials.json` — the entire section (heading, intro, labels, card copy, poster/video
+  paths, order, on/off). Add, replace or reorder a tutorial with no code change; every text field is
+  either a plain string or an `{ "en": …, "bn": … }` map.
+- `templates/_tutorials.html`, `static/css/tutorials.css`, `static/js/tutorials.js` and four
+  branded SVG posters under `static/img/tutorials/`. The landing page gets the same section through
+  the shared partial.
+- `static/video/tutorials/` drop-in folder. Flat uploads named `<platform>-tutorial.mp4|webm`
+  (and `-tutorial.svg|jpg|png|webp|avif` posters) are filed automatically by `unflatten.py`;
+  `TUTORIALS_FILE` / `CONTENT_DIR` override the content location.
+- `test_tutorials.py` (10 tests) and `docs/tutorials.md`.
+
+### Behaviour
+- **No autoplay**: the video source is attached only when a card is opened and there is no
+  `autoplay` attribute or `.play()` call; closing pauses, rewinds and releases the file.
+- **No invented videos**: the shipped config has empty `video` fields, so each card shows an honest
+  "Coming soon" state (with the poster) until a real recording is added.
+- Native `<video controls playsinline>` with poster thumbnails, `loading="lazy"` images,
+  `preload="none"`, focus return, Esc/backdrop close and a fallback overlay without `<dialog>`.
+- English + Bengali copy ships in the config; other languages fall back to English like the rest
+  of the server-rendered chrome.
+
+Tests: 445 passed, 2 skipped. All existing downloader, tools, gallery and page tests unchanged.
+
+
 ## 4.2.0 — 2026-11-30
 
 The comment viewer is removed from the download UI, on request.

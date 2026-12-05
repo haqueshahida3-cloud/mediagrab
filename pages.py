@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from datetime import datetime, timezone
+from urllib.parse import quote
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
@@ -147,6 +149,83 @@ OTHER_META = {
 }
 
 
+# ---------------------------------------------------------------------------- tutorial content
+# "How to Download — Video Tutorials" is driven entirely by content/tutorials.json, so a video can be
+# added or replaced — and its copy translated — without touching a template or any Python code.
+# Every text field may be a plain string or a {"en": "…", "bn": "…"} map; English is the fallback.
+TUTORIAL_VIDEO_BASE = "/static/video/tutorials/"
+TUTORIAL_POSTER_BASE = "/static/img/tutorials/"
+TUTORIAL_PLATFORMS = {"youtube", "facebook", "instagram", "twitter", "tiktok", "vimeo", "reddit",
+                      "dailymotion", "soundcloud", "pinterest", "threads", "twitch", "linkedin",
+                      "snapchat", "bilibili", "other"}
+# Shell/no-content pages where a "watch the tutorial" section would only get in the way.
+TUTORIALS_HIDDEN_PAGES = {"admin", "offline", "404"}
+# Tutorial media is deliberately local: the site's CSP allows media-src/img-src 'self' only.
+_REMOTE = ("http://", "https://", "//")
+
+
+def _txt(value, lang: str) -> str:
+    """A localized string from a plain string or a {lang: text} map (English is the fallback)."""
+    if isinstance(value, dict):
+        for code in (lang, "en", *value.keys()):
+            text = value.get(code)
+            if text:
+                return str(text)
+        return ""
+    return "" if value is None else str(value)
+
+
+def _asset_url(value, base: str) -> str:
+    """Absolute paths and URLs pass through; a bare filename resolves inside the tutorial asset folder."""
+    url = str(value or "").strip()
+    if not url:
+        return ""
+    if url.startswith(("/", *_REMOTE)):
+        return url
+    return base + quote(url.lstrip("./"))
+
+
+def _tutorial_data(lang: str) -> dict:
+    """Load, validate and localize the tutorial config. A missing or broken file just hides the section."""
+    try:
+        raw = json.loads(settings.tutorials_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeError):
+        return {"enabled": False, "cards": []}
+    if not isinstance(raw, dict) or raw.get("enabled", True) is False:
+        return {"enabled": False, "cards": []}
+
+    cards = []
+    for item in raw.get("cards") or []:
+        if not isinstance(item, dict):
+            continue
+        platform = str(item.get("platform") or "").strip().lower()
+        title = _txt(item.get("title"), lang)
+        if platform not in TUTORIAL_PLATFORMS or not title:
+            continue
+        cid = re.sub(r"[^a-z0-9-]+", "-", str(item.get("id") or platform).strip().lower()).strip("-")
+        cards.append({
+            "id": cid or platform,
+            "platform": platform,
+            "name": _txt(item.get("name"), lang) or platform.title(),
+            "title": title,
+            "description": _txt(item.get("description"), lang),
+            "poster": _asset_url(item.get("poster"), TUTORIAL_POSTER_BASE),
+            "poster_alt": _txt(item.get("poster_alt"), lang) or title,
+            "video": _asset_url(item.get("video"), TUTORIAL_VIDEO_BASE),
+            "duration": str(item.get("duration") or "").strip()[:12],
+        })
+
+    labels = raw.get("labels") if isinstance(raw.get("labels"), dict) else {}
+    return {
+        "enabled": bool(cards),
+        "eyebrow": _txt(raw.get("eyebrow"), lang),
+        "title": _txt(raw.get("title"), lang),
+        "intro": _txt(raw.get("intro"), lang),
+        "labels": {k: _txt(v, lang) for k, v in labels.items() if _txt(v, lang)},
+        "cards": cards,
+    }
+
+
 def render(request: Request, template: str, key: str, status: int = 200, **ctx) -> HTMLResponse:
     lang = lang_of(request)
     page = PAGES.get(key) or OTHER_META.get(key) or PAGES["home"]
@@ -154,6 +233,7 @@ def render(request: Request, template: str, key: str, status: int = 200, **ctx) 
     base = base_url(request)
     path = page["path"] if key in PAGES else request.url.path
     canonical = base + path + (f"?lang={lang}" if lang not in ("en",) else "")
+    show_tutorials = key not in TUTORIALS_HIDDEN_PAGES
     html = env.get_template(template).render(
         # CHROME only carries translated template copy for en/bn. The other six languages translate the
         # client-rendered interface, so their server-rendered chrome legitimately falls back to English.
@@ -162,7 +242,10 @@ def render(request: Request, template: str, key: str, status: int = 200, **ctx) 
         dir="rtl" if lang in RTL_LANGS else "ltr", lang_list=LANGS,
         version=settings.version, app_name=settings.app_name, contact_email=settings.contact_email,
         admin_enabled=settings.admin_enabled, build_date=BUILD_DATE, year=time.gmtime().tm_year,
-        settings=settings, json=json, **ctx,
+        settings=settings, json=json,
+        show_tutorials=show_tutorials,
+        tutorials=_tutorial_data(lang) if show_tutorials else {"enabled": False, "cards": []},
+        **ctx,
     )
     resp = HTMLResponse(html, status_code=status, headers={"Cache-Control": "no-cache"})
     return resp
@@ -179,6 +262,17 @@ def _page(key: str, template: str | None = None):
 APP_PARAMS = {"url", "text", "title", "open", "source", "lang"}  # old share links / bookmarklets / PWA launches
 
 
+def tutorial_snippet(request: Request, lang: str) -> str:
+    """Render _tutorials.html standalone (the landing page is a static file, not a Jinja template)."""
+    data = _tutorial_data(lang)
+    if not data["enabled"]:
+        return ""
+    return env.get_template("_tutorials.html").render(
+        request=request, lang=lang, show_tutorials=True, tutorials=data, version=settings.version,
+        t=CHROME.get(lang, CHROME["en"]), base=base_url(request), settings=settings,
+    )
+
+
 @router.get("/")
 async def landing_page(request: Request):
     if APP_PARAMS & set(request.query_params):  # e.g. /?url=… from the Android share sheet or a bookmarklet
@@ -187,7 +281,21 @@ async def landing_page(request: Request):
     page = STATIC / "landing" / "index.html"
     if not page.is_file():  # landing files missing: keep the site usable by showing the downloader
         return render(request, "index.html", "home")
-    return FileResponse(page, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
+    try:
+        html = page.read_text(encoding="utf-8")
+    except OSError:
+        return FileResponse(page, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
+    # Add the same tutorial section above the landing footer, with the shared CSS + player. The landing
+    # file stays a plain static page: this only splices in three small pieces, and skips itself if the
+    # markers or the content are missing.
+    footer = '<footer class="l-footer">'
+    if 'id="tutorials"' not in html and footer in html:
+        snippet = tutorial_snippet(request, lang_of(request))
+        if snippet:
+            html = html.replace("</head>", f'  <link rel="stylesheet" href="/static/css/tutorials.css?v={settings.version}">\n</head>', 1)
+            html = html.replace(footer, snippet + "\n  " + footer, 1)
+            html = html.replace("</body>", f'  <script type="module" src="/static/js/tutorials.js?v={settings.version}"></script>\n</body>', 1)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
 @router.get("/landing")

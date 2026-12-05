@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "enabled": true,
+
+  "eyebrow": {
+    "en": "Video tutorials",
+    "bn": "ভিডিও টিউটোরিয়াল"
+  },
+  "title": {
+    "en": "How to Download – Video Tutorials",
+    "bn": "কীভাবে ডাউনলোড করবেন – ভিডিও টিউটোরিয়াল"
+  },
+  "intro": {
+    "en": "Four short, no-nonsense walkthroughs. Watch exactly how to save a video, Reel, photo post or carousel from each platform — in the real quality MediaGrab picks, with no watermark.",
+    "bn": "চারটি ছোট ও সহজ ভিডিও গাইড। দেখে নিন প্রতিটি প্ল্যাটফর্ম থেকে ভিডিও, রিল, ফটো পোস্ট বা ক্যারোসেল কীভাবে সেভ করবেন — MediaGrab যে আসল কোয়ালিটি দেয়, ওয়াটারমার্ক ছাড়াই।"
+  },
+
+  "labels": {
+    "watch": { "en": "Watch Tutorial", "bn": "টিউটোরিয়াল দেখুন" },
+    "soon": { "en": "Coming soon", "bn": "শীঘ্রই আসছে" },
+    "close": { "en": "Close tutorial", "bn": "টিউটোরিয়াল বন্ধ করুন" },
+    "guide": { "en": "Read the 3-step guide", "bn": "৩ ধাপের গাইড দেখুন" },
+    "emptyTitle": { "en": "Tutorial video coming soon", "bn": "টিউটোরিয়াল ভিডিও শীঘ্রই আসছে" },
+    "emptyText": {
+      "en": "This walkthrough is being recorded. Until it is live, the three-step guide below covers the same flow.",
+      "bn": "এই টিউটোরিয়ালটি এখন তৈরি হচ্ছে। ভিডিও আসার আগে নিচের ৩ ধাপের গাইডটি একই পদ্ধতি দেখায়।"
+    },
+    "hint": {
+      "en": "Press play to start. Tutorials never autoplay.",
+      "bn": "শুরু করতে Play চাপুন। কোনো টিউটোরিয়াল নিজে থেকে চালু হয় না।"
+    }
+  },
+
+  "_help": "Add or replace a tutorial without touching code: set \"video\" to a file you dropped in the repo root named <platform>-tutorial.mp4 (it is published at /static/video/tutorials/), or give any /static/... URL. Set \"poster\" the same way with <platform>-tutorial.svg|jpg|png|webp (published at /static/img/tutorials/). Leave a field empty to show the elegant 'coming soon' state. See docs/tutorials.md.",
+
+  "cards": [
+    {
+      "id": "facebook",
+      "platform": "facebook",
+      "name": { "en": "Facebook", "bn": "ফেসবুক" },
+      "title": {
+        "en": "How to download videos, Reels and photos",
+        "bn": "ভিডিও, রিল ও ছবি ডাউনলোড করবেন কীভাবে"
+      },
+      "description": {
+        "en": "Copy a link to a Facebook video, Reel or photo post, paste it into MediaGrab, then save the genuine quality or every original photo.",
+        "bn": "Facebook ভিডিও, রিল বা ফটো পোস্টের লিংক কপি করে MediaGrab-এ পেস্ট করুন — তারপর আসল কোয়ালিটি বা সব অরিজিনাল ছবি সেভ করুন।"
+      },
+      "poster": "facebook-tutorial.svg",
+      "poster_alt": {
+        "en": "Facebook video tutorial thumbnail",
+        "bn": "Facebook ভিডিও টিউটোরিয়ালের থাম্বনেইল"
+      },
+      "video": "",
+      "duration": ""
+    },
+    {
+      "id": "instagram",
+      "platform": "instagram",
+      "name": { "en": "Instagram", "bn": "ইনস্টাগ্রাম" },
+      "title": {
+        "en": "How to download Reels, videos and photos",
+        "bn": "রিল, ভিডিও ও ছবি ডাউনলোড করবেন কীভাবে"
+      },
+      "description": {
+        "en": "Save Instagram Reels, feed videos, photos and carousels — each photo keeps its original resolution and format.",
+        "bn": "Instagram রিল, ফিড ভিডিও, ছবি ও ক্যারোসেল সেভ করুন — প্রতিটি ছবি অরিজিনাল রেজোলিউশন ও ফরম্যাটে থাকে।"
+      },
+      "poster": "instagram-tutorial.svg",
+      "poster_alt": {
+        "en": "Instagram video tutorial thumbnail",
+        "bn": "Instagram ভিডিও টিউটোরিয়ালের থাম্বনেইল"
+      },
+      "video": "",
+      "duration": ""
+    },
+    {
+      "id": "tiktok",
+      "platform": "tiktok",
+      "name": { "en": "TikTok", "bn": "টিকটক" },
+      "title": {
+        "en": "How to download videos and photo posts",
+        "bn": "ভিডিও ও ফটো পোস্ট ডাউনলোড করবেন কীভাবে"
+      },
+      "description": {
+        "en": "Download a TikTok video without the watermark, or grab every picture from a photo-mode post in one go.",
+        "bn": "ওয়াটারমার্ক ছাড়া TikTok ভিডিও ডাউনলোড করুন, অথবা ফটো মোডের পোস্ট থেকে একবারেই সব ছবি নিন।"
+      },
+      "poster": "tiktok-tutorial.svg",
+      "poster_alt": {
+        "en": "TikTok video tutorial thumbnail",
+        "bn": "TikTok ভিডিও টিউটোরিয়ালের থাম্বনেইল"
+      },
+      "video": "",
+      "duration": ""
+    },
+    {
+      "id": "twitter",
+      "platform": "twitter",
+      "name": { "en": "X (Twitter)", "bn": "X (টুইটার)" },
+      "title": {
+        "en": "How to download videos and photos",
+        "bn": "ভিডিও ও ছবি ডাউনলোড করবেন কীভাবে"
+      },
+      "description": {
+        "en": "Paste a link to a post on X and save its video or full-size photos in original quality — even from a thread.",
+        "bn": "X-এ পোস্টের লিংক পেস্ট করে ভিডিও বা ফুল-সাইজ ছবি অরিজিনাল কোয়ালিটিতে সেভ করুন — থ্রেড থেকেও।"
+      },
+      "poster": "twitter-tutorial.svg",
+      "poster_alt": {
+        "en": "X (Twitter) video tutorial thumbnail",
+        "bn": "X (টুইটার) ভিডিও টিউটোরিয়ালের থাম্বনেইল"
+      },
+      "video": "",
+      "duration": ""
+    }
+  ]
+}

@@ -90,7 +90,17 @@ MANIFEST = {
  "landing.css": "static/landing/landing.css",
  "comments.html": "templates/comments.html",
  "comments.js": "static/js/comments.js",
- "comments-i18n.js": "static/js/comments-i18n.js"
+ "comments-i18n.js": "static/js/comments-i18n.js",
+ # How-to-download video tutorials (content-driven; replace media without touching code)
+ "tutorials.json": "content/tutorials.json",
+ "_tutorials.html": "templates/_tutorials.html",
+ "tutorials.css": "static/css/tutorials.css",
+ "tutorials.js": "static/js/tutorials.js",
+ "facebook-tutorial.svg": "static/img/tutorials/facebook-tutorial.svg",
+ "instagram-tutorial.svg": "static/img/tutorials/instagram-tutorial.svg",
+ "tiktok-tutorial.svg": "static/img/tutorials/tiktok-tutorial.svg",
+ "twitter-tutorial.svg": "static/img/tutorials/twitter-tutorial.svg",
+ "TUTORIALS-VIDEO-README.md": "static/video/tutorials/README.md"
 }
 
 OPTIONAL_ASSETS = ["static/js/mediagrab-ux-upgrade.js", "static/js/dashboard-addon.js",
@@ -148,13 +158,38 @@ for f in sorted(os.listdir(".")):
             shutil.move(f, dest)
             moved += 1
             print(f"[unflatten] extra asset -> {dest}")
+# 2b) tutorial media uploaded flat: "<name>-tutorial.mp4" → static/video/tutorials/, and
+#     "<name>-tutorial.svg|png|jpg|jpeg|webp|avif" → static/img/tutorials/. Same newest-copy-wins rule,
+#     so a re-uploaded walkthrough replaces the old one without editing a single line of code.
+TUTORIAL_MEDIA = {
+    ".mp4": "static/video/tutorials/", ".webm": "static/video/tutorials/", ".m4v": "static/video/tutorials/",
+    ".vtt": "static/video/tutorials/", ".svg": "static/img/tutorials/", ".png": "static/img/tutorials/",
+    ".jpg": "static/img/tutorials/", ".jpeg": "static/img/tutorials/", ".webp": "static/img/tutorials/",
+    ".avif": "static/img/tutorials/",
+}
+for f in sorted(os.listdir(".")):
+    stem, ext = os.path.splitext(f)
+    if not os.path.isfile(f) or ext.lower() not in TUTORIAL_MEDIA or not stem.lower().endswith("-tutorial"):
+        continue
+    dest = TUTORIAL_MEDIA[ext.lower()] + f
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    if os.path.isfile(dest):
+        if filecmp.cmp(f, dest, shallow=False):
+            os.remove(f)
+            continue
+        print(f"[unflatten] root {f!r} replaces the older {dest!r}")
+    shutil.move(f, dest)
+    moved += 1
+    print(f"[unflatten] tutorial asset -> {dest}")
+
 print(f"[unflatten] moved {moved} files into folders")
 
 for a in OPTIONAL_ASSETS:
     print(f"[unflatten] {'ok     ' if os.path.isfile(a) else 'MISSING'} {a}")
 
 required = ["app/main.py", "templates/base.html", "templates/index.html",
-            "static/js/app.js", "static/js/core.js", "static/css/style.css", "scripts/start.sh"]
+            "static/js/app.js", "static/js/core.js", "static/css/style.css", "scripts/start.sh",
+            "templates/_tutorials.html", "static/css/tutorials.css", "static/js/tutorials.js"]
 missing = [f for f in required if not os.path.isfile(f)]
 if missing:
     print("ERROR - missing from the repository: " + " ".join(missing))
