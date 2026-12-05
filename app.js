@@ -3,7 +3,7 @@ import {
   $, $$, esc, sleep, truncate, store, ui, t, STRINGS, locale, localDigits, fmtNum, fmtCompact, fmtBytes, fmtSpeed, fmtDur,
   fmtDate, timeAgo, applyI18n, setLang, onLang, extractUrl, detectPlatform, pname, api, toast, openModal, closeModal,
   modalOpen, icon, brandIcon, hydrateIcons, initChrome, showShortcuts, THEMES, ACCENTS, BACKGROUNDS, themePref, setTheme,
-  langName,
+  langName, updateServerCard,
   accentKey, setAccent, bgPref, setBg, setBgImage, motionReduced, setMotion, saveUrl, PLATFORM_META,
   themeCardsHTML, accentPickerHTML, bgCardsHTML, liveStripHTML, bindAccentCustom, bindThemePreview, paintBgPreviews, endThemePreview,
 } from './core.js';
@@ -1115,6 +1115,7 @@ function flushQueuePaint() {
     const j = state.jobs.get(id);
     if (j) renderQueueItem(j);
   }
+  renderActiveJobCard();
   updateRowButtons();
   updatePlaylistStates();
   updateBadge();
@@ -1128,12 +1129,14 @@ function scheduleQueuePaint(id) {
 function onJobUpdate(j) {
   const prev = state.jobs.get(j.id);
   state.jobs.set(j.id, j);
+  if (ACTIVE.has(j.status)) dismissedInlineIds.delete(j.id);
   const statusChanged = !prev || prev.status !== j.status;
   if (statusChanged && j.status === 'finished') onJobFinished(j);
   else if (statusChanged && j.status === 'error') toast(`${truncate(j.title || j.url, 36)} — ${j.error}`, 'err', { timeout: 6500 });
   if (statusChanged) {
     // a stage change can add/remove rows, so paint it right away instead of waiting for the frame
     renderQueueItem(j);
+    renderActiveJobCard();
     updateRowButtons();
     updatePlaylistStates();
     updateBadge();
@@ -1344,9 +1347,90 @@ const renderedIds = new Set();  // only newly added items animate in (no flicker
  * Full list render, used when the set of jobs changes (add/remove/clear). Individual progress/status
  * updates go through renderQueueItem() instead, so this is not on the polling hot path.
  */
+// Inline Live Download Progress Card right below the search box (real jobs only, never fake progress).
+const dismissedInlineIds = new Set();
+function pickFeaturedJob() {
+  const jobs = [...state.jobs.values()].filter((j) => !dismissedInlineIds.has(j.id)).sort((a, b) => (b.created || 0) - (a.created || 0));
+  return jobs.find((j) => ACTIVE.has(j.status)) || jobs.find((j) => j.status === 'paused') || jobs[0] || null;
+}
+
+function renderActiveJobCard() {
+  const slot = $('#activeJobSlot');
+  if (!slot) return;
+  const j = pickFeaturedJob();
+  if (!j) { slot.classList.add('hidden'); slot.innerHTML = ''; return; }
+  slot.classList.remove('hidden');
+  const c = itemContent(j);
+  const ro = progressReadout({ ...j, progress: c.pct }, fmtBytes, fmtDur);
+  const pctLabel = c.indet ? '…' : `${localDigits(ro.shown)}%`;
+  const kindIcon = j.kind === 'audio' ? 'music' : j.kind === 'gallery' ? 'images' : 'film';
+  const subParts = [
+    ro.left || null,
+    j.status === 'downloading' && ro.speed ? fmtSpeed(ro.speed) : null,
+    j.status === 'downloading' && ro.eta != null ? t('q.eta', { t: fmtDur(ro.eta) }) : null,
+    j.status === 'finished' && j.filesize ? fmtBytes(j.filesize) : null,
+    j.status === 'error' && j.error ? j.error : null,
+  ].filter(Boolean);
+
+  const existing = slot.querySelector(`[data-inline-jid="${j.id}"]`);
+  if (existing && existing.dataset.status === j.status) {
+    const bar = existing.querySelector('.progress');
+    const fill = existing.querySelector('.progress .bar');
+    const pctEl = existing.querySelector('.aj-pct');
+    const subEl = existing.querySelector('.aj-sub');
+    const stEl = existing.querySelector('.q-stage');
+    if (bar) {
+      bar.classList.toggle('indeterminate', c.indet);
+      bar.classList.toggle('done', j.status === 'finished');
+      bar.setAttribute('aria-valuenow', String(Math.round(c.pct)));
+      if (j.status === 'queued' || j.status === 'preparing') resetSpring(bar, 0);
+      else springTo(bar, c.pct, { bar: fill });
+    }
+    if (pctEl && pctEl.textContent !== pctLabel) pctEl.textContent = pctLabel;
+    if (subEl) subEl.textContent = subParts.join(' · ') || stageText(j);
+    if (stEl) stEl.innerHTML = `<span class="st-dot"></span>${esc(stageText(j))}`;
+    return;
+  }
+
+  slot.innerHTML = `
+    <div class="active-job-card st-${esc(j.status)}" data-inline-jid="${esc(j.id)}" data-status="${esc(j.status)}">
+      <div class="aj-thumb">
+        ${j.thumbnail ? `<img src="${esc(j.thumbnail)}" alt="" data-fallback>` : icon(kindIcon)}
+        <span class="qk pf-${esc(j.platform)}">${brandIcon(j.platform)}</span>
+      </div>
+      <div class="aj-body">
+        <div class="aj-top">
+          <div class="aj-title-wrap">
+            <span class="q-tag">${esc(j.label || j.quality)}</span>
+            <b class="aj-title" title="${esc(j.title || j.url)}">${esc(j.title || j.url)}</b>
+          </div>
+          <span class="q-stage ${j.status === 'finished' ? 'ok' : j.status === 'error' ? 'err' : ''}"><span class="st-dot"></span>${esc(stageText(j))}</span>
+        </div>
+        <div class="aj-bar-row">
+          <div class="progress liquid ${c.indet ? 'indeterminate' : ''} ${j.status === 'finished' ? 'done' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(c.pct)}">
+            <div class="bar" style="--p:${c.pct};width:${c.pct}%"><span class="bar-meniscus"></span></div>
+          </div>
+          <strong class="aj-pct">${esc(pctLabel)}</strong>
+        </div>
+        <div class="aj-foot">
+          <span class="aj-sub">${esc(subParts.join(' · ') || stageText(j))}</span>
+          <div class="aj-actions">
+            ${c.actions}
+            <button class="chip-btn" type="button" data-aj="queue">${icon('list')}<span>${esc(t('dl.openQueue'))}</span></button>
+            ${!ACTIVE.has(j.status) ? `<button class="icon-btn aj-dismiss" type="button" data-aj="dismiss" aria-label="Dismiss">${icon('x')}</button>` : ''}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  const bar = slot.querySelector('.progress');
+  const fill = slot.querySelector('.progress .bar');
+  if (bar && fill && j.status === 'downloading') springTo(bar, c.pct, { bar: fill });
+}
+
 function renderQueue() {
   const panel = $('#queuePanel');
   const jobs = [...state.jobs.values()].sort((a, b) => b.created - a.created);
+  renderActiveJobCard();
   if (!jobs.length && !state.pending.length) {
     panel.innerHTML = `<div class="drawer-empty"><div class="de-icon">${icon('download')}</div><b>${esc(t('q.emptyTitle'))}</b><p>${esc(t('q.empty'))}</p></div>`;
     return;
@@ -1633,8 +1717,14 @@ async function refreshHealth() {
   try {
     state.health = await api('/api/health');
     $('#footerVersion').textContent = `v${state.health.version} · yt-dlp ${state.health.yt_dlp}`;
+    const st = $('#topStatus');
+    if (st) { st.dataset.state = 'online'; const tx = $('.status-text', st); if (tx) tx.textContent = t('nav.online'); }
+    updateServerCard($('#sideServerCard'), state.health);
     if (!$('#settingsPanel').classList.contains('hidden')) renderSettings();
-  } catch { /* offline */ }
+  } catch {
+    const st = $('#topStatus');
+    if (st) { st.dataset.state = 'offline'; const tx = $('.status-text', st); if (tx) tx.textContent = t('nav.offline'); }
+  }
 }
 
 /* ------------------------------------------------------------------ restore jobs after reload */
@@ -1702,6 +1792,35 @@ function bindEvents() {
   $('#backdrop').addEventListener('click', closeDrawer);
   $$('.drawer-tab').forEach((b) => b.addEventListener('click', () => switchDrawerTab(b.dataset.dtab)));
   $('#queuePanel').addEventListener('click', onQueueClick);
+  $('#activeJobSlot')?.addEventListener('click', (e) => {
+    const aj = e.target.closest('[data-aj]');
+    const card = e.target.closest('[data-inline-jid]');
+    const id = card?.dataset.inlineJid;
+    if (aj) {
+      if (aj.dataset.aj === 'queue') openDrawer('queue');
+      else if (aj.dataset.aj === 'dismiss' && id) { dismissedInlineIds.add(id); renderActiveJobCard(); }
+      return;
+    }
+    const btn = e.target.closest('[data-qa]');
+    if (!btn || !id) return;
+    const j = state.jobs.get(id);
+    if (!j) return;
+    const a = btn.dataset.qa;
+    if (a === 'cancel') cancelJob(id);
+    else if (a === 'pause') pauseJob(id);
+    else if (a === 'resume') resumeJob(id);
+    else if (a === 'remove') { dismissedInlineIds.add(id); removeJob(id); }
+    else if (a === 'retry') retryJob(id);
+    else if (a === 'save') { saveFile(j); renderQueue(); }
+    else if (a === 'preview') {
+      const src = `${j.file_url}?inline=1`;
+      openModal(j.title, j.kind === 'audio' ? `<audio src="${esc(src)}" controls autoplay></audio>` : `<video src="${esc(src)}" controls autoplay playsinline></video>`, { wide: true });
+    }
+  });
+  document.addEventListener('mg:open-drawer', (e) => {
+    const tab = e.detail;
+    if (tab === 'queue' || tab === 'history' || tab === 'settings') openDrawer(tab);
+  });
   $('#settingsPanel').addEventListener('click', onSettingsClick);
   bindAccentCustom($('#settingsPanel'), renderSettings);
   bindThemePreview($('#settingsPanel'), 'stTheme');
@@ -1797,7 +1916,12 @@ async function init() {
 
   // share target / deep link: /?url=...  or  ?text=... (Android share sheet)
   const params = new URLSearchParams(location.search);
-  if (params.get('open') === 'downloads') { params.delete('open'); history.replaceState({}, '', location.pathname); openDrawer('queue'); }
+  const openTab = params.get('open');
+  if (openTab === 'downloads' || openTab === 'history' || openTab === 'settings') {
+    params.delete('open');
+    history.replaceState({}, '', location.pathname + (params.toString() ? '?' + params : ''));
+    openDrawer(openTab === 'downloads' ? 'queue' : openTab);
+  }
   const shared = params.get('url') || params.get('text') || params.get('title');
   if (shared) {
     const url = extractUrl(shared);

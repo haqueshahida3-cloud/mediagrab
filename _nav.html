@@ -32,10 +32,13 @@
   ])
 ] %}
 <aside class="side-nav" id="sideNav" aria-label="Primary navigation">
-  <a class="logo side-logo" href="/" aria-label="{{ app_name }} — home">
-    <span class="logo-mark"><i data-icon="logo"></i></span>
-    <span class="logo-text">Media<b>Grab</b></span>
-  </a>
+  <div class="side-quick-head">
+    <span class="sq-icon" aria-hidden="true"><i data-icon="zap"></i></span>
+    <div class="sq-copy">
+      <b data-i18n="nav.quickAccess">Quick Access</b>
+      <small data-i18n="nav.fastEasy">Fast &amp; Easy</small>
+    </div>
+  </div>
 
   <nav class="side-links" aria-label="Main">
     <a href="/" class="side-link side-link-home"><i data-icon="home"></i><span data-i18n="nav.home">Home</span></a>
@@ -43,13 +46,25 @@
     <div class="side-group" data-group="{{ gid }}">
       <span class="side-group-label" data-i18n="{{ gkey }}">{{ glabel }}</span>
       {% for k, href, label, i18n, icon_name, hint in items %}
-      <a href="{{ href }}" class="side-link{% if key == k %} active{% endif %}"{% if key == k %} aria-current="page"{% endif %} data-i18n-title="{{ hint }}" title="{{ hint }}">
+      <a href="{{ href }}" class="side-link{% if key == k %} active{% endif %}"{% if key == k %} aria-current="page"{% endif %}{% if k == "history" %} data-open-drawer="history"{% endif %} data-i18n-title="{{ hint }}" title="{{ hint }}">
         <i data-icon="{{ icon_name }}"></i><span data-i18n="{{ i18n }}">{{ label }}</span>
       </a>
       {% endfor %}
     </div>
     {% endfor %}
   </nav>
+
+  <div class="side-server-card" id="sideServerCard" aria-live="polite">
+    <div class="ss-head">
+      <span data-i18n="ss.title">Server Status</span>
+      <span class="ss-pill" data-ss="state" data-i18n="ss.checking">Checking…</span>
+    </div>
+    <div class="ss-metrics">
+      <div><small data-i18n="ss.active">Active</small><b data-ss="active">—</b></div>
+      <div><small data-i18n="ss.done">Done</small><b data-ss="done">—</b></div>
+      <div><small>API</small><b data-ss="ver">v{{ version }}</b></div>
+    </div>
+  </div>
 
   <div class="side-help">
     <button class="side-link side-feedback" type="button" data-feedback="bug" data-i18n-title="nav.feedback" title="{{ 'Feedback & bug report' if lang != 'bn' else 'মতামত ও বাগ রিপোর্ট' }}">
@@ -76,13 +91,29 @@
 </aside>
 
 <header class="topbar" id="topbar">
-  <button id="menuBtn" class="icon-btn menu-btn" type="button" aria-label="{{ t.menu }}" aria-controls="mobileMenu" aria-expanded="false"><i data-icon="menu"></i></button>
-  <button id="globalSearchBtn" class="global-search" type="button" aria-label="Search" title="Ctrl+K"><i data-icon="search"></i><span data-i18n="nav.search">Search anything… (YouTube, Facebook, etc.)</span><kbd>Ctrl K</kbd></button>
+  <div class="topbar-left">
+    <button id="menuBtn" class="icon-btn menu-btn" type="button" aria-label="{{ t.menu }}" aria-controls="mobileMenu" aria-expanded="false"><i data-icon="menu"></i></button>
+    <a class="logo top-brand" href="/app" aria-label="{{ app_name }} — home">
+      <span class="logo-mark logo-3d"><i data-icon="play"></i></span>
+      <span class="logo-text">Media<b>Grab</b></span>
+      <span class="ver-pill">V{{ version }}</span>
+    </a>
+    <nav class="top-nav" aria-label="Quick navigation">
+      <a href="/" class="top-link"><i data-icon="home"></i><span data-i18n="nav.home">Home</span></a>
+      <a href="/app" class="top-link{% if key == 'home' %} active{% endif %}"><i data-icon="download"></i><span data-i18n="input.go">Download</span></a>
+      <a href="/app?open=downloads" class="top-link" data-open-drawer="history"><i data-icon="clock"></i><span data-i18n="nav.historyShort">History</span></a>
+      <a href="/tools" class="top-link{% if key == 'tools' %} active{% endif %}"><i data-icon="tool"></i><span data-i18n="nav.tools">Tools</span></a>
+      <a href="/how-to-use" class="top-link{% if key == 'how-to-use' %} active{% endif %}"><i data-icon="help"></i><span data-i18n="nav.howShort">How to Download</span></a>
+      <a href="/app?open=settings" class="top-link" data-open-drawer="settings"><i data-icon="settings"></i><span data-i18n="nav.settingsShort">Settings</span></a>
+    </nav>
+  </div>
+
   <div class="topbar-actions">
+    <button id="globalSearchBtn" class="global-search" type="button" aria-label="Search" title="Ctrl+K"><i data-icon="search"></i><span class="gs-text" data-i18n="nav.search">Search…</span><kbd>Ctrl K</kbd></button>
     <span class="status-pill" id="topStatus" data-state="checking" role="status"><span class="status-dot"></span><span class="status-text" data-i18n="nav.online">Systems online</span></span>
     <button id="installBtn" class="btn btn-ghost btn-sm hidden" type="button"><i data-icon="smartphone"></i><span class="hide-sm" data-i18n="nav.install">Install app</span></button>
     <div class="nav-more" id="langWrap">
-      <button id="langBtn" class="icon-btn lang-btn" type="button" aria-label="Change language / ভাষা" aria-haspopup="listbox" aria-expanded="false" aria-controls="langMenu" title="Language"><i data-icon="globe"></i><span id="langLabel">{{ t.lang }}</span></button>
+      <button id="langBtn" class="icon-btn lang-btn" type="button" aria-label="Change language / ভাষা" aria-haspopup="listbox" aria-expanded="false" aria-controls="langMenu" title="Language"><i data-icon="globe"></i><span id="langLabel">{{ t.lang }}</span><i data-icon="chevron-down" class="lang-caret"></i></button>
       <div class="menu-pop theme-pop lang-pop hidden" id="langMenu" role="listbox" aria-label="Language"></div>
     </div>
     <div class="nav-more" id="themeWrap">
@@ -96,12 +127,12 @@
 <div class="mobile-menu" id="mobileMenu" aria-hidden="true">
   <div class="mm-backdrop" data-close-menu></div>
   <nav class="mm-sheet" aria-label="Mobile">
-    <div class="mm-head"><a class="logo" href="/"><span class="logo-mark"><i data-icon="logo"></i></span><span class="logo-text">Media<b>Grab</b></span></a>
+    <div class="mm-head"><a class="logo" href="/"><span class="logo-mark logo-3d"><i data-icon="play"></i></span><span class="logo-text">Media<b>Grab</b></span></a>
       <button class="icon-btn" type="button" data-close-menu aria-label="Close"><i data-icon="x"></i></button></div>
     <a href="/"><i data-icon="home"></i><span data-i18n="nav.home">Home</span></a>
     {% for gid, gkey, glabel, items in groups %}
     <div class="mm-group" data-i18n="{{ gkey }}">{{ glabel }}</div>
-    {% for k, href, label, i18n, icon_name, hint in items %}<a href="{{ href }}"{% if key == k %} class="active"{% endif %}><i data-icon="{{ icon_name }}"></i><span data-i18n="{{ i18n }}">{{ label }}</span></a>{% endfor %}
+    {% for k, href, label, i18n, icon_name, hint in items %}<a href="{{ href }}"{% if key == k %} class="active"{% endif %}{% if k == "history" %} data-open-drawer="history"{% endif %}><i data-icon="{{ icon_name }}"></i><span data-i18n="{{ i18n }}">{{ label }}</span></a>{% endfor %}
     {% endfor %}
     <button class="mm-feedback" type="button" data-feedback="bug"><i data-icon="message"></i><span data-i18n="nav.feedback">{{ 'Feedback & bug report' if lang != 'bn' else 'মতামত ও বাগ রিপোর্ট' }}</span></button>
     <a class="mm-mail" href="mailto:{{ contact_email }}"><i data-icon="mail"></i><span>{{ contact_email }}</span></a>
