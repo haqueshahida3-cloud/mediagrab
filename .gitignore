@@ -9,3 +9,5 @@ __pycache__/
 
 # Extension build output (the packaged zips served by /extension are committed under static/ext/)
 extension/dist/
+extensions/firefox/dist/
+extensions/firefox/node_modules/

@@ -1,0 +1,20 @@
+{
+  "name": "mediagrab-firefox-extension",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Firefox MV3 extension for MediaGrab's existing public-media API",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "lint": "web-ext lint --source-dir . --ignore-files \"tests/**\" --ignore-files \"node_modules/**\" --ignore-files \"dist/**\" --ignore-files \"build.py\" --warnings-as-errors",
+    "build": "python3 build.py --output ../../static/ext/mediagrab-firefox-v3.zip",
+    "verify": "python3 build.py --verify ../../static/ext/mediagrab-firefox-v3.zip",
+    "check": "npm test && npm run lint && npm run build && npm run verify"
+  },
+  "devDependencies": {
+    "web-ext": "10.8.0"
+  }
+}
