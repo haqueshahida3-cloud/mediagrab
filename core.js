@@ -672,20 +672,6 @@ function setupPWA() {
   window.addEventListener('appinstalled', () => toast(t('pwa.done'), 'ok'));
 }
 
-export function updateServerCard(sc, h) {
-  if (!sc || !h) return;
-  const active = (h.jobs?.downloading || 0) + (h.jobs?.processing || 0) + (h.jobs?.queued || 0);
-  const done = h.stats?.completed ?? 0;
-  const elState = $('[data-ss="state"]', sc);
-  const elActive = $('[data-ss="active"]', sc);
-  const elDone = $('[data-ss="done"]', sc);
-  const elVer = $('[data-ss="ver"]', sc);
-  if (elState) { elState.textContent = t('nav.online'); elState.className = 'ss-pill ok'; }
-  if (elActive) elActive.textContent = localDigits(active);
-  if (elDone) elDone.textContent = fmtCompact(done);
-  if (elVer) elVer.textContent = `v${h.version}`;
-}
-
 /* ------------------------------------------------------------------ page chrome */
 export function initChrome({ spa = false, onKey } = {}) {
   ui.spa = spa;
@@ -719,13 +705,11 @@ export function initChrome({ spa = false, onKey } = {}) {
     e.stopPropagation();
     $('#langBtn')?.click();
   }));
-  // Populate real live status pill + sidebar status widget (never fake numbers)
-  if (!spa && ($('#topStatus') || $('#sideServerCard')) && typeof fetch === 'function') {
-    fetch('/api/health', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : Promise.reject())).then((h) => {
+  // Populate real live status pill (never fake numbers)
+  if (!spa && $('#topStatus') && typeof fetch === 'function') {
+    fetch('/api/health', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : Promise.reject())).then(() => {
       const st = $('#topStatus');
       if (st) { st.dataset.state = 'online'; const tx = $('.status-text', st); if (tx) tx.textContent = t('nav.online'); }
-      const sc = $('#sideServerCard');
-      if (sc && h) updateServerCard(sc, h);
     }).catch(() => {
       const st = $('#topStatus');
       if (st) { st.dataset.state = 'offline'; const tx = $('.status-text', st); if (tx) tx.textContent = t('nav.offline'); }
