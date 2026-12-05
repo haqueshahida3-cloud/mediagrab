@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% set bn = lang == "bn" %}
+{% set name = settings.app_name %}
+{% block main %}
+{{ m.page_hero(
+  "ব্রাউজার এক্সটেনশন" if bn else "Browser extensions",
+  "Chrome বা Firefox-এ একটি বাটন — আপনি যে ভিডিও বা পোস্ট দেখছেন, সেটি সরাসরি " ~ name ~ "-এ পাঠান।"
+    if bn else "One button in Chrome or Firefox — send the video or post you are looking at straight to " ~ name ~ ".") }}
+<section class="container page-body"><div class="prose">
+
+  <p>{{ "এক্সটেনশনটি লিংকের বাইরে কিছু করে না: আপনার নিজের সার্ভারের ঠিকানায় <code>/app?url=…</code> খোলে, ব্যস। কোনো অ্যাকাউন্ট নেই, কোনো ট্র্যাকিং নেই, কোনো তৃতীয় পক্ষের সার্ভার নেই। এটি শুধু একটি জিনিস সংরক্ষণ করে — আপনি যে সার্ভারের ঠিকানা লিখেছেন।"
+        if bn else
+        "The extension does nothing beyond the link: it opens <code>/app?url=…</code> on your own server and stops there. No account, no analytics, no third-party host. It stores exactly one thing — the server address you typed." }}</p>
+
+  <div class="steps" style="margin:18px 0 6px">
+    <div class="step"><div class="num">1</div><h3>{{ "প্যাকেজ নামান" if bn else "Get the package" }}</h3>
+      <p>{{ "নিচের দুইটি ফাইল থেকে আপনার ব্রাউজারটি বেছে নিন।" if bn else "Pick the one for your browser below." }}</p>
+      <p class="ext-dl"><a class="btn btn-ghost" href="/static/ext/mediagrab-chrome.zip" download><i data-icon="download"></i><span>Chrome / Edge (.zip)</span></a></p>
+      <p class="ext-dl"><a class="btn btn-ghost" href="/static/ext/mediagrab-firefox.zip" download><i data-icon="download"></i><span>Firefox (.zip)</span></a></p>
+    </div>
+    <div class="step"><div class="num">2</div><h3>{{ "আনজিপ করুন" if bn else "Unzip it" }}</h3>
+      <p>{{ "যেকোনো ফোল্ডারে খুলুন — যতক্ষণ চান রাখুন।" if bn else "Extract it to any folder and keep it there." }}</p>
+    </div>
+    <div class="step"><div class="num">3</div><h3>{{ "লোড করুন" if bn else "Load it" }}</h3>
+      <p>{{ "<b>Chrome:</b> chrome://extensions → Developer mode → Load unpacked → ফোল্ডারটি বেছে নিন।" | safe if bn else
+            "<b>Chrome:</b> chrome://extensions → Developer mode → Load unpacked → pick the folder." | safe }}</p>
+      <p>{{ "<b>Firefox:</b> about:debugging#/runtime/this-firefox → Load Temporary Add-on → <code>manifest.json</code>।" | safe if bn else
+            "<b>Firefox:</b> about:debugging#/runtime/this-firefox → Load Temporary Add-on → <code>manifest.json</code>." | safe }}</p>
+    </div>
+    <div class="step"><div class="num">4</div><h3>{{ "সার্ভার ঠিকানা" if bn else "Set the server" }}</h3>
+      <p>{{ "এক্সটেনশনের ⚙ বাটনে আপনার " ~ name ~ " ঠিকানাটি লিখুন (যেমন <code>https://your-host</code>)। একবারই লাগবে।" | safe if bn else
+            "Click the extension's ⚙ button and type your " ~ name ~ " address (e.g. <code>https://your-host</code>). Once only." | safe }}</p>
+    </div>
+  </div>
+
+  <h2>{{ "কী কাজ করে" if bn else "What it handles" }}</h2>
+  <p>{{ "YouTube, Facebook, Instagram, TikTok ও X — ভিডিও, শর্টস/রিলস, ছবি, ক্যারোসেল, অ্যালবাম ও TikTok ফটো মোড। অন্য যেকোনো সাইটের লিংকও পাঠানো যায়; yt-dlp-এর মাধ্যমে ১০০০+ সাইট সমর্থিত।"
+        if bn else
+        "YouTube, Facebook, Instagram, TikTok and X — videos, Shorts/Reels, photos, carousels, albums and TikTok photo mode. Any other site's link can be sent too; 1000+ sites are supported through yt-dlp." }}</p>
+
+  <h2>{{ "সীমাবদ্ধতা, স্পষ্টভাবে" if bn else "Limits, stated plainly" }}</h2>
+  <ul>
+    <li>{{ "এগুলো এখনো স্টোরে প্রকাশিত নয় — উপরের ধাপে নিজে লোড করে ব্যবহার করুন। স্টোরে দিতে ডেভেলপার অ্যাকাউন্ট ও পর্যালোচনা লাগে, যা এই সাইটের মালিকের কাজ।"
+          if bn else
+          "These are not in the Chrome Web Store or Firefox Add-ons yet — the steps above load them yourself. A store listing needs a developer account and a review; that is the site owner's step, not something this page can do." }}</li>
+    <li>{{ "Firefox-এ “Temporary” মানে ব্রাউজার বন্ধ করলে এক্সটেনশনটি সরে যায়; স্থায়ীভাবে রাখতে সাইন করা প্যাকেজ বা স্টোর প্রয়োজন।"
+          if bn else
+          "In Firefox, “Temporary” means the extension is removed when the browser closes; a signed package or the store is needed to keep it." }}</li>
+    <li>{{ "এক্সটেনশন ডাউনলোড নিজে করে না — লিংকটি " ~ name ~ "-এ পাঠায়, বাকি কাজ ওয়েবসাইটটিই করে (একই কোয়ালিটি, একই নিয়ম)।"
+          if bn else
+          "The extension does not download by itself — it hands the link to " ~ name ~ ", which does the rest (same qualities, same rules)." }}</li>
+  </ul>
+
+  {{ m.cta() }}
+</div></section>
+{% endblock %}

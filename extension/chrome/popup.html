@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Send to MediaGrab</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <span class="mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+    </span>
+    <span class="name">Media<b>Grab</b></span>
+    <button id="settingsBtn" class="icon-btn" type="button" title="Server address" aria-label="Server address">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+           stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </header>
+
+  <main id="main" aria-live="polite">
+    <p class="status" id="status">Reading this page…</p>
+    <p class="url" id="pageUrl"></p>
+  </main>
+
+  <footer>
+    <button id="sendBtn" class="primary" type="button" disabled>Open in MediaGrab</button>
+    <button id="openBtn" class="ghost" type="button">Open MediaGrab</button>
+  </footer>
+
+  <form id="settings" class="settings hidden" novalidate>
+    <label for="server">MediaGrab address</label>
+    <input id="server" type="url" inputmode="url" autocomplete="url" spellcheck="false"
+           placeholder="https://your-mediagrab-host">
+    <p class="hint">Where your MediaGrab is running — the address you open in your browser, without a trailing slash.
+      The page URL above is passed in the address bar; nothing is uploaded anywhere else.</p>
+    <div class="row">
+      <button id="saveBtn" class="primary" type="submit">Save</button>
+      <button id="cancelBtn" class="ghost" type="button">Cancel</button>
+    </div>
+    <p class="saved" id="saved" hidden>Saved.</p>
+  </form>
+
+  <script src="popup.js"></script>
+</body>
+</html>

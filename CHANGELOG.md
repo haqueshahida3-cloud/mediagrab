@@ -1,5 +1,25 @@
 # Changelog
 
+## 4.3.0 — 2026-12-05
+
+Chrome and Firefox extensions, with a page that explains how to load them.
+
+### Added
+- `extension/chrome/` and `extension/firefox/` — a real Manifest V3 extension: one button that takes the page you
+  are on and opens `<your server>/app?url=…`. Same popup in both browsers (`globalThis.browser ?? globalThis.chrome`),
+  only the manifest differs. Permissions are `activeTab` and `storage` — no host permissions, no content script,
+  no background worker, no analytics, and the only host it ever talks to is the one you type.
+- `extension/build.sh` — validates both manifests and produces `mediagrab-chrome.zip` / `mediagrab-firefox.zip`.
+- `/extension` page (English and Bengali): the four steps to load each package, what it handles, and the honest
+  limits — they are **not** in the Chrome Web Store or Firefox Add-ons yet, and Firefox's temporary add-on lasts
+  only until the browser closes.
+- The packaged zips are served from `/static/ext/` and linked from the page, so the page works without a store.
+- `test_extension.py` — 16 checks: manifest validity per browser, every named file present, no unneeded
+  permission, no hard-coded host in the popup, the served zip matching the source, and the page linking both.
+
+### Unchanged
+- Nothing in the download path: the extension hands over a link exactly like the share target and the bookmarklet.
+
 ## 4.2.1 — 2026-12-05
 
 A content-driven **"How to Download – Video Tutorials"** section now sits above the footer on every

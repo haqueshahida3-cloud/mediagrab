@@ -6,3 +6,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .env
+
+# Extension build output (the packaged zips served by /extension are committed under static/ext/)
+extension/dist/

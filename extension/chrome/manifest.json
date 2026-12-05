@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "MediaGrab \u2014 send this page to the downloader",
+  "short_name": "MediaGrab",
+  "version": "1.0.0",
+  "description": "One click sends the video, photo or post you are viewing to MediaGrab, ready to download.",
+  "action": {
+    "default_title": "Send this page to MediaGrab",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "activeTab",
+    "storage"
+  ],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+M"
+      },
+      "description": "Send the current page to MediaGrab"
+    }
+  }
+}

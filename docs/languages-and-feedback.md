@@ -122,7 +122,26 @@ admin session (`require_admin`). There is no public read path.
 
 ---
 
-## 5. The comment viewer was removed from the download UI
+## 5. The browser extensions
+
+`extension/chrome/` and `extension/firefox/` are the same popup with two manifests. What the extension may do is
+deliberately narrow, and the tests enforce it:
+
+| Concern | Decision |
+| --- | --- |
+| Permissions | `activeTab` + `storage` only. No host permissions, so it cannot read or change any page. |
+| Network | None. It builds `<server>/app?url=<page>` and opens it with `tabs.create`. No fetch, no telemetry. |
+| Storage | One value: the server address the user typed. |
+| Content script | None — there is nothing to inject; the app already accepts `?url=` (share target, bookmarklet). |
+| Manifest | Chrome MV3 without gecko keys; Firefox MV3 with `browser_specific_settings.gecko.id`. |
+| Version | `version` in both manifests must equal the packaged zip's, or `test_extension.py` fails. |
+
+`bash extension/build.sh` revalidates the manifests (every named file must exist, Chrome must not see gecko keys)
+and rebuilds `static/ext/mediagrab-{chrome,firefox}.zip`, which `/extension` serves. The zips are committed because
+the page's download buttons are the only install path until a store listing exists — and a store listing needs the
+owner's developer account, which is stated on the page instead of implied away.
+
+## 6. The comment viewer was removed from the download UI
 
 The result panel's "View comments" button, the gallery/queue triggers and the viewer modal are gone, on request.
 The result panel shows the platform's own comment **count** again, exactly as it did before 3.5.
@@ -132,7 +151,7 @@ The result panel shows the platform's own comment **count** again, exactly as it
 * Nothing else changed: the download flow, quality selection, gallery, queue, history, languages, feedback and
   the `/api/comments*` endpoints are untouched.
 
-## 6. Contact address
+## 7. Contact address
 
 `requirepart@gmail.com` is published on `/contact`, `/feedback`, in the footer, in the sidebar and as the
 mailto fallback in the feedback form. Override per deployment with `CONTACT_EMAIL`; `feedback.py` falls back to
@@ -140,10 +159,10 @@ the same address so the failure message can never point at an empty inbox.
 
 ---
 
-## 7. Verification
+## 8. Verification
 
 ```bash
-cd .dev/build2 && python -m pytest -q            # 437 tests
+cd .dev/build2 && python -m pytest -q            # 453 tests
 cd .dev/harness && BASE=http://127.0.0.1:8000 node v4.mjs     # 52 checks
 ```
 
