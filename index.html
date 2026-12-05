@@ -23,76 +23,165 @@
         <span class="orb orb-tt" data-depth="24"><i data-brand="tiktok"></i></span>
       </div>
     </div>
-    <div class="container hero-layout">
-      <div class="hero-copy">
-      <div class="hero-pill"><span class="dot"></span><span data-i18n="hero.pill">100% free · No signup · No watermark</span></div>
-      <h1 class="hero-title"><span data-i18n="hero.title">Download videos from</span><br>
-        <span class="rotator"><span class="rotator-word" id="rotator" data-pf="youtube">YouTube</span></span></h1>
-      <p class="hero-sub" data-i18n="hero.sub2">Paste a link from YouTube, Facebook, Instagram, X or TikTok — get the video in genuine HD, 4K or 8K, the photos in original quality, or MP3.</p>
 
-      <div class="mode-tabs" role="tablist">
-        <button class="mode-tab active" type="button" role="tab" data-mode="single"><i data-icon="link"></i><span data-i18n="mode.single">Single link</span></button>
-        <button class="mode-tab" type="button" role="tab" data-mode="batch"><i data-icon="layers"></i><span data-i18n="mode.batch">Batch download</span></button>
-      </div>
-
-      <div class="search-wrap">
-        <form id="urlForm" class="search-box" autocomplete="off" novalidate>
-          <div class="sb-platform" id="sbPlatform" aria-hidden="true"><i data-icon="link"></i></div>
-          <input id="urlInput" type="url" inputmode="url" enterkeyhint="go" spellcheck="false" placeholder="Paste a video or photo link here…" data-i18n-placeholder="input.placeholder2" aria-label="Video or photo link">
-          <button type="button" class="sb-clear hidden" id="clearBtn" aria-label="Clear"><i data-icon="x"></i></button>
-          <button type="button" class="sb-paste" id="pasteBtn"><i data-icon="clipboard"></i><span data-i18n="input.paste">Paste</span></button>
-          <button type="submit" class="btn btn-primary sb-go" id="fetchBtn"><span class="spinner"></span><span data-i18n="input.go">Download</span><i data-icon="arrow-right" class="go-icon"></i></button>
-        </form>
-
-        <form id="batchForm" class="batch-box hidden" autocomplete="off">
-          <textarea id="batchInput" spellcheck="false" placeholder="Paste multiple links — one per line" data-i18n-placeholder="batch.placeholder" aria-label="Links"></textarea>
-          <div class="batch-row">
-            <span class="batch-count" id="batchCount">0</span>
-            <select id="batchPreset" class="select" aria-label="Format">
-              <optgroup label="Video" data-i18n-label="batch.video">
-                <option value="video:best" data-i18n="preset.vbest">Video · Best quality</option>
-                <option value="video:4320" data-i18n="preset.v4320">Video · 8K (when available)</option>
-                <option value="video:2160" data-i18n="preset.v2160">Video · 4K (when available)</option>
-                <option value="video:1080" data-i18n="preset.v1080">Video · 1080p</option>
-                <option value="video:720" selected data-i18n="preset.v720">Video · 720p</option>
-                <option value="video:480" data-i18n="preset.v480">Video · 480p</option>
-                <option value="video:360" data-i18n="preset.v360">Video · 360p</option>
-              </optgroup>
-              <optgroup label="Audio" data-i18n-label="batch.audio">
-                <option value="audio:mp3-320" data-i18n="preset.mp3320">Audio · MP3 320 kbps</option>
-                <option value="audio:mp3-128" data-i18n="preset.mp3128">Audio · MP3 128 kbps</option>
-                <option value="audio:m4a" data-i18n="preset.m4a">Audio · M4A (original)</option>
-              </optgroup>
-            </select>
-            <button type="submit" class="btn btn-primary" id="batchBtn"><i data-icon="download"></i><span data-i18n="batch.go">Download all</span></button>
+    <div class="container hero-stage-wrap">
+      <div class="hero-layout">
+        <div class="hero-copy">
+          <div class="hero-brand-row">
+            <span class="hero-play-3d" aria-hidden="true"><i data-icon="play"></i></span>
+            <div class="hero-pill"><span class="dot"></span><span data-i18n="hero.pill">100% free · No signup · No watermark</span></div>
           </div>
-        </form>
-        <div id="clipSuggest" class="hidden"></div>
+
+          <h1 class="hero-title"><span data-i18n="hero.title">Download videos from</span><br>
+            <span class="rotator"><span class="rotator-word" id="rotator" data-pf="youtube">YouTube</span></span></h1>
+          <p class="hero-sub" data-i18n="hero.sub2">Paste a link from YouTube, Facebook, Instagram, X or TikTok — get the video in genuine HD, 4K or 8K, the photos in original quality, or MP3.</p>
+
+          <div class="hero-trust" aria-label="Capabilities">
+            <span><i data-icon="hd"></i><b data-i18n="hero.trust1">Genuine 8K</b></span>
+            <span><i data-icon="music"></i><b data-i18n="hero.trust2">MP3 · 320 kbps</b></span>
+            <span><i data-icon="images"></i><b data-i18n="hero.trust3">Photos &amp; carousels</b></span>
+            <span><i data-icon="globe"></i><b data-i18n="hero.trust4">1000+ sites</b></span>
+            <span><i data-icon="shield"></i><b data-i18n="hero.trust5">No watermark</b></span>
+          </div>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="hv-orbit hv-orbit-a"></div>
+          <div class="hv-orbit hv-orbit-b"></div>
+          <div class="glass-pedestal">
+            <div class="gp-ring"></div>
+            <div class="gp-core"><i data-icon="download"></i></div>
+            <div class="gp-base"></div>
+          </div>
+          <div class="hv-tile hv-tile-tt pf-tiktok"><i data-brand="tiktok"></i></div>
+          <div class="hv-tile hv-tile-fb pf-facebook"><i data-brand="facebook"></i></div>
+          <div class="hv-tile hv-tile-ig pf-instagram"><i data-brand="instagram"></i></div>
+          <div class="hv-tile hv-tile-x pf-twitter"><i data-brand="twitter"></i></div>
+          <div class="hv-tile hv-tile-yt pf-youtube"><i data-brand="youtube"></i></div>
+        </div>
       </div>
 
-      <div class="platform-chips" id="platformChips"></div>
-      <div class="hero-trust" aria-label="Capabilities">
-        <span><i data-icon="hd"></i><b data-i18n="hero.trust1">Genuine 8K</b></span>
-        <span><i data-icon="music"></i><b data-i18n="hero.trust2">MP3 · 320 kbps</b></span>
-        <span><i data-icon="images"></i><b data-i18n="hero.trust3">Photos &amp; carousels</b></span>
-        <span><i data-icon="globe"></i><b data-i18n="hero.trust4">1000+ sites</b></span>
-        <span><i data-icon="shield"></i><b data-i18n="hero.trust5">No watermark</b></span>
-      </div>
-      <p class="hint" data-i18n-html="hero.hint2">Tip: press <kbd>Ctrl</kbd> + <kbd>V</kbd> anywhere to paste &amp; fetch · <kbd>?</kbd> shows all shortcuts</p>
-      </div>
-      <div class="hero-visual" aria-hidden="true">
-        <div class="hv-orbit hv-orbit-a"></div>
-        <div class="hv-orbit hv-orbit-b"></div>
-        <div class="yt-monolith"><div class="yt-face"><i data-brand="youtube"></i></div><span class="yt-edge"></span></div>
-        <div class="hv-chip hv-chip-video">4K</div>
-        <div class="hv-chip hv-chip-audio">MP3</div>
-        <div class="hv-chip hv-chip-photo">JPG</div>
+      <!-- Glass Downloader Command Dock -->
+      <div class="hero-dock">
+        <div class="mode-tabs" role="tablist">
+          <button class="mode-tab active" type="button" role="tab" data-mode="single"><i data-icon="link"></i><span data-i18n="mode.single">Single link</span></button>
+          <button class="mode-tab" type="button" role="tab" data-mode="batch"><i data-icon="layers"></i><span data-i18n="mode.batch">Batch download</span></button>
+        </div>
+
+        <div class="search-wrap">
+          <form id="urlForm" class="search-box" autocomplete="off" novalidate>
+            <div class="sb-platform" id="sbPlatform" aria-hidden="true"><i data-icon="link"></i></div>
+            <input id="urlInput" type="url" inputmode="url" enterkeyhint="go" spellcheck="false" placeholder="Paste a video or photo link here…" data-i18n-placeholder="input.placeholder2" aria-label="Video or photo link">
+            <button type="button" class="sb-clear hidden" id="clearBtn" aria-label="Clear"><i data-icon="x"></i><span class="hide-xs" data-i18n="input.clear">Clear</span></button>
+            <button type="button" class="sb-paste" id="pasteBtn"><i data-icon="clipboard"></i><span data-i18n="input.paste">Paste</span></button>
+            <button type="submit" class="btn btn-primary sb-go" id="fetchBtn"><span class="spinner"></span><span data-i18n="input.go">Download</span><i data-icon="arrow-right" class="go-icon"></i></button>
+          </form>
+
+          <form id="batchForm" class="batch-box hidden" autocomplete="off">
+            <textarea id="batchInput" spellcheck="false" placeholder="Paste multiple links — one per line" data-i18n-placeholder="batch.placeholder" aria-label="Links"></textarea>
+            <div class="batch-row">
+              <span class="batch-count" id="batchCount">0</span>
+              <select id="batchPreset" class="select" aria-label="Format">
+                <optgroup label="Video" data-i18n-label="batch.video">
+                  <option value="video:best" data-i18n="preset.vbest">Video · Best quality</option>
+                  <option value="video:4320" data-i18n="preset.v4320">Video · 8K (when available)</option>
+                  <option value="video:2160" data-i18n="preset.v2160">Video · 4K (when available)</option>
+                  <option value="video:1080" data-i18n="preset.v1080">Video · 1080p</option>
+                  <option value="video:720" selected data-i18n="preset.v720">Video · 720p</option>
+                  <option value="video:480" data-i18n="preset.v480">Video · 480p</option>
+                  <option value="video:360" data-i18n="preset.v360">Video · 360p</option>
+                </optgroup>
+                <optgroup label="Audio" data-i18n-label="batch.audio">
+                  <option value="audio:mp3-320" data-i18n="preset.mp3320">Audio · MP3 320 kbps</option>
+                  <option value="audio:mp3-128" data-i18n="preset.mp3128">Audio · MP3 128 kbps</option>
+                  <option value="audio:m4a" data-i18n="preset.m4a">Audio · M4A (original)</option>
+                </optgroup>
+              </select>
+              <button type="submit" class="btn btn-primary" id="batchBtn"><i data-icon="download"></i><span data-i18n="batch.go">Download all</span></button>
+            </div>
+          </form>
+          <div id="clipSuggest" class="hidden"></div>
+        </div>
+
+        <!-- Inline Live Liquid Progress Card (rendered only for real jobs) -->
+        <div id="activeJobSlot" class="active-job-slot hidden" aria-live="polite"></div>
+
+        <div class="platform-chips" id="platformChips"></div>
+        <p class="hint" data-i18n-html="hero.hint2">Tip: press <kbd>Ctrl</kbd> + <kbd>V</kbd> anywhere to paste &amp; fetch · <kbd>?</kbd> shows all shortcuts</p>
       </div>
     </div>
   </section>
 
   <!-- ================= RESULT ================= -->
   <section id="result" class="container result-section" aria-live="polite"></section>
+
+  <!-- ================= QUICK LIQUID GLASS HIGHLIGHTS ================= -->
+  <section class="container section quick-cards-section" aria-label="Highlights">
+    <div class="quick-cards">
+      <div class="qcard">
+        <div class="qcard-head">
+          <span class="qcard-ic"><i data-icon="globe"></i></span>
+          <h3 data-i18n="qc.platformsT">Multi-Platform Support</h3>
+        </div>
+        <p data-i18n="qc.platformsD">YouTube, TikTok, Facebook, Instagram, X &amp; 1000+ sites</p>
+        <div class="qcard-brands">
+          <a href="/platforms#tiktok" class="qb pf-tiktok" aria-label="TikTok"><i data-brand="tiktok"></i></a>
+          <a href="/platforms#facebook" class="qb pf-facebook" aria-label="Facebook"><i data-brand="facebook"></i></a>
+          <a href="/platforms#instagram" class="qb pf-instagram" aria-label="Instagram"><i data-brand="instagram"></i></a>
+          <a href="/platforms#twitter" class="qb pf-twitter" aria-label="X / Twitter"><i data-brand="twitter"></i></a>
+          <a href="/platforms#youtube" class="qb pf-youtube" aria-label="YouTube"><i data-brand="youtube"></i></a>
+        </div>
+      </div>
+
+      <div class="qcard">
+        <div class="qcard-head">
+          <span class="qcard-ic"><i data-icon="hd"></i></span>
+          <h3 data-i18n="qc.qualityT">Multiple Quality Options</h3>
+        </div>
+        <p data-i18n="qc.qualityD">Genuine resolutions only — up to 8K, 4K, 1080p &amp; MP3</p>
+        <div class="qcard-pills">
+          <span class="qpill q-8K">8K</span>
+          <span class="qpill q-4K">4K</span>
+          <span class="qpill q-FHD">1080p</span>
+          <span class="qpill q-HD">720p</span>
+        </div>
+      </div>
+
+      <div class="qcard">
+        <div class="qcard-head">
+          <span class="qcard-ic"><i data-icon="globe"></i></span>
+          <h3 data-i18n="qc.langT">Multi-Language Support</h3>
+        </div>
+        <p data-i18n="qc.langD">15 languages with instant RTL support</p>
+        <div class="qcard-langs">
+          <button type="button" class="qlang" data-open-lang>EN</button>
+          <button type="button" class="qlang" data-open-lang>বাংলা</button>
+          <button type="button" class="qlang" data-open-lang>हिन्दी</button>
+          <button type="button" class="qlang" data-open-lang>AR</button>
+          <button type="button" class="qlang" data-open-lang>ES</button>
+          <button type="button" class="qlang" data-open-lang>FR</button>
+        </div>
+      </div>
+
+      <div class="qcard">
+        <div class="qcard-head">
+          <span class="qcard-ic"><i data-icon="shield"></i></span>
+          <h3 data-i18n="qc.safeT">Secure &amp; Safe</h3>
+        </div>
+        <p data-i18n="qc.safeD">Your privacy, our priority — auto-deleted, no signup</p>
+        <div class="qcard-safe"><i data-icon="check-circle"></i><span>HTTPS · Auto-purge</span></div>
+      </div>
+
+      <div class="qcard qcard-guide">
+        <div class="qcard-head">
+          <span class="qcard-ic"><i data-icon="help"></i></span>
+          <h3 data-i18n="qc.guideT">Download Guide</h3>
+        </div>
+        <p data-i18n="qc.guideD">Learn how to download step by step</p>
+        <a class="btn btn-primary btn-sm" href="/how-to-use"><span data-i18n="qc.guideBtn">View Guide</span><i data-icon="arrow-right"></i></a>
+      </div>
+    </div>
+  </section>
 
   <!-- ================= FEATURES ================= -->
   <section id="features" class="container section">
@@ -118,7 +207,7 @@
     <div class="platform-grid" id="platformGrid"></div>
   </section>
 
-  <!-- ================= HOW (description of the whole download flow) ================= -->
+  <!-- ================= HOW ================= -->
   <section id="how" class="container section">
     <div class="section-head">
       <span class="eyebrow" data-i18n="how.eyebrow">How it works</span>

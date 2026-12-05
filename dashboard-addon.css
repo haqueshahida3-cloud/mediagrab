@@ -3,17 +3,17 @@
    One midnight glass console: five real stat tiles · gradient speed chart ·
    recent/active activity. All numbers come from dashboard-addon.js.
    ========================================================================== */
-:root { --mgda-accent: #ff2fb3; }
+:root { --mgda-accent: #3b82f6; }
 
 .mgda {
   position: relative; scroll-margin-top: 96px; margin-top: 10px; margin-bottom: 18px;
   padding: 20px; border-radius: 28px; border: 1px solid var(--border-strong);
   background:
-    radial-gradient(70% 80% at 18% -20%, color-mix(in srgb, var(--a1) 22%, transparent), transparent 65%),
-    radial-gradient(60% 80% at 105% 0%, color-mix(in srgb, var(--a2) 20%, transparent), transparent 68%),
-    color-mix(in srgb, var(--bg-elev) 76%, transparent);
+    radial-gradient(70% 80% at 18% -20%, color-mix(in srgb, var(--a1) 24%, transparent), transparent 65%),
+    radial-gradient(60% 80% at 105% 0%, color-mix(in srgb, var(--a3) 22%, transparent), transparent 68%),
+    color-mix(in srgb, var(--bg-elev) 66%, transparent);
   box-shadow: var(--shadow), inset 0 1px 0 var(--sheen);
-  backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(var(--glass-blur, 18px)) saturate(150%); -webkit-backdrop-filter: blur(var(--glass-blur, 18px)) saturate(150%);
   overflow: hidden;
 }
 .mgda::before { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(120deg, transparent, rgba(255,255,255,.035), transparent); opacity: .7; }

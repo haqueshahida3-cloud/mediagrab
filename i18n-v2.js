@@ -126,6 +126,15 @@ export const EXTRA = {
     // account card
     'acc.title': 'Account', 'acc.open': 'Open profile', 'acc.copyHandle': 'Copy username', 'acc.copyLink': 'Copy profile link',
     'acc.followers': '{n} followers', 'acc.subscribers': '{n} subscribers', 'acc.verified': 'Verified account',
+    // liquid glass chrome & quick cards
+    'nav.quickAccess': 'Quick Access', 'nav.fastEasy': 'Fast & Easy', 'nav.historyShort': 'History', 'nav.settingsShort': 'Settings', 'nav.howShort': 'How to Download',
+    'input.clear': 'Clear', 'dl.activeHead': 'Live Download', 'dl.openQueue': 'Queue',
+    'ss.title': 'Server Status', 'ss.checking': 'Checking…', 'ss.active': 'Active', 'ss.done': 'Done',
+    'qc.platformsT': 'Multi-Platform Support', 'qc.platformsD': 'YouTube, TikTok, Facebook, Instagram, X & 1000+ sites',
+    'qc.qualityT': 'Multiple Quality Options', 'qc.qualityD': 'Genuine resolutions only — up to 8K, 4K, 1080p & MP3',
+    'qc.langT': 'Multi-Language Support', 'qc.langD': '15 languages with instant RTL support',
+    'qc.safeT': 'Secure & Safe', 'qc.safeD': 'Your privacy, our priority — auto-deleted, no signup',
+    'qc.guideT': 'Download Guide', 'qc.guideD': 'Learn how to download step by step', 'qc.guideBtn': 'View Guide',
   },
   bn: {
     'hero.title': '{p} থেকে ভিডিও ও ছবি<br>ডাউনলোড করুন', 'err.offline': 'আপনি অফলাইনে আছেন — ইন্টারনেট সংযোগ দেখুন।',
@@ -238,5 +247,14 @@ export const EXTRA = {
     // account card
     'acc.title': 'অ্যাকাউন্ট', 'acc.open': 'প্রোফাইল দেখুন', 'acc.copyHandle': 'ইউজারনেম কপি', 'acc.copyLink': 'প্রোফাইল লিংক কপি',
     'acc.followers': '{n} ফলোয়ার', 'acc.subscribers': '{n} সাবস্ক্রাইবার', 'acc.verified': 'ভেরিফায়েড অ্যাকাউন্ট',
+    // liquid glass chrome & quick cards
+    'nav.quickAccess': 'দ্রুত অ্যাক্সেস', 'nav.fastEasy': 'সহজ ও দ্রুত', 'nav.historyShort': 'হিস্টরি', 'nav.settingsShort': 'সেটিংস', 'nav.howShort': 'ডাউনলোড গাইড',
+    'input.clear': 'মুছুন', 'dl.activeHead': 'চলমান ডাউনলোড', 'dl.openQueue': 'কিউ',
+    'ss.title': 'সার্ভার স্ট্যাটাস', 'ss.checking': 'যাচাই হচ্ছে…', 'ss.active': 'চলমান', 'ss.done': 'সম্পন্ন',
+    'qc.platformsT': 'মাল্টি-প্ল্যাটফর্ম সাপোর্ট', 'qc.platformsD': 'YouTube, TikTok, Facebook, Instagram, X ও ১০০০+ সাইট',
+    'qc.qualityT': 'একাধিক কোয়ালিটি অপশন', 'qc.qualityD': 'শুধু আসল রেজোলিউশন — 8K, 4K, 1080p ও MP3 পর্যন্ত',
+    'qc.langT': 'মাল্টি-ল্যাঙ্গুয়েজ সাপোর্ট', 'qc.langD': '১৫টি ভাষা ও RTL সাপোর্ট',
+    'qc.safeT': 'সুরক্ষিত ও নিরাপদ', 'qc.safeD': 'আপনার প্রাইভেসি অগ্রাধিকার — অটো ডিলিট, সাইনআপ নেই',
+    'qc.guideT': 'ডাউনলোড গাইড', 'qc.guideD': 'ধাপে ধাপে ডাউনলোড করা শিখুন', 'qc.guideBtn': 'গাইড দেখুন',
   },
 };
