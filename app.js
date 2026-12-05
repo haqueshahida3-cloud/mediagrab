@@ -3,7 +3,7 @@ import {
   $, $$, esc, sleep, truncate, store, ui, t, STRINGS, locale, localDigits, fmtNum, fmtCompact, fmtBytes, fmtSpeed, fmtDur,
   fmtDate, timeAgo, applyI18n, setLang, onLang, extractUrl, detectPlatform, pname, api, toast, openModal, closeModal,
   modalOpen, icon, brandIcon, hydrateIcons, initChrome, showShortcuts, THEMES, ACCENTS, BACKGROUNDS, themePref, setTheme,
-  langName, updateServerCard,
+  langName,
   accentKey, setAccent, bgPref, setBg, setBgImage, motionReduced, setMotion, saveUrl, PLATFORM_META,
   themeCardsHTML, accentPickerHTML, bgCardsHTML, liveStripHTML, bindAccentCustom, bindThemePreview, paintBgPreviews, endThemePreview,
 } from './core.js';
@@ -1719,7 +1719,6 @@ async function refreshHealth() {
     $('#footerVersion').textContent = `v${state.health.version} · yt-dlp ${state.health.yt_dlp}`;
     const st = $('#topStatus');
     if (st) { st.dataset.state = 'online'; const tx = $('.status-text', st); if (tx) tx.textContent = t('nav.online'); }
-    updateServerCard($('#sideServerCard'), state.health);
     if (!$('#settingsPanel').classList.contains('hidden')) renderSettings();
   } catch {
     const st = $('#topStatus');

@@ -54,18 +54,6 @@
     {% endfor %}
   </nav>
 
-  <div class="side-server-card" id="sideServerCard" aria-live="polite">
-    <div class="ss-head">
-      <span data-i18n="ss.title">Server Status</span>
-      <span class="ss-pill" data-ss="state" data-i18n="ss.checking">Checking…</span>
-    </div>
-    <div class="ss-metrics">
-      <div><small data-i18n="ss.active">Active</small><b data-ss="active">—</b></div>
-      <div><small data-i18n="ss.done">Done</small><b data-ss="done">—</b></div>
-      <div><small>API</small><b data-ss="ver">v{{ version }}</b></div>
-    </div>
-  </div>
-
   <div class="side-help">
     <button class="side-link side-feedback" type="button" data-feedback="bug" data-i18n-title="nav.feedback" title="{{ 'Feedback & bug report' if lang != 'bn' else 'মতামত ও বাগ রিপোর্ট' }}">
       <i data-icon="message"></i><span data-i18n="nav.feedback">{{ 'Feedback & bug report' if lang != 'bn' else 'মতামত ও বাগ রিপোর্ট' }}</span>
@@ -98,14 +86,6 @@
       <span class="logo-text">Media<b>Grab</b></span>
       <span class="ver-pill">V{{ version }}</span>
     </a>
-    <nav class="top-nav" aria-label="Quick navigation">
-      <a href="/" class="top-link"><i data-icon="home"></i><span data-i18n="nav.home">Home</span></a>
-      <a href="/app" class="top-link{% if key == 'home' %} active{% endif %}"><i data-icon="download"></i><span data-i18n="input.go">Download</span></a>
-      <a href="/app?open=downloads" class="top-link" data-open-drawer="history"><i data-icon="clock"></i><span data-i18n="nav.historyShort">History</span></a>
-      <a href="/tools" class="top-link{% if key == 'tools' %} active{% endif %}"><i data-icon="tool"></i><span data-i18n="nav.tools">Tools</span></a>
-      <a href="/how-to-use" class="top-link{% if key == 'how-to-use' %} active{% endif %}"><i data-icon="help"></i><span data-i18n="nav.howShort">How to Download</span></a>
-      <a href="/app?open=settings" class="top-link" data-open-drawer="settings"><i data-icon="settings"></i><span data-i18n="nav.settingsShort">Settings</span></a>
-    </nav>
   </div>
 
   <div class="topbar-actions">
