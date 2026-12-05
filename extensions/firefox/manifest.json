@@ -1,0 +1,53 @@
+{
+  "manifest_version": 3,
+  "name": "MediaGrab — Public Media Downloader",
+  "short_name": "MediaGrab",
+  "version": "1.0.0",
+  "description": "Check public Facebook, Instagram, TikTok and X posts with MediaGrab and save the media MediaGrab can actually access.",
+  "homepage_url": "https://mediagrab-ws9w.onrender.com/",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "MediaGrab — check this public post",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "permissions": [
+    "activeTab",
+    "storage",
+    "alarms",
+    "downloads"
+  ],
+  "host_permissions": [
+    "https://mediagrab-ws9w.onrender.com/*"
+  ],
+  "background": {
+    "scripts": [
+      "js/core.js",
+      "js/api-client.js",
+      "background.js"
+    ]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "mediagrab-firefox@haqueshahida3-cloud.github.io",
+      "strict_min_version": "140.0",
+      "homepage_url": "https://mediagrab-ws9w.onrender.com/",
+      "data_collection_permissions": {
+        "required": ["browsingActivity", "websiteContent"]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  }
+}

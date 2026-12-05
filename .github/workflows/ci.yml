@@ -68,3 +68,34 @@ jobs:
               print("\n".join(missing)); sys.exit(1)
           print(f"checked {len(files)} templates — all assets and icons resolve")
           PY
+
+  firefox-extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: extensions/firefox/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Firefox extension test tools
+        working-directory: extensions/firefox
+        run: npm ci
+
+      - name: Test URL, API, background and package contracts
+        working-directory: extensions/firefox
+        run: npm test
+
+      - name: Validate with Mozilla web-ext
+        working-directory: extensions/firefox
+        run: npm run lint
+
+      - name: Build and verify the Add-ons ZIP
+        working-directory: extensions/firefox
+        run: npm run build && npm run verify

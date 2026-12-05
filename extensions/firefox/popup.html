@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MediaGrab</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path>
+            <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
+          </svg>
+        </span>
+        <div>
+          <h1>Media<b>Grab</b></h1>
+          <p>Public media · Firefox</p>
+        </div>
+      </div>
+      <span id="compatibilityPill" class="pill">Firefox MV3</span>
+    </header>
+
+    <main id="main">
+      <section id="pagePanel" class="card page-card" aria-labelledby="pageHeading">
+        <p class="eyebrow">Current page</p>
+        <div class="page-heading">
+          <span id="platformMark" class="platform-mark" aria-hidden="true">↗</span>
+          <div>
+            <h2 id="pageHeading">Reading this tab…</h2>
+            <p id="pageMessage">MediaGrab checks the address with Firefox’s active-tab permission.</p>
+          </div>
+        </div>
+        <p id="pageUrl" class="url" dir="ltr"></p>
+        <button id="inspectBtn" class="btn primary" type="button" disabled>Check available media</button>
+      </section>
+
+      <section id="resultPanel" class="card result-card" aria-labelledby="resultTitle" hidden>
+        <div class="result-top">
+          <div id="thumbWrap" class="thumb-wrap" hidden><img id="resultThumb" alt="" decoding="async"></div>
+          <div class="result-copy">
+            <p id="resultPlatform" class="eyebrow">MediaGrab result</p>
+            <h2 id="resultTitle">Public media post</h2>
+            <p id="resultMeta" class="meta"></p>
+          </div>
+        </div>
+        <p id="resultNote" class="note" hidden></p>
+        <p id="resultWarning" class="warning" hidden></p>
+        <div id="blockedRow" class="blocked" hidden>
+          <p id="blockedReason"></p>
+          <button id="blockedOpenBtn" class="btn secondary" type="button">Open MediaGrab</button>
+        </div>
+        <div id="formatRow" class="format-row">
+          <label for="formatSelect">Available format</label>
+          <select id="formatSelect"></select>
+          <p id="formatHint" class="hint">Only formats returned by MediaGrab are listed.</p>
+        </div>
+        <button id="downloadBtn" class="btn primary" type="button">Download</button>
+      </section>
+
+      <section id="jobPanel" class="card job-card" aria-labelledby="jobTitle" hidden>
+        <div class="job-heading">
+          <span id="jobIcon" class="job-icon" aria-hidden="true">↓</span>
+          <div>
+            <p class="eyebrow">MediaGrab job</p>
+            <h2 id="jobTitle">Preparing download</h2>
+          </div>
+        </div>
+        <p id="jobStatus" class="job-status" role="status"></p>
+        <div id="progressWrap" class="progress-wrap" hidden>
+          <div id="progressBar" class="progress-bar" role="progressbar" aria-label="MediaGrab server progress" aria-valuemin="0" aria-valuemax="100">
+            <span id="progressFill"></span>
+          </div>
+          <p id="progressText" class="hint"></p>
+        </div>
+        <p id="jobError" class="error-text" hidden></p>
+        <p id="jobCode" class="code" hidden></p>
+        <div class="job-actions">
+          <button id="cancelBtn" class="btn secondary" type="button" hidden>Cancel</button>
+          <button id="retryDownloadBtn" class="btn primary" type="button" hidden>Download again</button>
+          <button id="backBtn" class="btn secondary" type="button" hidden>Check this page again</button>
+        </div>
+      </section>
+
+      <section id="noticePanel" class="card notice" role="alert" aria-labelledby="noticeTitle" hidden>
+        <span class="notice-icon" aria-hidden="true">!</span>
+        <h2 id="noticeTitle">Something went wrong</h2>
+        <p id="noticeMessage"></p>
+        <p id="noticeCode" class="code" hidden></p>
+        <div class="notice-actions">
+          <button id="noticePrimary" class="btn primary" type="button" hidden></button>
+          <button id="noticeSecondary" class="btn secondary" type="button" hidden></button>
+        </div>
+      </section>
+
+      <div id="loadingPanel" class="loading" role="status" hidden>
+        <span class="spinner" aria-hidden="true"></span>
+        <p id="loadingText">Reading this tab…</p>
+      </div>
+    </main>
+
+    <footer>
+      <button id="openBtn" class="btn footer-btn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 3h7v7"></path><path d="M10 14 21 3"></path>
+          <path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"></path>
+        </svg>
+        Open MediaGrab
+      </button>
+      <p class="privacy">Only the detected public post URL is sent to MediaGrab. No analytics.</p>
+    </footer>
+  </div>
+
+  <script src="js/core.js" defer></script>
+  <script src="js/api-client.js" defer></script>
+  <script src="popup.js" defer></script>
+</body>
+</html>
