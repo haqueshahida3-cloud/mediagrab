@@ -44,6 +44,9 @@ class Settings:
         # Paths
         self.static_dir: Path = BASE_DIR / "static"
         self.templates_dir: Path = BASE_DIR / "templates"
+        # Editable tutorial content — drop in a new MP4/poster and edit this JSON, no code changes.
+        self.content_dir: Path = Path(os.getenv("CONTENT_DIR", str(BASE_DIR / "content")))
+        self.tutorials_file: Path = Path(os.getenv("TUTORIALS_FILE", str(self.content_dir / "tutorials.json")))
         self.data_dir: Path = Path(os.getenv("DATA_DIR", "/tmp/mediagrab"))
         self.download_dir: Path = self.data_dir / "jobs"
         self.tmp_dir: Path = self.data_dir / "tmp"

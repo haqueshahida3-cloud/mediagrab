@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-labelledby="t">
+  <title id="t">Instagram video tutorial cover</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#190b1e"/><stop offset=".55" stop-color="#251138"/><stop offset="1" stop-color="#04060f"/>
+    </linearGradient>
+    <radialGradient id="g1" cx=".7" cy=".36" r=".64">
+      <stop offset="0" stop-color="#e1306c" stop-opacity=".8"/>
+      <stop offset=".45" stop-color="#e1306c" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#e1306c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="g2" cx=".1" cy=".92" r=".55">
+      <stop offset="0" stop-color="#f9a03f" stop-opacity=".42"/>
+      <stop offset="1" stop-color="#f9a03f" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="72" height="72" patternUnits="userSpaceOnUse">
+      <path d="M72 0H0V72" fill="none" stroke="#a9c6ff" stroke-opacity=".07"/>
+    </pattern>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/>
+      <stop offset=".45" stop-color="#fff" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".28"/>
+    </linearGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="30"/></filter>
+  </defs>
+  <rect width="1280" height="720" fill="url(#bg)"/>
+  <rect width="1280" height="720" fill="url(#g1)"/>
+  <rect width="1280" height="720" fill="url(#g2)"/>
+  <rect width="1280" height="720" fill="url(#grid)"/>
+  <g filter="url(#soft)" opacity=".7"><circle cx="905" cy="345" r="132" fill="#e1306c" fill-opacity=".42"/></g>
+  <circle cx="905" cy="345" r="218" fill="#fff" fill-opacity=".028"/>
+  <circle cx="905" cy="345" r="218" fill="none" stroke="url(#rim)" stroke-width="1.4"/>
+  <circle cx="905" cy="345" r="170" fill="none" stroke="#fff" stroke-opacity=".1"/>
+  <circle cx="905" cy="345" r="130" fill="#fff" fill-opacity=".05"/>
+  <g transform="translate(806,246) scale(8.3)" color="#ffffff" fill="#ffffff"><rect x="2.6" y="2.6" width="18.8" height="18.8" rx="5.4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="4.4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="17.5" cy="6.5" r="1.35"/></g>
+  <g font-family="Inter, 'Segoe UI', Roboto, system-ui, sans-serif">
+    <text x="72" y="540" font-size="20" letter-spacing="7" font-weight="700" fill="#9db2e0">VIDEO TUTORIAL</text>
+    <text x="72" y="622" font-size="60" font-weight="800" fill="#f4f7ff" letter-spacing="-1.4">Instagram</text>
+  </g>
+  <g fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.2">
+    <path d="M0 100h38M0 126h24M1280 620h-38M1280 646h-24"/>
+  </g>
+  <path d="M1280 0 830 0 1280 450Z" fill="#fff" fill-opacity=".025"/>
+</svg>

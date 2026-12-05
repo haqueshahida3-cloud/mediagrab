@@ -1,0 +1,365 @@
+/* ==========================================================================
+   MediaGrab — "How to Download" video tutorials
+   --------------------------------------------------------------------------
+   Additive layer for the content-driven tutorial cards + glass player modal.
+   Every selector is namespaced with .mg-tut-* / #tutorialsModal, so this file
+   cannot change any existing MediaGrab surface. It reuses the same design
+   tokens (liquid-glass panels, gradient accents, Outfit/Inter type) as
+   style.css, and inherits all themes (dark, light, amoled, gray) for free.
+   ========================================================================== */
+
+/* ---------- platform accents (cards + player share one source) ---------- */
+.mg-tut-card[data-platform="facebook"],
+.mg-tut-shell[data-platform="facebook"] { --pf: #1877f2; --pf-2: #63a4ff; }
+.mg-tut-card[data-platform="instagram"],
+.mg-tut-shell[data-platform="instagram"] { --pf: #e1306c; --pf-2: #f7a53d; }
+.mg-tut-card[data-platform="tiktok"],
+.mg-tut-shell[data-platform="tiktok"] { --pf: #25f4ee; --pf-2: #fe2c55; }
+.mg-tut-card[data-platform="twitter"],
+.mg-tut-shell[data-platform="twitter"] { --pf: #aab8d4; --pf-2: #5b6b8c; }
+[data-theme="light"] .mg-tut-card[data-platform="twitter"],
+[data-theme="light"] .mg-tut-shell[data-platform="twitter"] { --pf: #0f172a; --pf-2: #475569; }
+
+/* ---------- section shell ---------- */
+.mg-tutorials { position: relative; scroll-margin-top: 96px; }
+.mg-tutorials::before {
+  content: ""; position: absolute; z-index: -1; inset: 8% 0 auto; height: 320px; pointer-events: none;
+  background: radial-gradient(ellipse 60% 70% at 50% 0%,
+              color-mix(in srgb, var(--a2) 16%, transparent), transparent 72%);
+  filter: blur(10px);
+}
+.mg-tut-head { margin-bottom: 34px; }
+.mg-tut-head .section-title { text-wrap: balance; }
+.mg-tut-head .section-sub { max-width: 720px; margin-inline: auto; }
+.mg-tut-pill {
+  display: inline-flex; align-items: center; gap: 9px; margin: 16px 0 0;
+  padding: 7px 15px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 var(--sheen);
+  color: var(--text-2); font-size: .78rem; font-weight: 600; letter-spacing: .01em;
+}
+.mg-tut-pill-dot {
+  width: 7px; height: 7px; border-radius: 50%; flex: none;
+  background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 20%, transparent);
+  animation: mgTutPulse 2.6s var(--ease) infinite;
+}
+@keyframes mgTutPulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* ---------- responsive card grid ---------- */
+.mg-tut-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+
+.mg-tut-card {
+  --pf: var(--a2); --pf-2: var(--a1);
+  position: relative; display: flex; flex-direction: column; isolation: isolate;
+  padding: 10px 10px 14px; border-radius: 22px;
+  background: linear-gradient(180deg,
+              color-mix(in srgb, var(--bg-elev-2) 76%, transparent),
+              color-mix(in srgb, var(--bg-elev) 88%, transparent));
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 var(--sheen);
+  backdrop-filter: blur(var(--glass-blur)) saturate(155%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(155%);
+  transition: transform .35s var(--ease), border-color .3s, box-shadow .35s;
+  animation: mgTutCardIn .55s var(--ease) backwards;
+  animation-delay: var(--rd, 0ms);
+}
+.mg-tut-card::before { /* hairline edge-light, tinted by the platform */
+  content: ""; position: absolute; inset: 0 0 auto; height: 1px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--pf) 65%, var(--edge)) 45%,
+              color-mix(in srgb, var(--pf-2) 55%, var(--edge)) 60%, transparent);
+}
+.mg-tut-card::after { /* soft platform aura that blooms on hover */
+  content: ""; position: absolute; z-index: -1; inset: -1px; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(120% 80% at 50% 0%,
+              color-mix(in srgb, var(--pf) 20%, transparent), transparent 62%);
+  opacity: 0; transition: opacity .35s var(--ease);
+}
+.mg-tut-card:hover, .mg-tut-card:focus-within {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--pf) 42%, var(--border-strong));
+  box-shadow: 0 30px 60px -30px color-mix(in srgb, var(--pf) 60%, #000),
+              inset 0 1px 0 var(--sheen);
+}
+.mg-tut-card:hover::after, .mg-tut-card:focus-within::after { opacity: 1; }
+@keyframes mgTutCardIn { from { opacity: 0; transform: translateY(16px); } }
+
+/* ---------- thumbnail / play button ---------- */
+.mg-tut-cover {
+  position: relative; display: block; width: 100%; aspect-ratio: 16 / 9;
+  padding: 0; border-radius: 16px; overflow: hidden; isolation: isolate;
+  background: radial-gradient(120% 120% at 30% 0%, color-mix(in srgb, var(--pf) 34%, #060a18), #04060f 70%);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 14px 30px -20px rgba(0, 0, 0, .95);
+  transition: border-color .3s, box-shadow .3s;
+}
+.mg-tut-cover:hover { border-color: color-mix(in srgb, var(--pf) 55%, var(--border-strong)); }
+.mg-tut-poster {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  transform: scale(1.01); transition: transform .8s var(--ease), filter .4s;
+}
+.mg-tut-card:hover .mg-tut-poster { transform: scale(1.06); }
+.mg-tut-shade {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(3, 6, 16, .42) 0%, rgba(3, 6, 16, 0) 38%, rgba(3, 6, 16, .55) 100%);
+}
+.mg-tut-play {
+  position: absolute; inset: 0; margin: auto; width: 58px; height: 58px; border-radius: 50%;
+  display: grid; place-items: center; color: #fff;
+  background: rgba(8, 13, 28, .46);
+  border: 1px solid rgba(255, 255, 255, .55);
+  box-shadow: 0 14px 34px -10px rgba(0, 0, 0, .75), inset 0 1px 0 rgba(255, 255, 255, .38);
+  backdrop-filter: blur(12px) saturate(160%); -webkit-backdrop-filter: blur(12px) saturate(160%);
+  transition: transform .35s var(--spring), background .3s, box-shadow .3s;
+}
+.mg-tut-play svg { width: 22px; height: 22px; margin-inline-start: 3px; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .5)); }
+.mg-tut-card:hover .mg-tut-play,
+.mg-tut-cover:focus-visible .mg-tut-play {
+  transform: scale(1.08);
+  background: color-mix(in srgb, var(--pf) 80%, #0a1120);
+  border-color: rgba(255, 255, 255, .7);
+  box-shadow: 0 20px 44px -14px color-mix(in srgb, var(--pf) 75%, transparent), inset 0 1px 0 rgba(255, 255, 255, .4);
+}
+.mg-tut-badge {
+  position: absolute; inset-block-start: 10px; inset-inline-start: 10px;
+  display: inline-flex; align-items: center; gap: 7px; max-width: calc(100% - 20px);
+  padding: 4px 11px 4px 4px; border-radius: 999px;
+  background: rgba(5, 9, 22, .56); border: 1px solid rgba(255, 255, 255, .22);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  color: #fff; font-size: .7rem; font-weight: 700; letter-spacing: .01em;
+}
+/* the cover can carry a status chip on the opposite corner — keep the name readable */
+.mg-tut-cover[data-soon] .mg-tut-badge { max-width: calc(100% - 128px); }
+.mg-tut-badge b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-tut-badge-ic,
+.mg-tut-brand-ic {
+  width: 20px; height: 20px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: var(--pf); color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 2px 6px rgba(0, 0, 0, .35);
+}
+.mg-tut-badge-ic svg { width: 11px; height: 11px; }
+.mg-tut-brand-ic svg { width: 12px; height: 12px; }
+.mg-tut-card[data-platform="instagram"] .mg-tut-badge-ic,
+.mg-tut-shell[data-platform="instagram"] .mg-tut-brand-ic {
+  background: radial-gradient(circle at 30% 110%, #fdf497 0%, #fd5949 40%, #d6249f 65%, #285aeb 100%);
+}
+.mg-tut-card[data-platform="tiktok"] .mg-tut-badge-ic,
+.mg-tut-shell[data-platform="tiktok"] .mg-tut-brand-ic {
+  background: #0b0b0d; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18);
+}
+.mg-tut-card[data-platform="tiktok"] .mg-tut-badge-ic svg,
+.mg-tut-shell[data-platform="tiktok"] .mg-tut-brand-ic svg {
+  filter: drop-shadow(1px 1px 0 var(--tt2)) drop-shadow(-1px -1px 0 var(--tt));
+}
+.mg-tut-card[data-platform="twitter"] .mg-tut-badge-ic,
+.mg-tut-shell[data-platform="twitter"] .mg-tut-brand-ic {
+  background: #05070e; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22);
+}
+.mg-tut-soon {
+  position: absolute; inset-block-start: 10px; inset-inline-end: 10px;
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+  background: rgba(5, 9, 22, .6); border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent);
+  color: #ffd88a; font-size: .62rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.mg-tut-soon::before {
+  content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--warn);
+  box-shadow: 0 0 8px var(--warn);
+}
+.mg-tut-dur {
+  position: absolute; inset-block-end: 10px; inset-inline-end: 10px;
+  padding: 3px 9px; border-radius: 8px;
+  background: rgba(0, 0, 0, .74); border: 1px solid rgba(255, 255, 255, .14);
+  color: #fff; font-size: .74rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+
+/* ---------- card copy + action ---------- */
+.mg-tut-body { display: flex; flex-direction: column; gap: 8px; flex: 1; padding: 14px 6px 0; }
+.mg-tut-title {
+  margin: 0; font-size: .99rem; line-height: 1.32; letter-spacing: -.015em;
+  font-weight: 700; text-wrap: pretty;
+}
+.mg-tut-desc { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.52; text-wrap: pretty; }
+.mg-tut-cta {
+  margin-block-start: auto; display: inline-flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; min-height: 42px; padding: 0 11px 0 14px;
+  border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text);
+  font-size: .84rem; font-weight: 700; letter-spacing: -.01em;
+  box-shadow: inset 0 1px 0 var(--sheen);
+  transition: background .25s, border-color .25s, color .25s, box-shadow .25s, transform .2s var(--ease);
+}
+.mg-tut-cta svg { width: 16px; height: 16px; flex: none; color: var(--a3); transition: transform .25s var(--ease), color .25s; }
+.mg-tut-cta:hover {
+  background: var(--grad); border-color: transparent; color: #fff;
+  box-shadow: 0 14px 30px -14px color-mix(in srgb, var(--a2) 75%, transparent), inset 0 1px 0 rgba(255, 255, 255, .28);
+}
+.mg-tut-cta:hover svg { color: #fff; transform: translateX(3px); }
+.mg-tut-noscript {
+  margin: 20px auto 0; max-width: 620px; text-align: center; color: var(--muted); font-size: .88rem;
+}
+.mg-tut-noscript a { color: var(--a3); text-decoration: underline; }
+.mg-tut-cover:focus-visible, .mg-tut-cta:focus-visible, .mg-tut-close:focus-visible,
+.mg-tut-guide:focus-visible, .mg-tut-empty .btn:focus-visible {
+  outline: 2px solid var(--a3); outline-offset: 3px;
+}
+
+/* ==========================================================================
+   Glass player modal
+   ========================================================================== */
+.mg-tut-modal {
+  position: fixed; inset: 0; z-index: 120;
+  width: 100%; max-width: 100%; height: 100%; max-height: 100%;
+  margin: 0; padding: clamp(10px, 2.6vw, 26px);
+  border: 0; background: transparent; color: var(--text);
+  display: none; place-items: center; overflow: hidden;
+}
+.mg-tut-modal[open] { display: grid; }
+.mg-tut-modal.is-fallback { display: grid; background: rgba(3, 6, 18, .72); }
+.mg-tut-modal::backdrop {
+  background: rgba(3, 6, 18, .68);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+.mg-tut-shell {
+  position: relative; display: flex; flex-direction: column; isolation: isolate;
+  width: min(960px, 100%); max-height: 100%; overflow: auto; overscroll-behavior: contain;
+  border-radius: 26px;
+  background: linear-gradient(180deg,
+              color-mix(in srgb, var(--bg-elev-2) 94%, transparent),
+              color-mix(in srgb, var(--bg-elev) 97%, transparent));
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 60px 140px -46px rgba(0, 0, 0, .92), inset 0 1px 0 var(--sheen);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  animation: mgTutModalIn .38s var(--ease) both;
+}
+.mg-tut-shell::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--pf) 60%, var(--edge)) 50%, transparent);
+}
+@keyframes mgTutModalIn {
+  from { opacity: 0; transform: translateY(14px) scale(.975); }
+  to { opacity: 1; transform: none; }
+}
+.mg-tut-mhead {
+  position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 12px;
+  padding: 14px 14px 14px 18px; border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+  backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+.mg-tut-brand-ic { width: 38px; height: 38px; border-radius: 12px; }
+.mg-tut-brand-ic svg { width: 20px; height: 20px; }
+.mg-tut-mtitles { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.mg-tut-mtitles b {
+  font-family: var(--font-display); font-size: 1.02rem; line-height: 1.3; letter-spacing: -.015em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mg-tut-mtitles span { color: var(--muted); font-size: .76rem; font-weight: 600; letter-spacing: .02em; }
+.mg-tut-close {
+  width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center;
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2);
+  transition: background .2s, color .2s, border-color .2s, transform .15s;
+}
+.mg-tut-close:hover { background: var(--surface-3); color: var(--text); border-color: var(--border-strong); transform: scale(1.04); }
+.mg-tut-close svg { width: 18px; height: 18px; }
+
+.mg-tut-stage { position: relative; background: #03050d; display: grid; place-items: center; }
+.mg-tut-video {
+  display: block; width: 100%; aspect-ratio: 16 / 9; max-height: min(64vh, 560px);
+  background: #000; object-fit: contain; outline: none;
+}
+.mg-tut-video[hidden] { display: none; }
+.mg-tut-empty {
+  position: relative; overflow: hidden;
+  display: grid; justify-items: center; gap: 10px; text-align: center;
+  width: 100%; padding: clamp(30px, 6vw, 58px) clamp(20px, 5vw, 48px);
+  background:
+    radial-gradient(ellipse 70% 90% at 50% 0%, color-mix(in srgb, var(--a2) 22%, transparent), transparent 70%),
+    linear-gradient(180deg, #060b1c, #04060f);
+}
+.mg-tut-empty[hidden] { display: none; }
+.mg-tut-empty-bg {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  opacity: .55; pointer-events: none;
+}
+.mg-tut-empty-bg[hidden] { display: none; }
+.mg-tut-empty::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(4, 7, 18, .62), rgba(4, 7, 18, .88));
+}
+.mg-tut-empty > :not(.mg-tut-empty-bg) { position: relative; z-index: 1; }
+.mg-tut-empty-icon {
+  width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center;
+  color: #fff; background: var(--grad);
+  box-shadow: 0 18px 40px -16px color-mix(in srgb, var(--a2) 80%, transparent), inset 0 1px 0 rgba(255, 255, 255, .32);
+}
+.mg-tut-empty-icon svg { width: 26px; height: 26px; }
+.mg-tut-empty b { font-family: var(--font-display); font-size: 1.16rem; letter-spacing: -.02em; color: #f4f7ff; }
+.mg-tut-empty p { margin: 0 0 6px; max-width: 46ch; color: #a9b7d8; font-size: .9rem; line-height: 1.6; }
+
+.mg-tut-mfoot { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 20px; border-top: 1px solid var(--border); }
+.mg-tut-mfoot p { margin: 0; color: var(--text-2); font-size: .92rem; line-height: 1.6; }
+.mg-tut-mrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mg-tut-meta { color: var(--muted); font-size: .76rem; }
+.mg-tut-guide {
+  margin-inline-start: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--a3);
+  font-size: .82rem; font-weight: 700; white-space: nowrap;
+}
+.mg-tut-guide svg { width: 14px; height: 14px; transition: transform .2s var(--ease); }
+.mg-tut-guide:hover svg { transform: translateX(3px); }
+.mg-tut-guide:hover { color: color-mix(in srgb, var(--a3) 75%, #fff); }
+
+/* the modal must be able to scroll the page as usual when closed */
+body.tut-lock { overflow: hidden; }
+
+/* RTL: mirror the two directional arrows */
+[dir="rtl"] .mg-tut-cta svg,
+[dir="rtl"] .mg-tut-guide svg { transform: scaleX(-1); }
+
+/* ---------- responsive ---------- */
+@media (max-width: 1120px) {
+  .mg-tut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+}
+@media (max-width: 860px) {
+  .mg-tut-head { margin-bottom: 26px; }
+}
+@media (max-width: 620px) {
+  .mg-tut-grid { grid-template-columns: 1fr; gap: 14px; }
+  .mg-tut-card { padding: 9px 9px 12px; border-radius: 20px; }
+  .mg-tut-cover { border-radius: 14px; }
+  .mg-tut-play { width: 52px; height: 52px; }
+  .mg-tut-title { font-size: 1.02rem; }
+  .mg-tut-desc { font-size: .86rem; }
+  .mg-tut-modal { padding: 8px; }
+  .mg-tut-shell { border-radius: 20px; }
+  .mg-tut-mhead { padding: 10px 10px 10px 12px; gap: 10px; }
+  .mg-tut-mtitles b {
+    font-size: .94rem; white-space: normal; display: -webkit-box;
+    -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  }
+  .mg-tut-brand-ic { width: 34px; height: 34px; border-radius: 10px; }
+  .mg-tut-mfoot { padding: 14px 14px 16px; }
+  .mg-tut-mfoot p { font-size: .88rem; }
+  .mg-tut-meta { font-size: .72rem; }
+  .mg-tut-video { max-height: 46vh; }
+}
+@media (max-width: 400px) {
+  .mg-tut-badge { font-size: .68rem; }
+  .mg-tut-soon { font-size: .6rem; letter-spacing: .05em; }
+  .mg-tut-cta { min-height: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mg-tut-card, .mg-tut-shell, .mg-tut-pill-dot { animation: none; }
+  .mg-tut-card:hover { transform: none; }
+  .mg-tut-poster, .mg-tut-play, .mg-tut-cta, .mg-tut-cta svg { transition: none; }
+}
+[data-motion="reduce"] .mg-tut-card,
+[data-motion="reduce"] .mg-tut-shell,
+[data-motion="reduce"] .mg-tut-pill-dot { animation: none; }
+[data-motion="reduce"] .mg-tut-card:hover { transform: none; }
+
+@media print {
+  .mg-tutorials, .mg-tut-modal { display: none !important; }
+}
