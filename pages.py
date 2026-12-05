@@ -85,6 +85,13 @@ PAGES: dict[str, dict] = {
     "dmca": {"path": "/dmca", "prio": "0.4", "meta": {
         "en": ("DMCA & Copyright Policy — MediaGrab", "How to report copyright concerns and how MediaGrab handles them."),
         "bn": ("DMCA ও কপিরাইট নীতি — MediaGrab", "কপিরাইট সংক্রান্ত অভিযোগ কীভাবে জানাবেন।")}},
+    "extension": {"path": "/extension", "prio": "0.5", "meta": {
+        "en": ("Browser Extension — send a page to MediaGrab in one click",
+               "Chrome and Firefox extension: send the video, photo or post you are looking at straight to "
+               "MediaGrab. Load it yourself in four steps; no account, no tracking."),
+        "bn": ("ব্রাউজার এক্সটেনশন — এক ক্লিকে MediaGrab-এ পাঠান",
+               "Chrome ও Firefox এক্সটেনশন — যে ভিডিও বা পোস্ট দেখছেন সেটি সরাসরি MediaGrab-এ পাঠান। চার ধাপে "
+               "নিজেই লোড করুন; কোনো অ্যাকাউন্ট বা ট্র্যাকিং নেই।")}},
     "api-docs": {"path": "/api-docs", "prio": "0.5", "meta": {
         "en": ("API Documentation — MediaGrab", "REST API for media detection, downloads, jobs, photos and tools."),
         "bn": ("API ডকুমেন্টেশন — MediaGrab", "মিডিয়া ডিটেকশন, ডাউনলোড, জব, ছবি ও টুলসের REST API।")}},
@@ -92,7 +99,8 @@ PAGES: dict[str, dict] = {
 
 CHROME = {
     "en": {"nav_home": "Downloader", "nav_tools": "Media Tools", "nav_platforms": "Platforms",
-           "nav_how": "How to use", "nav_faq": "FAQ", "nav_more": "More", "about": "About us", "contact": "Contact",
+           "nav_how": "How to use", "nav_faq": "FAQ", "nav_ext": "Browser ext.", "nav_more": "More", "about": "About us",
+           "contact": "Contact",
            "privacy": "Privacy Policy", "terms": "Terms of Service", "dmca": "DMCA / Copyright",
            "api": "API Documentation", "comments": "Comment Intelligence", "rights": "All rights reserved.", "product": "Product", "company": "Company",
            "legal": "Legal", "skip": "Skip to content", "menu": "Menu", "theme": "Theme", "lang": "বাংলা",
@@ -101,7 +109,8 @@ CHROME = {
            "home_cta": "Open the downloader", "updated": "Last updated", "not_found": "Page not found",
            "not_found_text": "The page you're looking for doesn't exist or has moved.", "back_home": "Back to home"},
     "bn": {"nav_home": "ডাউনলোডার", "nav_tools": "মিডিয়া টুলস", "nav_platforms": "প্ল্যাটফর্ম",
-           "nav_how": "ব্যবহারবিধি", "nav_faq": "প্রশ্নোত্তর", "nav_more": "আরও", "about": "আমাদের সম্পর্কে",
+           "nav_how": "ব্যবহারবিধি", "nav_faq": "প্রশ্নোত্তর", "nav_ext": "ব্রাউজার এক্সটেনশন", "nav_more": "আরও",
+           "about": "আমাদের সম্পর্কে",
            "contact": "যোগাযোগ", "privacy": "প্রাইভেসি পলিসি", "terms": "ব্যবহারের শর্তাবলি",
            "dmca": "DMCA / কপিরাইট", "api": "API ডকুমেন্টেশন", "comments": "কমেন্ট ইন্টেলিজেন্স", "rights": "সর্বস্বত্ব সংরক্ষিত।",
            "product": "প্রোডাক্ট", "company": "প্রতিষ্ঠান", "legal": "আইনি", "skip": "মূল কনটেন্টে যান",
@@ -328,7 +337,8 @@ async def comments_redirect():
     return RedirectResponse("/tools?tool=image", status_code=301)
 
 
-for _key in ("platforms", "how-to-use", "faq", "about", "contact", "feedback", "privacy", "terms", "dmca", "api-docs"):
+for _key in ("platforms", "how-to-use", "faq", "extension", "about", "contact", "feedback", "privacy", "terms",
+             "dmca", "api-docs"):
     router.add_api_route(PAGES[_key]["path"], _page(_key), methods=["GET"])
 
 

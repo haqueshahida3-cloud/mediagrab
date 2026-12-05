@@ -63,6 +63,7 @@ MANIFEST = {
  "_macros.html": "templates/_macros.html",
  "_footer.html": "templates/_footer.html",
  "faq.html": "templates/pages/faq.html",
+ "extension.html": "templates/pages/extension.html",
  "about.html": "templates/pages/about.html",
  "contact.html": "templates/pages/contact.html",
  "feedback.html": "templates/pages/feedback.html",
