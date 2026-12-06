@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-labelledby="t">
+  <title id="t">YouTube video tutorial cover</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0410"/><stop offset=".52" stop-color="#170713"/><stop offset="1" stop-color="#05030a"/>
+    </linearGradient>
+    <radialGradient id="g1" cx=".7" cy=".38" r=".66">
+      <stop offset="0" stop-color="#ff0033" stop-opacity=".78"/>
+      <stop offset=".44" stop-color="#ff0033" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#ff0033" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="g2" cx=".08" cy=".94" r=".58">
+      <stop offset="0" stop-color="#8b5cf6" stop-opacity=".46"/>
+      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="72" height="72" patternUnits="userSpaceOnUse">
+      <path d="M72 0H0V72" fill="none" stroke="#ffd9e2" stroke-opacity=".07"/>
+    </pattern>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".6"/>
+      <stop offset=".45" stop-color="#fff" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".3"/>
+    </linearGradient>
+    <linearGradient id="tube" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff3355"/><stop offset="1" stop-color="#e6002d"/>
+    </linearGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="30"/></filter>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#000" flood-opacity=".55"/>
+    </filter>
+  </defs>
+  <rect width="1280" height="720" fill="url(#bg)"/>
+  <rect width="1280" height="720" fill="url(#g1)"/>
+  <rect width="1280" height="720" fill="url(#g2)"/>
+  <rect width="1280" height="720" fill="url(#grid)"/>
+  <g filter="url(#soft)" opacity=".75"><circle cx="640" cy="350" r="150" fill="#ff0033" fill-opacity=".45"/></g>
+  <circle cx="640" cy="350" r="228" fill="#fff" fill-opacity=".026"/>
+  <circle cx="640" cy="350" r="228" fill="none" stroke="url(#rim)" stroke-width="1.4"/>
+  <circle cx="640" cy="350" r="178" fill="none" stroke="#fff" stroke-opacity=".09"/>
+  <g filter="url(#shadow)" transform="translate(456 254)">
+    <rect width="368" height="192" rx="54" fill="url(#tube)"/>
+    <rect x="1.5" y="1.5" width="365" height="189" rx="52.5" fill="none" stroke="#fff" stroke-opacity=".22"/>
+    <path d="M154 58v76c0 6.6 7.3 10.6 12.8 7.1l57.6-38c5.1-3.4 5.1-10.8 0-14.2l-57.6-38C161.3 47.4 154 51.4 154 58Z" fill="#fff"/>
+  </g>
+  <g font-family="Inter, 'Segoe UI', Roboto, system-ui, sans-serif">
+    <text x="72" y="540" font-size="20" letter-spacing="7" font-weight="700" fill="#e6a9b8">VIDEO TUTORIAL</text>
+    <text x="72" y="622" font-size="60" font-weight="800" fill="#fff4f6" letter-spacing="-1.4">YouTube</text>
+  </g>
+  <g fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.2">
+    <path d="M0 100h38M0 126h24M1280 620h-38M1280 646h-24"/>
+  </g>
+  <path d="M1280 0 830 0 1280 450Z" fill="#fff" fill-opacity=".025"/>
+</svg>

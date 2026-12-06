@@ -176,7 +176,7 @@ TUTORIAL_YOUTUBE_HOSTS = {
     "youtube-nocookie.com", "www.youtube-nocookie.com", "youtu.be", "www.youtu.be",
 }
 TUTORIAL_DRIVE_HOSTS = {"drive.google.com", "docs.google.com"}
-YOUTUBE_EMBED = "https://www.youtube-nocookie.com/embed/{video_id}?rel=0&modestbranding=1&playsinline=1"
+YOUTUBE_EMBED = "https://www.youtube-nocookie.com/embed/{video_id}?rel=0&modestbranding=1&playsinline=1&autoplay=1"
 YOUTUBE_WATCH = "https://www.youtube.com/watch?v={video_id}"
 DRIVE_EMBED = "https://drive.google.com/file/d/{file_id}/preview"
 
@@ -274,7 +274,7 @@ def _video_source(url: str) -> dict:
     return {"kind": "file", "src": link, "embed": "", "link": link}
 
 
-def _tutorial_card(item, lang: str, *, default_platform: str = "other", require_video: bool = False):
+def _tutorial_card(item, lang: str, *, default_platform: str = "other"):
     """Validate/localize one card (or the optional featured intro) from the JSON."""
     if not isinstance(item, dict):
         return None
@@ -283,8 +283,6 @@ def _tutorial_card(item, lang: str, *, default_platform: str = "other", require_
     if platform not in TUTORIAL_PLATFORMS or not title:
         return None
     video = _asset_url(item.get("video"), TUTORIAL_VIDEO_BASE)
-    if require_video and not video:
-        return None
     source = _video_source(video)
     cid = re.sub(r"[^a-z0-9-]+", "-", str(item.get("id") or platform).strip().lower()).strip("-")
     return {
@@ -304,6 +302,13 @@ def _tutorial_card(item, lang: str, *, default_platform: str = "other", require_
     }
 
 
+def _youtube_override(item, url: str):
+    """Point an existing YouTube card at an env-provided video. Everything else passes through untouched."""
+    if isinstance(item, dict) and str(item.get("platform") or "").strip().lower() == "youtube":
+        return {**item, "video": url}
+    return item
+
+
 def _tutorial_data(lang: str) -> dict:
     """Load, validate and localize the tutorial config. A missing or broken file just hides the section."""
     try:
@@ -313,6 +318,14 @@ def _tutorial_data(lang: str) -> dict:
     if not isinstance(raw, dict) or raw.get("enabled", True) is False:
         return {"enabled": False, "cards": []}
 
+    # TUTORIAL_YOUTUBE_URL lets the YouTube walkthrough go live without editing content/tutorials.json.
+    # It only ever fills a card whose platform is already "youtube", so it can never invent a platform.
+    if settings.tutorial_youtube_url:
+        raw = dict(raw)
+        raw["featured"] = _youtube_override(raw.get("featured"), settings.tutorial_youtube_url)
+        raw["cards"] = [_youtube_override(item, settings.tutorial_youtube_url)
+                        for item in (raw.get("cards") or [])]
+
     cards = [card for item in (raw.get("cards") or []) if (card := _tutorial_card(item, lang))]
 
     labels = raw.get("labels") if isinstance(raw.get("labels"), dict) else {}
@@ -321,9 +334,9 @@ def _tutorial_data(lang: str) -> dict:
         "eyebrow": _txt(raw.get("eyebrow"), lang),
         "title": _txt(raw.get("title"), lang),
         "intro": _txt(raw.get("intro"), lang),
-        # The intro/quick-start walkthrough is optional: it only appears once it has a real video,
-        # so adding it can never create another "coming soon" button.
-        "featured": _tutorial_card(raw.get("featured"), lang, require_video=True),
+        # The wide featured card is the YouTube walkthrough. It always renders (so the YouTube slot is
+        # visible even before the video is uploaded) but only becomes a player once it has a real source.
+        "featured": _tutorial_card(raw.get("featured"), lang),
         "labels": {k: _txt(v, lang) for k, v in labels.items() if _txt(v, lang)},
         "cards": cards,
     }

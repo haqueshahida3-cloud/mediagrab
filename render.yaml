@@ -32,6 +32,11 @@ services:
         value: "200"
       - key: YTDLP_AUTO_UPDATE
         value: "true"
+      # Optional: the wide YouTube tutorial card plays this link as soon as the service restarts.
+      # Accepts a watch, youtu.be, Shorts or embed URL. Uncomment and set it (or add it in the Render
+      # dashboard) once the walkthrough is uploaded; leave it unset to keep the coming-soon panel.
+      # - key: TUTORIAL_YOUTUBE_URL
+      #   sync: false
       # ---- Comment Intelligence (all optional). Leave them unset and the feature reports exactly what is
       # missing per platform instead of returning fabricated data. Never commit real values.
       - key: META_ACCESS_TOKEN        # Facebook/Instagram Graph API (pages_read_engagement + facebook:comments)
