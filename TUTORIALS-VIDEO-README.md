@@ -1,6 +1,19 @@
-# Tutorial videos (MP4)
+# Tutorial videos (MP4, WebM, YouTube or Drive)
 
-Drop your own walkthrough files here — **no code changes are needed.**
+Point a card at a video — **no code changes are needed.** Four source types are supported:
+
+| Source | Put this in `"video"` | Player |
+| --- | --- | --- |
+| YouTube | `https://youtu.be/VIDEO_ID` (or a `watch?v=…`, `/shorts/…`, `/live/…` link) | Privacy-enhanced `youtube-nocookie.com` iframe |
+| Google Drive | `https://drive.google.com/file/d/FILE_ID/view` | Drive preview iframe |
+| Self-hosted file | `facebook-tutorial.mp4` (or `/static/video/tutorials/…`) | Native `<video controls playsinline>` |
+| Any direct file URL | `https://cdn.example.com/facebook-tutorial.mp4` | Native `<video controls playsinline>` |
+
+Accepted file extensions: `.mp4`, `.webm`, `.ogv`, `.ogg`, `.m4v`, `.mov`. Anything else (a page, a
+YouTube playlist without a video id, a malformed link) gets a clear error panel with **Open in a new
+tab** instead of a silent black box.
+
+## Self-hosted files
 
 | What | Where | Naming |
 | --- | --- | --- |
@@ -18,10 +31,21 @@ Then point the card at the file in `content/tutorials.json`:
 ```
 
 A bare filename resolves to `/static/video/tutorials/<filename>`; a path starting with `/` or an
-absolute URL is used as-is. Keep videos self-hosted — the Content-Security-Policy allows
-`media-src 'self' blob:` only. Leave `"video": ""` to show the polished "coming soon" state instead.
+absolute URL is used as-is. Leave `"video": ""` to show the polished "coming soon" state instead —
+never a fake or placeholder video.
 
-Recommended encode (fast start so playback begins before the file finishes downloading):
+The optional full-width intro card is the `"featured"` object at the top level of the JSON. It only
+appears once it has a real video.
+
+## Hosting + privacy
+
+* Nothing is fetched until a visitor opens a card: no iframe `src`, no `<video> src`, no autoplay.
+* Self-hosted files are served by MediaGrab itself. The CSP is
+  `media-src 'self' blob: https:` / `img-src 'self' data: blob: https:` and allows frames only from
+  `youtube-nocookie.com`, `youtube.com`, `drive.google.com` and `docs.google.com`.
+* Closing the player pauses the file and resets the iframe to `about:blank`.
+
+## Recommended encode (fast start so playback begins before the file finishes downloading)
 
 ```bash
 ffmpeg -i source.mov -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p \

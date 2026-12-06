@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-labelledby="t">
+  <title id="t">MediaGrab quick-start video cover</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0a0718"/><stop offset=".55" stop-color="#151040"/><stop offset="1" stop-color="#04060f"/>
+    </linearGradient>
+    <radialGradient id="g1" cx=".7" cy=".34" r=".66">
+      <stop offset="0" stop-color="#8b5cf6" stop-opacity=".88"/>
+      <stop offset=".45" stop-color="#8b5cf6" stop-opacity=".25"/>
+      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="g2" cx=".08" cy=".94" r=".6">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity=".4"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="72" height="72" patternUnits="userSpaceOnUse">
+      <path d="M72 0H0V72" fill="none" stroke="#a9c6ff" stroke-opacity=".07"/>
+    </pattern>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/>
+      <stop offset=".45" stop-color="#fff" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".28"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd9ff"/>
+    </linearGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="34"/></filter>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+  <rect width="1280" height="720" fill="url(#bg)"/>
+  <rect width="1280" height="720" fill="url(#g1)"/>
+  <rect width="1280" height="720" fill="url(#g2)"/>
+  <rect width="1280" height="720" fill="url(#grid)"/>
+  <g filter="url(#soft)" opacity=".8"><circle cx="905" cy="345" r="140" fill="#8b5cf6" fill-opacity=".48"/></g>
+  <circle cx="905" cy="345" r="218" fill="#fff" fill-opacity=".028"/>
+  <circle cx="905" cy="345" r="218" fill="none" stroke="url(#rim)" stroke-width="1.4"/>
+  <circle cx="905" cy="345" r="170" fill="none" stroke="#fff" stroke-opacity=".1"/>
+  <circle cx="905" cy="345" r="130" fill="#fff" fill-opacity=".05"/>
+  <g transform="translate(805,245) scale(8.35)" fill="none" stroke="url(#mark)" stroke-width="1.35"
+     stroke-linecap="round" stroke-linejoin="round">
+    <g filter="url(#glow)" opacity=".55" stroke="#8b5cf6">
+      <path d="M12 3.5v10.5"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/>
+      <path d="M4.5 15.5v2a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-2"/>
+    </g>
+    <path d="M12 3.5v10.5"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/>
+    <path d="M4.5 15.5v2a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-2"/>
+  </g>
+  <g font-family="Inter, 'Segoe UI', Roboto, system-ui, sans-serif">
+    <text x="72" y="540" font-size="20" letter-spacing="7" font-weight="700" fill="#b7a8ff">QUICK START · 60 SECONDS</text>
+    <text x="72" y="622" font-size="60" font-weight="800" fill="#f4f7ff" letter-spacing="-1.4">MediaGrab</text>
+  </g>
+  <g fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.2">
+    <path d="M0 100h38M0 126h24M1280 620h-38M1280 646h-24"/>
+  </g>
+  <path d="M1280 0 830 0 1280 450Z" fill="#fff" fill-opacity=".025"/>
+</svg>

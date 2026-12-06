@@ -3,10 +3,12 @@
 // ----------------------------------------------------------------------------
 // Progressive enhancement for the server-rendered tutorial cards:
 //   · opens an accessible glass <dialog> player for a card
-//   · attaches the MP4 source only on demand (nothing is fetched on page load)
-//   · never autoplays — playback starts only when the visitor presses play in
-//     the browser's own controls
-//   · stops and rewinds the video when the dialog closes, then releases it
+//   · supports YouTube links, Google Drive share links and direct MP4/WebM files
+//   · attaches the player only on demand (nothing is fetched on page load)
+//   · never autoplays — playback starts only when the visitor presses play
+//   · shows a loading indicator, and a real error panel (with retry / open link)
+//     when a video cannot load
+//   · stops playback when the dialog closes, then releases the source
 //   · falls back to a simple focus-trapped overlay on browsers without <dialog>
 // Content lives in content/tutorials.json; this file contains no tutorial data.
 // ============================================================================
@@ -19,6 +21,13 @@ if (section && modal) init();
 function init() {
   const shell = modal.querySelector('.mg-tut-shell');
   const video = modal.querySelector('#tutVideo');
+  const frame = modal.querySelector('#tutFrame');
+  const loading = modal.querySelector('#tutLoading');
+  const errorBox = modal.querySelector('#tutError');
+  const errorTitle = modal.querySelector('#tutErrorTitle');
+  const errorText = modal.querySelector('#tutErrorText');
+  const retryBtn = modal.querySelector('[data-tut-retry]');
+  const openLink = modal.querySelector('#tutOpen');
   const empty = modal.querySelector('#tutEmpty');
   const emptyBg = modal.querySelector('#tutEmptyBg');
   const titleEl = modal.querySelector('#tutModalTitle');
@@ -29,90 +38,187 @@ function init() {
   const closeBtn = modal.querySelector('[data-tut-close]');
   const defaultMeta = metaEl ? metaEl.textContent : '';
   const supportsDialog = typeof modal.showModal === 'function';
+  let fallbackMode = !supportsDialog; // also flips on if showModal() ever throws
+  const isOpen = () => (fallbackMode ? modal.classList.contains('is-fallback') : modal.open);
+  const L = modal.dataset;
+  const labels = {
+    errorTitle: L.labelErrorTitle || 'This video couldn’t load',
+    errorText: L.labelErrorText || 'Check your connection or the video link, then try again.',
+    unsupportedTitle: L.labelUnsupportedTitle || 'This video can’t play here',
+    unsupportedText: L.labelUnsupportedText || 'This video format is not supported in the player.',
+  };
+  const SLOW_MS = 20000; // a spinner should never spin forever
   let lastFocus = null;
   let attachedSrc = '';
+  let current = null;
+  let timer = 0;
 
   // Inline SVG icons for markup that ships inside the include.
   hydrateIcons(section);
   hydrateIcons(modal);
 
+  const safeLink = (href) => (/^(https?:\/\/|\/)/i.test(href || '') ? href : '');
+  const clearTimer = () => { if (timer) { clearTimeout(timer); timer = 0; } };
+  const showLoading = () => { if (loading) loading.hidden = false; };
+  const hideLoading = () => { if (loading) loading.hidden = true; };
+
+  const detachVideo = () => {
+    if (!video) return;
+    try { video.pause(); } catch { /* not playing */ }
+    video.removeAttribute('src');
+    video.removeAttribute('poster');
+    video.preload = 'none';
+    try { video.load(); } catch { /* no source to release */ }
+    video.hidden = true;
+    attachedSrc = '';
+  };
+
+  const detachFrame = () => {
+    if (!frame) return;
+    frame.hidden = true;
+    if (frame.getAttribute('src')) frame.src = 'about:blank';
+  };
+
+  const fail = (unsupported = false) => {
+    if (!isOpen() || !current) return;
+    clearTimer();
+    hideLoading();
+    if (video) { try { video.pause(); } catch { /* not playing */ } video.hidden = true; }
+    if (frame) frame.hidden = true;
+    if (empty) empty.hidden = true;
+    if (emptyBg) emptyBg.hidden = true;
+    // "Press play to start" would be a lie while the error panel is up.
+    if (metaEl) metaEl.hidden = true;
+    if (!errorBox) return;
+
+    if (errorTitle) errorTitle.textContent = unsupported ? labels.unsupportedTitle : labels.errorTitle;
+    if (errorText) errorText.textContent = unsupported ? labels.unsupportedText : labels.errorText;
+    errorBox.hidden = false;
+
+    const href = safeLink(current.link || current.src);
+    const canRetry = !unsupported && Boolean(current.src || current.embed);
+    if (retryBtn) retryBtn.hidden = !canRetry;
+    if (openLink) {
+      openLink.hidden = !href;
+      if (href) openLink.href = href;
+      else openLink.removeAttribute('href');
+    }
+    retryBtn?.focus?.({ preventScroll: true });
+  };
+
+  const armTimer = () => {
+    clearTimer();
+    timer = window.setTimeout(() => fail(false), SLOW_MS);
+  };
+
+  const loadFile = (src) => {
+    if (!video || !src) { fail(false); return; }
+    if (attachedSrc !== src) {
+      attachedSrc = src;
+      video.src = src;
+    }
+    video.preload = 'metadata';
+    video.hidden = false;
+    showLoading();
+    armTimer();            // armed before load(): a cached file may fire loadedmetadata immediately
+    try { video.load(); } catch { fail(false); return; }
+    if (video.readyState >= 1) { clearTimer(); hideLoading(); }
+  };
+
+  const loadEmbed = (embed) => {
+    if (!frame || !embed) { fail(false); return; }
+    frame.hidden = false;
+    showLoading();
+    armTimer();
+    if (frame.getAttribute('src') !== embed) frame.src = embed;
+    else { clearTimer(); hideLoading(); }
+  };
+
   const openFrom = (trigger) => {
     const card = trigger.closest('.mg-tut-card');
-    if (!card) return;
-    if (modal.open) return;
+    if (!card || isOpen()) return;
 
     const d = card.dataset;
     const name = d.tutName || '';
     const title = d.tutTitle || name;
     const platform = d.tutPlatform || 'generic';
-    const src = d.tutVideo || '';
+    const kind = d.tutKind || (d.tutEmbed ? 'youtube' : d.tutVideo ? 'file' : '');
+    const src = d.tutSrc || (kind === 'file' ? d.tutVideo : '');
+    const embed = d.tutEmbed || '';
 
+    current = { kind, src, embed, link: d.tutLink || d.tutVideo || '' };
     lastFocus = trigger;
+
+    // reset the stage before showing anything
+    clearTimer();
+    hideLoading();
+    if (errorBox) errorBox.hidden = true;
+    if (empty) empty.hidden = true;
+    if (emptyBg) { emptyBg.removeAttribute('src'); emptyBg.hidden = true; }
+    if (video) video.hidden = true;
+    if (frame) frame.hidden = true;
+    if (kind !== 'file') detachVideo();
+    if (kind !== 'youtube' && kind !== 'drive') detachFrame();
+
     shell.dataset.platform = platform;
     if (brandEl) brandEl.innerHTML = brandIcon(platform);
     if (titleEl) titleEl.textContent = title;
     if (platformEl) platformEl.textContent = name;
     if (descEl) descEl.textContent = d.tutDesc || '';
+    const hasPlayer = kind === 'file' || kind === 'youtube' || kind === 'drive';
     if (metaEl) {
-      // The "press play" hint only makes sense when there is a player.
-      metaEl.hidden = !src;
+      metaEl.hidden = !hasPlayer;
       metaEl.textContent = d.tutDuration ? `${d.tutDuration} · ${defaultMeta}` : defaultMeta;
     }
-    video.setAttribute('aria-label', name ? `${name}: ${title}` : title);
-
-    if (src) {
-      if (attachedSrc !== src) {
-        attachedSrc = src;
-        video.src = src;
-      }
-      if (d.tutPoster) video.setAttribute('poster', d.tutPoster);
-      else video.removeAttribute('poster');
-      video.hidden = false;
-      if (empty) empty.hidden = true;
-      if (emptyBg) emptyBg.hidden = true;
-      video.load(); // preload="none": metadata only, the file streams when played
-    } else {
-      // No tutorial uploaded yet → honest "coming soon" panel, never a fake video.
-      attachedSrc = '';
-      video.pause();
-      video.removeAttribute('src');
-      video.removeAttribute('poster');
-      try { video.load(); } catch { /* no source */ }
-      video.hidden = true;
-      if (empty) empty.hidden = false;
-      if (emptyBg) {
-        if (d.tutPoster) { emptyBg.src = d.tutPoster; emptyBg.hidden = false; }
-        else { emptyBg.removeAttribute('src'); emptyBg.hidden = true; }
-      }
-    }
+    const ariaTitle = name ? `${name}: ${title}` : title;
+    video?.setAttribute('aria-label', ariaTitle);
+    frame?.setAttribute('title', ariaTitle);
+    if (video && d.tutPoster) video.setAttribute('poster', d.tutPoster);
+    else video?.removeAttribute('poster');
 
     document.body.classList.add('tut-lock');
     if (supportsDialog) {
-      modal.showModal();
+      try {
+        modal.showModal();
+      } catch {
+        fallbackMode = true;
+        modal.classList.add('is-fallback');
+        modal.setAttribute('open', '');
+        modal.addEventListener('keydown', trapTab);
+      }
     } else {
       modal.classList.add('is-fallback');
       modal.setAttribute('open', '');
       modal.addEventListener('keydown', trapTab);
     }
+
+    if (kind === 'file') loadFile(src);
+    else if (kind === 'youtube' || kind === 'drive') loadEmbed(embed);
+    else if (kind === 'unsupported') fail(true);
+    else {
+      // No tutorial uploaded yet → honest "coming soon" panel, never a fake video.
+      if (empty) empty.hidden = false;
+      if (emptyBg) {
+        if (d.tutPoster) { emptyBg.src = d.tutPoster; emptyBg.hidden = false; }
+        else { emptyBg.removeAttribute('src'); emptyBg.hidden = true; }
+      }
+      current = { kind: '', src: '', embed: '', link: '' };
+    }
+
     closeBtn?.focus({ preventScroll: true });
   };
 
-  const close = () => {
-    if (supportsDialog) {
-      if (modal.open) modal.close();
-    } else {
-      release();
-    }
-  };
-
   const release = () => {
-    video.pause();
-    video.removeAttribute('src');
-    video.removeAttribute('poster');
-    try { video.load(); } catch { /* nothing attached */ }
-    attachedSrc = '';
+    clearTimer();
+    current = null;
+    detachVideo();
+    detachFrame();
+    hideLoading();
+    if (errorBox) errorBox.hidden = true;
+    if (empty) empty.hidden = true;
+    if (emptyBg) { emptyBg.removeAttribute('src'); emptyBg.hidden = true; }
     document.body.classList.remove('tut-lock');
-    if (!supportsDialog) {
+    if (fallbackMode) {
       modal.classList.remove('is-fallback');
       modal.removeAttribute('open');
       modal.removeEventListener('keydown', trapTab);
@@ -121,10 +227,38 @@ function init() {
     lastFocus = null;
   };
 
+  const close = () => {
+    if (!fallbackMode && modal.open) {
+      try { modal.close(); } catch { release(); }
+    } else if (fallbackMode) {
+      release();
+    }
+  };
+
+  const retry = () => {
+    if (!current || !isOpen()) return;
+    if (errorBox) errorBox.hidden = true;
+    if (openLink) openLink.hidden = true;
+    openLink?.removeAttribute('href');
+    if (metaEl) metaEl.hidden = false;
+    if (current.kind === 'file') {
+      if (video) video.hidden = false;
+      loadFile(current.src);
+    } else if (current.kind === 'youtube' || current.kind === 'drive') {
+      if (frame) {
+        frame.hidden = false;
+        frame.src = 'about:blank';
+        requestAnimationFrame(() => { if (current && isOpen()) loadEmbed(current.embed); });
+      }
+    } else {
+      fail(true);
+    }
+  };
+
   // Fallback-only focus trap (native <dialog> already traps focus).
   const trapTab = (e) => {
     if (e.key !== 'Tab') return;
-    const items = [...modal.querySelectorAll('button, [href], video, [tabindex]:not([tabindex="-1"])')]
+    const items = [...modal.querySelectorAll('button, [href], iframe, video, [tabindex]:not([tabindex="-1"])')]
       .filter((el) => !el.hidden && el.offsetParent !== null);
     if (!items.length) return;
     const first = items[0];
@@ -132,6 +266,29 @@ function init() {
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   };
+
+  video?.addEventListener('loadedmetadata', () => {
+    if (current?.kind === 'file' && isOpen()) { clearTimer(); hideLoading(); }
+  });
+  video?.addEventListener('loadeddata', () => {
+    if (current?.kind === 'file' && isOpen()) { clearTimer(); hideLoading(); }
+  });
+  video?.addEventListener('error', () => {
+    if (current?.kind === 'file' && isOpen()) fail(false);
+  });
+  frame?.addEventListener('load', () => {
+    if (isOpen() && current && (current.kind === 'youtube' || current.kind === 'drive')) {
+      clearTimer();
+      hideLoading();
+    }
+  });
+
+  // A blocked embed/file (CSP, extension) should explain itself instead of staying black.
+  document.addEventListener('securitypolicyviolation', (e) => {
+    if (!isOpen()) return;
+    const directive = e.violatedDirective || e.effectiveDirective || '';
+    if (directive.startsWith('frame-src') || directive.startsWith('media-src')) fail(false);
+  });
 
   section.addEventListener('click', (e) => {
     const trigger = e.target.closest?.('[data-tut-open]');
@@ -142,6 +299,7 @@ function init() {
   });
 
   closeBtn?.addEventListener('click', close);
+  retryBtn?.addEventListener('click', retry);
   // <dialog> handles Esc itself; the fallback overlay needs this.
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && modal.classList.contains('is-fallback')) { e.preventDefault(); close(); }
@@ -151,9 +309,12 @@ function init() {
   modal.addEventListener('close', release);
   modal.addEventListener('cancel', (e) => {
     // Let the native close path run, then restore in the 'close' handler.
-    if (!supportsDialog) { e.preventDefault(); close(); }
+    if (fallbackMode) { e.preventDefault(); close(); }
   });
 
   // Safety net: if the visitor navigates back/forward with the player open.
-  window.addEventListener('pagehide', () => { video.pause(); });
+  window.addEventListener('pagehide', () => {
+    clearTimer();
+    try { video?.pause(); } catch { /* not playing */ }
+  });
 }

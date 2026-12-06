@@ -20,6 +20,31 @@
 [data-theme="light"] .mg-tut-card[data-platform="twitter"],
 [data-theme="light"] .mg-tut-shell[data-platform="twitter"] { --pf: #0f172a; --pf-2: #475569; }
 
+/* ---------- optional featured intro (only rendered when it has a real video) ---------- */
+.mg-tut-card.mg-tut-featured {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, .98fr) minmax(0, 1.02fr);
+  align-items: stretch;
+  gap: 8px;
+  padding: 12px;
+}
+.mg-tut-feat-cover { align-self: stretch; }
+.mg-tut-feat-body {
+  justify-content: center; gap: 10px;
+  padding: clamp(12px, 2vw, 26px) clamp(10px, 2vw, 24px);
+}
+.mg-tut-feattag {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--a2) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--a2) 38%, var(--border));
+  color: var(--a3); font-size: .66rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+}
+.mg-tut-feattag svg { width: 12px; height: 12px; }
+.mg-tut-feat-title { font-size: clamp(1.06rem, 1.8vw, 1.28rem); }
+.mg-tut-feat-body .mg-tut-cta { margin-block-start: 4px; max-width: 340px; }
+
 /* ---------- section shell ---------- */
 .mg-tutorials { position: relative; scroll-margin-top: 96px; }
 .mg-tutorials::before {
@@ -200,7 +225,7 @@
 }
 .mg-tut-noscript a { color: var(--a3); text-decoration: underline; }
 .mg-tut-cover:focus-visible, .mg-tut-cta:focus-visible, .mg-tut-close:focus-visible,
-.mg-tut-guide:focus-visible, .mg-tut-empty .btn:focus-visible {
+.mg-tut-guide:focus-visible, .mg-tut-empty .btn:focus-visible, .mg-tut-error .btn:focus-visible {
   outline: 2px solid var(--a3); outline-offset: 3px;
 }
 
@@ -298,6 +323,55 @@
 .mg-tut-empty b { font-family: var(--font-display); font-size: 1.16rem; letter-spacing: -.02em; color: #f4f7ff; }
 .mg-tut-empty p { margin: 0 0 6px; max-width: 46ch; color: #a9b7d8; font-size: .9rem; line-height: 1.6; }
 
+.mg-tut-frame {
+  display: block; width: 100%; aspect-ratio: 16 / 9; max-height: min(64vh, 560px);
+  border: 0; background: #000;
+}
+.mg-tut-frame[hidden] { display: none; }
+
+/* loading overlay: sits on top of the poster/video/iframe without changing the stage height */
+.mg-tut-loading {
+  position: absolute; inset: 0; z-index: 3;
+  display: grid; place-content: center; justify-items: center; gap: 12px;
+  padding: 20px; text-align: center;
+  background:
+    radial-gradient(ellipse 60% 70% at 50% 40%, color-mix(in srgb, var(--pf) 20%, transparent), transparent 72%),
+    rgba(3, 5, 13, .78);
+  color: #dbe6ff; font-size: .84rem; font-weight: 600;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.mg-tut-loading[hidden] { display: none; }
+.mg-tut-spinner {
+  width: 36px; height: 36px; border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, .16);
+  border-top-color: var(--pf-2, var(--a2));
+  box-shadow: 0 0 20px color-mix(in srgb, var(--pf) 35%, transparent);
+  animation: mgTutSpin .8s linear infinite;
+}
+@keyframes mgTutSpin { to { transform: rotate(360deg); } }
+
+/* error panel: replaces the stage content and always offers a way forward */
+.mg-tut-error {
+  display: grid; justify-items: center; gap: 10px; text-align: center;
+  width: 100%; padding: clamp(28px, 5vw, 52px) clamp(20px, 5vw, 44px);
+  background:
+    radial-gradient(ellipse 70% 90% at 50% 0%, color-mix(in srgb, var(--warn) 16%, transparent), transparent 70%),
+    linear-gradient(180deg, #0a0c18, #04060f);
+}
+.mg-tut-error[hidden] { display: none; }
+.mg-tut-error-icon {
+  width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center;
+  color: #ffd88a; background: rgba(255, 190, 90, .12);
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+}
+.mg-tut-error-icon svg { width: 24px; height: 24px; }
+.mg-tut-error b { font-family: var(--font-display); font-size: 1.08rem; letter-spacing: -.02em; color: #f4f7ff; }
+.mg-tut-error p { margin: 0; max-width: 48ch; color: #a9b7d8; font-size: .88rem; line-height: 1.6; }
+.mg-tut-error-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-block-start: 6px; }
+.mg-tut-error-actions .btn { display: inline-flex; align-items: center; gap: 7px; }
+.mg-tut-error-actions .btn svg { width: 15px; height: 15px; }
+.mg-tut-error-actions [hidden] { display: none; }
+
 .mg-tut-mfoot { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 20px; border-top: 1px solid var(--border); }
 .mg-tut-mfoot p { margin: 0; color: var(--text-2); font-size: .92rem; line-height: 1.6; }
 .mg-tut-mrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -323,6 +397,8 @@ body.tut-lock { overflow: hidden; }
 }
 @media (max-width: 860px) {
   .mg-tut-head { margin-bottom: 26px; }
+  .mg-tut-card.mg-tut-featured { grid-template-columns: 1fr; gap: 2px; }
+  .mg-tut-feat-body { padding: 10px 8px 8px; }
 }
 @media (max-width: 620px) {
   .mg-tut-grid { grid-template-columns: 1fr; gap: 14px; }
@@ -342,7 +418,7 @@ body.tut-lock { overflow: hidden; }
   .mg-tut-mfoot { padding: 14px 14px 16px; }
   .mg-tut-mfoot p { font-size: .88rem; }
   .mg-tut-meta { font-size: .72rem; }
-  .mg-tut-video { max-height: 46vh; }
+  .mg-tut-video, .mg-tut-frame { max-height: 46vh; }
 }
 @media (max-width: 400px) {
   .mg-tut-badge { font-size: .68rem; }
@@ -354,6 +430,7 @@ body.tut-lock { overflow: hidden; }
   .mg-tut-card, .mg-tut-shell, .mg-tut-pill-dot { animation: none; }
   .mg-tut-card:hover { transform: none; }
   .mg-tut-poster, .mg-tut-play, .mg-tut-cta, .mg-tut-cta svg { transition: none; }
+  .mg-tut-spinner { animation-duration: 2s; }
 }
 [data-motion="reduce"] .mg-tut-card,
 [data-motion="reduce"] .mg-tut-shell,
