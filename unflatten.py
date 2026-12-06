@@ -101,6 +101,7 @@ MANIFEST = {
  "instagram-tutorial.svg": "static/img/tutorials/instagram-tutorial.svg",
  "tiktok-tutorial.svg": "static/img/tutorials/tiktok-tutorial.svg",
  "twitter-tutorial.svg": "static/img/tutorials/twitter-tutorial.svg",
+ "intro-tutorial.svg": "static/img/tutorials/intro-tutorial.svg",
  "TUTORIALS-VIDEO-README.md": "static/video/tutorials/README.md"
 }
 
@@ -164,6 +165,7 @@ for f in sorted(os.listdir(".")):
 #     so a re-uploaded walkthrough replaces the old one without editing a single line of code.
 TUTORIAL_MEDIA = {
     ".mp4": "static/video/tutorials/", ".webm": "static/video/tutorials/", ".m4v": "static/video/tutorials/",
+    ".ogv": "static/video/tutorials/", ".ogg": "static/video/tutorials/", ".mov": "static/video/tutorials/",
     ".vtt": "static/video/tutorials/", ".svg": "static/img/tutorials/", ".png": "static/img/tutorials/",
     ".jpg": "static/img/tutorials/", ".jpeg": "static/img/tutorials/", ".webp": "static/img/tutorials/",
     ".avif": "static/img/tutorials/",

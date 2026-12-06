@@ -41,8 +41,13 @@ def test_content_file_covers_the_four_requested_platforms():
         assert card["title"]["en"] and card["title"]["bn"]
         assert card["description"]["en"] and card["description"]["bn"]
         assert card["poster"] and card["poster_alt"]
-    # No tutorial has been recorded yet: the shipped config must not point at a made-up video.
-    assert all(card["video"] == "" for card in data["cards"])
+    # Real tutorials may be added at any time; a made-up/placeholder URL must never ship.
+    for card in data["cards"]:
+        video = str(card.get("video") or "")
+        assert not re.search(r"(example\.(com|org|net)|placeholder|dummy|todo|your[-_]?video)", video, re.I), video
+    featured = data.get("featured") or {}
+    assert not re.search(r"(example\.(com|org|net)|placeholder|dummy|todo|your[-_]?video)",
+                         str(featured.get("video") or ""), re.I)
 
 
 def test_section_is_above_the_footer_on_every_public_page(client):
@@ -167,3 +172,139 @@ def test_broken_or_missing_content_never_breaks_a_page(client, tmp_path, monkeyp
     monkeypatch.setattr(settings, "tutorials_file", tmp_path / "does-not-exist.json")
     assert client.get("/app").status_code == 200
     assert 'id="tutorials"' not in client.get("/app").text
+
+
+# --------------------------------------------------------------------------- video sources
+# A configured video can be a YouTube link, a Drive share link, a direct media file or something
+# we cannot embed. The server classifies it once so the browser never has to guess (and so a polite
+# error can replace a silent black box).
+
+@pytest.mark.parametrize("url,kind", [
+    ("", ""),
+    ("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL123", "youtube"),
+    ("https://youtu.be/dQw4w9WgXcQ?t=42", "youtube"),
+    ("https://m.youtube.com/watch?v=dQw4w9WgXcQ", "youtube"),
+    ("https://www.youtube.com/shorts/dQw4w9WgXcQ", "youtube"),
+    ("https://www.youtube.com/live/dQw4w9WgXcQ", "youtube"),
+    ("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", "youtube"),
+    ("https://www.youtube.com/watch?v=too-short", "unsupported"),
+    ("https://cdn.example.com/walkthrough.mp4?token=abc", "file"),
+    ("https://cdn.example.com/walkthrough.WEBM", "file"),
+    ("/static/video/tutorials/facebook-tutorial.mp4", "file"),
+    ("https://cdn.example.com/play?format=mp4", "file"),
+    ("https://drive.google.com/file/d/1AbC_dEfGhIjKlMnOpQrStUvWxYz/view?usp=sharing", "drive"),
+    ("https://drive.google.com/open?id=1AbC_dEfGhIjKlMnOpQrStUvWxYz", "drive"),
+    ("https://example.com/a-page", "unsupported"),
+])
+def test_video_source_classification(url, kind):
+    from app.pages import _video_source
+    source = _video_source(url)
+    assert source["kind"] == kind
+    if kind == "youtube":
+        assert source["embed"].startswith("https://www.youtube-nocookie.com/embed/")
+        assert "autoplay=1" not in source["embed"] and "autoplay=0" not in source["embed"]
+        assert source["link"].startswith("https://www.youtube.com/watch?v=")
+    elif kind == "drive":
+        assert source["embed"].startswith("https://drive.google.com/file/d/")
+        assert source["embed"].endswith("/preview")
+    elif kind == "file":
+        assert source["src"] == url and source["embed"] == ""
+    elif kind == "unsupported":
+        assert source["link"] == url and source["src"] == "" and source["embed"] == ""
+
+
+def test_youtube_and_mp4_sources_render_the_right_player(client, tmp_path, monkeypatch):
+    config = {"enabled": True, "title": "Tutorials", "cards": [
+        {"platform": "facebook", "title": "Facebook walkthrough",
+         "video": "https://youtu.be/dQw4w9WgXcQ"},
+        {"platform": "instagram", "title": "Instagram walkthrough",
+         "video": "https://cdn.example.com/instagram.mp4?token=abc"},
+        {"platform": "tiktok", "title": "TikTok walkthrough", "video": ""},
+        {"platform": "twitter", "title": "X walkthrough",
+         "video": "https://drive.google.com/file/d/1AbC_dEfGhIjKlMnOpQrStUvWxYz/view"},
+    ]}
+    path = tmp_path / "tutorials.json"
+    path.write_text(json.dumps(config), encoding="utf-8")
+    monkeypatch.setattr(settings, "tutorials_file", path)
+
+    import html as html_lib
+    section = html_lib.unescape(_section(client.get("/app").text))
+    assert 'data-tut-kind="youtube"' in section
+    assert 'data-tut-embed="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&modestbranding=1&playsinline=1"' in section
+    assert 'data-tut-kind="file"' in section
+    assert 'data-tut-src="https://cdn.example.com/instagram.mp4?token=abc"' in section
+    assert 'data-tut-kind="drive"' in section
+    assert 'data-tut-embed="https://drive.google.com/file/d/1AbC_dEfGhIjKlMnOpQrStUvWxYz/preview"' in section
+    # the empty card keeps the honest coming-soon state and has no player source
+    assert section.count('data-tut-kind=""') == 1
+    assert '<span class="mg-tut-soon">' in section
+    # nothing is attached to the <video> up front, and nothing autoplays
+    tag = re.search(r'<video id="tutVideo"[^>]*>', section).group(0)
+    assert " src=" not in tag and "autoplay" not in tag
+
+
+def test_unsupported_links_are_marked_for_the_error_panel(client, tmp_path, monkeypatch):
+    config = {"enabled": True, "title": "Tutorials", "cards": [
+        {"platform": "twitter", "title": "X walkthrough", "video": "https://example.com/not-a-video"}]}
+    path = tmp_path / "tutorials.json"
+    path.write_text(json.dumps(config), encoding="utf-8")
+    monkeypatch.setattr(settings, "tutorials_file", path)
+    section = _section(client.get("/app").text)
+    assert 'data-tut-kind="unsupported"' in section
+    assert 'data-tut-link="https://example.com/not-a-video"' in section
+    assert 'class="mg-tut-soon"' not in section
+
+
+def _featured_config(video: str) -> dict:
+    return {"enabled": True, "title": "Tutorials", "featured": {
+        "id": "intro", "platform": "other", "name": "Quick start",
+        "title": "MediaGrab in 60 seconds", "description": "One minute.",
+        "poster": "intro-tutorial.svg", "video": video,
+    }, "cards": [{"platform": "facebook", "title": "Facebook walkthrough", "video": ""}]}
+
+
+def test_featured_intro_appears_only_once_it_has_a_video(client, tmp_path, monkeypatch):
+    path = tmp_path / "tutorials.json"
+    monkeypatch.setattr(settings, "tutorials_file", path)
+
+    path.write_text(json.dumps(_featured_config("")), encoding="utf-8")
+    section = _section(client.get("/app").text)
+    assert 'data-tut-id="intro"' not in section
+    assert "mg-tut-featured" not in section
+
+    path.write_text(json.dumps(_featured_config("https://youtu.be/dQw4w9WgXcQ")), encoding="utf-8")
+    section = _section(client.get("/app").text)
+    assert 'class="mg-tut-card mg-tut-featured"' in section
+    assert 'data-tut-id="intro"' in section
+    assert 'data-tut-kind="youtube"' in section
+    assert section.index('data-tut-id="intro"') < section.index('data-tut-id="facebook"')
+    assert "Start here" in section
+
+
+def test_player_ships_loading_and_error_controls(client):
+    html = client.get("/app").text
+    assert 'id="tutLoading"' in html and 'class="mg-tut-spinner"' in html
+    assert 'id="tutError"' in html and 'role="alert"' in html
+    assert 'data-tut-retry' in html and 'id="tutOpen"' in html
+    assert 'id="tutFrame"' in html and "allowfullscreen" in html
+    assert "youtube-nocookie" not in html  # no third-party frame exists until a card is opened
+
+
+def test_client_never_autoplays_and_releases_embeds():
+    js = (settings.static_dir / "js" / "tutorials.js").read_text(encoding="utf-8")
+    assert "video.play(" not in js and "frame.play(" not in js
+    assert "frame.src = 'about:blank'" in js
+    assert "data-label-unsupported-title" in (settings.templates_dir / "_tutorials.html").read_text(encoding="utf-8")
+
+
+def test_csp_allows_the_supported_tutorial_players(client):
+    csp = client.get("/app").headers["content-security-policy"]
+    assert "media-src 'self' blob: https:" in csp
+    assert "img-src 'self' data: blob: https:" in csp
+    assert "https://www.youtube-nocookie.com" in csp
+    assert "https://drive.google.com" in csp
+    assert "frame-src" in csp
+
+
+def test_shipped_intro_cover_exists():
+    assert (settings.static_dir / "img" / "tutorials" / "intro-tutorial.svg").is_file()

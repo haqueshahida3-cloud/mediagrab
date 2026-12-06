@@ -5,7 +5,7 @@ import json
 import re
 import time
 from datetime import datetime, timezone
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote, urlsplit
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
@@ -169,8 +169,16 @@ TUTORIAL_PLATFORMS = {"youtube", "facebook", "instagram", "twitter", "tiktok", "
                       "snapchat", "bilibili", "other"}
 # Shell/no-content pages where a "watch the tutorial" section would only get in the way.
 TUTORIALS_HIDDEN_PAGES = {"admin", "offline", "404"}
-# Tutorial media is deliberately local: the site's CSP allows media-src/img-src 'self' only.
 _REMOTE = ("http://", "https://", "//")
+TUTORIAL_VIDEO_EXTENSIONS = (".mp4", ".webm", ".ogv", ".ogg", ".m4v", ".mov")
+TUTORIAL_YOUTUBE_HOSTS = {
+    "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
+    "youtube-nocookie.com", "www.youtube-nocookie.com", "youtu.be", "www.youtu.be",
+}
+TUTORIAL_DRIVE_HOSTS = {"drive.google.com", "docs.google.com"}
+YOUTUBE_EMBED = "https://www.youtube-nocookie.com/embed/{video_id}?rel=0&modestbranding=1&playsinline=1"
+YOUTUBE_WATCH = "https://www.youtube.com/watch?v={video_id}"
+DRIVE_EMBED = "https://drive.google.com/file/d/{file_id}/preview"
 
 
 def _txt(value, lang: str) -> str:
@@ -194,6 +202,108 @@ def _asset_url(value, base: str) -> str:
     return base + quote(url.lstrip("./"))
 
 
+def _youtube_video_id(url: str) -> str:
+    """The 11-character video id from any common YouTube link (watch, youtu.be, shorts, embed, live)."""
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+    except ValueError:  # a malformed URL must never break a page render
+        return ""
+    if host not in TUTORIAL_YOUTUBE_HOSTS:
+        return ""
+    if host in ("youtu.be", "www.youtu.be"):
+        candidate = parts.path.strip("/").split("/")[0]
+    elif parts.path.rstrip("/") in ("/watch", "/watch_popup"):
+        candidate = (parse_qs(parts.query).get("v") or [""])[0]
+    else:
+        match = re.match(r"^/(?:embed|shorts|live|v)/([^/?#]+)", parts.path)
+        candidate = match.group(1) if match else ""
+    return candidate if re.fullmatch(r"[A-Za-z0-9_-]{11}", candidate or "") else ""
+
+
+def _drive_file_id(url: str) -> str:
+    """The file id from a Drive/Docs share link (/file/d/<id>/view, /open?id=<id>)."""
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        return ""
+    if host not in TUTORIAL_DRIVE_HOSTS:
+        return ""
+    match = re.search(r"/file/d/([A-Za-z0-9_-]{10,})", parts.path)
+    if match:
+        return match.group(1)
+    if parts.path.rstrip("/") in ("/open", "/uc", "/preview"):
+        candidate = (parse_qs(parts.query).get("id") or [""])[0]
+        return candidate if re.fullmatch(r"[A-Za-z0-9_-]{10,}", candidate or "") else ""
+    return ""
+
+
+def _video_source(url: str) -> dict:
+    """Decide how a configured video can be played.
+
+    kind: "" (nothing configured) | "file" | "youtube" | "drive" | "unsupported".
+    src is the URL for the native <video>; embed is the URL for the <iframe>. Anything we cannot
+    play inline keeps its link so the player can offer “Open in a new tab” instead of failing silently.
+    """
+    link = str(url or "").strip()
+    if not link:
+        return {"kind": "", "src": "", "embed": "", "link": ""}
+    if link.startswith("//"):
+        link = "https:" + link
+    if link.startswith(("http://", "https://")):
+        video_id = _youtube_video_id(link)
+        if video_id:
+            return {"kind": "youtube", "src": "", "embed": YOUTUBE_EMBED.format(video_id=video_id),
+                    "link": YOUTUBE_WATCH.format(video_id=video_id)}
+        file_id = _drive_file_id(link)
+        if file_id:
+            return {"kind": "drive", "src": "", "embed": DRIVE_EMBED.format(file_id=file_id), "link": link}
+        try:
+            parts = urlsplit(link)
+            path = parts.path.lower()
+            query = parse_qs(parts.query)
+        except ValueError:
+            return {"kind": "unsupported", "src": "", "embed": "", "link": link}
+        direct = path.endswith(TUTORIAL_VIDEO_EXTENSIONS) or (query.get("format") or [""])[0].lower() in {
+            "mp4", "webm", "ogg", "ogv", "m4v", "mov"}
+        if direct:
+            return {"kind": "file", "src": link, "embed": "", "link": link}
+        return {"kind": "unsupported", "src": "", "embed": "", "link": link}
+    # A bare filename or a root-relative path is served by MediaGrab itself.
+    return {"kind": "file", "src": link, "embed": "", "link": link}
+
+
+def _tutorial_card(item, lang: str, *, default_platform: str = "other", require_video: bool = False):
+    """Validate/localize one card (or the optional featured intro) from the JSON."""
+    if not isinstance(item, dict):
+        return None
+    platform = str(item.get("platform") or default_platform).strip().lower()
+    title = _txt(item.get("title"), lang)
+    if platform not in TUTORIAL_PLATFORMS or not title:
+        return None
+    video = _asset_url(item.get("video"), TUTORIAL_VIDEO_BASE)
+    if require_video and not video:
+        return None
+    source = _video_source(video)
+    cid = re.sub(r"[^a-z0-9-]+", "-", str(item.get("id") or platform).strip().lower()).strip("-")
+    return {
+        "id": cid or platform,
+        "platform": platform,
+        "name": _txt(item.get("name"), lang) or platform.title(),
+        "title": title,
+        "description": _txt(item.get("description"), lang),
+        "poster": _asset_url(item.get("poster"), TUTORIAL_POSTER_BASE),
+        "poster_alt": _txt(item.get("poster_alt"), lang) or title,
+        "video": video,
+        "src": source["src"],
+        "embed": source["embed"],
+        "link": source["link"],
+        "kind": source["kind"],
+        "duration": str(item.get("duration") or "").strip()[:12],
+    }
+
+
 def _tutorial_data(lang: str) -> dict:
     """Load, validate and localize the tutorial config. A missing or broken file just hides the section."""
     try:
@@ -203,26 +313,7 @@ def _tutorial_data(lang: str) -> dict:
     if not isinstance(raw, dict) or raw.get("enabled", True) is False:
         return {"enabled": False, "cards": []}
 
-    cards = []
-    for item in raw.get("cards") or []:
-        if not isinstance(item, dict):
-            continue
-        platform = str(item.get("platform") or "").strip().lower()
-        title = _txt(item.get("title"), lang)
-        if platform not in TUTORIAL_PLATFORMS or not title:
-            continue
-        cid = re.sub(r"[^a-z0-9-]+", "-", str(item.get("id") or platform).strip().lower()).strip("-")
-        cards.append({
-            "id": cid or platform,
-            "platform": platform,
-            "name": _txt(item.get("name"), lang) or platform.title(),
-            "title": title,
-            "description": _txt(item.get("description"), lang),
-            "poster": _asset_url(item.get("poster"), TUTORIAL_POSTER_BASE),
-            "poster_alt": _txt(item.get("poster_alt"), lang) or title,
-            "video": _asset_url(item.get("video"), TUTORIAL_VIDEO_BASE),
-            "duration": str(item.get("duration") or "").strip()[:12],
-        })
+    cards = [card for item in (raw.get("cards") or []) if (card := _tutorial_card(item, lang))]
 
     labels = raw.get("labels") if isinstance(raw.get("labels"), dict) else {}
     return {
@@ -230,6 +321,9 @@ def _tutorial_data(lang: str) -> dict:
         "eyebrow": _txt(raw.get("eyebrow"), lang),
         "title": _txt(raw.get("title"), lang),
         "intro": _txt(raw.get("intro"), lang),
+        # The intro/quick-start walkthrough is optional: it only appears once it has a real video,
+        # so adding it can never create another "coming soon" button.
+        "featured": _tutorial_card(raw.get("featured"), lang, require_video=True),
         "labels": {k: _txt(v, lang) for k, v in labels.items() if _txt(v, lang)},
         "cards": cards,
     }

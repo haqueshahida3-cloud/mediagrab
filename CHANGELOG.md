@@ -1,5 +1,40 @@
 # Changelog
 
+## 4.4.0 — 2026-12-05
+
+The tutorial buttons now play **real YouTube, Drive or MP4 videos** — with a loading state and a
+useful error panel instead of a silent black box — and an optional wide intro ("quick start")
+walkthrough can sit above the four platform cards.
+
+### Fixed
+- A tutorial configured with a YouTube link now opens in a privacy-enhanced
+  `youtube-nocookie.com` iframe instead of being handed to a native `<video>` (which could never
+  play a web page and failed silently). Same for Google Drive share links, which open in Drive's
+  preview player.
+- Direct MP4/WebM/OGG/M4V/MOV URLs — self-hosted or on any HTTPS host — now play in the native
+  player; `pages.py` classifies each source at render time (YouTube / Drive / file / unsupported)
+  rather than trusting the extension.
+- If a video 404s, is blocked by the CSP, or is not a playable source, the modal shows an explicit
+  error with **Try again** and **Open in a new tab**; the loading spinner can no longer spin forever.
+- Closing the player also clears the iframe (`about:blank`), so a YouTube/Drive video stops and
+  stops talking to the network immediately, exactly like the native file player.
+
+### Added
+- `featured` in `content/tutorials.json` — an optional full-width intro card. It is only rendered
+  when it has a real video, so it can never add another dead "coming soon" button.
+- Localized labels for loading, error, unsupported source, retry, open-in-new-tab and the featured
+  tag (English + Bengali).
+- `intro-tutorial.svg` cover, plus `.mov`/`.ogg`/`.ogv` in the flat-upload media mover.
+- Tests for the URL classifier, YouTube/Drive/MP4 rendering, the featured card and the relaxed CSP.
+
+### Changed
+- CSP: `media-src 'self' blob: https:`, `img-src 'self' data: blob: https:`, and `frame-src` for
+  `youtube-nocookie.com`, `youtube.com`, `drive.google.com` and `docs.google.com`. Playback remains
+  click-to-play: no autoplay attribute, and no player source is attached until the modal opens.
+- `docs/tutorials.md` and `TUTORIALS-VIDEO-README.md` document every accepted source and the exact
+  JSON to paste.
+
+
 ## 4.3.0 — 2026-12-05
 
 Chrome and Firefox extensions, with a page that explains how to load them.

@@ -1,8 +1,9 @@
 {# ─────────────────────────────────────────────────────────────────────────────
    How to Download — Video Tutorials
    Content-driven: every card comes from content/tutorials.json (see docs/tutorials.md).
-   Included by base.html directly above the footer. Videos never autoplay: the
-   <video> src is only attached when a visitor opens the modal (tutorials.js).
+   Included by base.html directly above the footer. Videos never autoplay: no player
+   (native <video> or YouTube/Drive <iframe>) is attached until a visitor opens the modal.
+   Supported sources: YouTube links, Google Drive share links and direct MP4/WebM files.
    ───────────────────────────────────────────────────────────────────────────── #}
 {% if show_tutorials and tutorials and tutorials.enabled and tutorials.cards %}
 {% set L = tutorials.labels or {} %}
@@ -15,6 +16,23 @@
 {% set empty_title = L.get("emptyTitle") or ("টিউটোরিয়াল ভিডিও শীঘ্রই আসছে" if bn else "Tutorial video coming soon") %}
 {% set empty_text = L.get("emptyText") or ("এই টিউটোরিয়ালটি এখন তৈরি হচ্ছে। ভিডিও আসার আগে নিচের ৩ ধাপের গাইডটি একই পদ্ধতি দেখায়।" if bn else "This walkthrough is being recorded. Until it is live, the three-step guide below covers the same flow.") %}
 {% set hint = L.get("hint") or ("শুরু করতে Play চাপুন। কোনো টিউটোরিয়াল নিজে থেকে চালু হয় না।" if bn else "Press play to start. Tutorials never autoplay.") %}
+{% set loading_label = L.get("loading") or ("ভিডিও লোড হচ্ছে…" if bn else "Loading video…") %}
+{% set error_title = L.get("errorTitle") or ("ভিডিওটি লোড হয়নি" if bn else "This video couldn’t load") %}
+{% set error_text = L.get("errorText") or ("আপনার ইন্টারনেট বা ভিডিওর লিংক দেখে আবার চেষ্টা করুন।" if bn else "Check your connection or the video link, then try again.") %}
+{% set unsupported_title = L.get("unsupportedTitle") or ("এই ভিডিওটি এখানে চালানো যায় না" if bn else "This video can’t play here") %}
+{% set unsupported_text = L.get("unsupportedText") or ("এই প্লেয়ারে YouTube লিংক, Google Drive লিংক বা সরাসরি MP4/WebM ফাইল চলে। লিংকটি নতুন ট্যাবে খুলুন।" if bn else "This player supports YouTube links, Google Drive links and direct MP4/WebM files. Open the link in a new tab instead.") %}
+{% set retry_label = L.get("retry") or ("আবার চেষ্টা করুন" if bn else "Try again") %}
+{% set open_label = L.get("openTab") or ("নতুন ট্যাবে খুলুন" if bn else "Open in a new tab") %}
+{% set featured_tag = L.get("featuredTag") or ("এখান থেকে শুরু করুন" if bn else "Start here") %}
+{% set poster_alt_fallback = "টিউটোরিয়াল ভিডিও" if bn else "Tutorial video" %}
+
+{% macro card_data(card) -%}
+data-tut-id="{{ card.id }}" data-tut-title="{{ card.title }}" data-tut-name="{{ card.name }}"
+data-tut-platform="{{ card.platform }}" data-tut-desc="{{ card.description }}"
+data-tut-poster="{{ card.poster }}" data-tut-video="{{ card.video }}" data-tut-src="{{ card.src }}"
+data-tut-embed="{{ card.embed }}" data-tut-link="{{ card.link }}" data-tut-kind="{{ card.kind }}"
+data-tut-duration="{{ card.duration }}"
+{%- endmacro %}
 
 <section class="container section mg-tutorials" id="tutorials" aria-labelledby="tutorialsTitle">
   <div class="section-head mg-tut-head">
@@ -25,16 +43,36 @@
   </div>
 
   <div class="mg-tut-grid">
+    {% if tutorials.featured %}
+    {% set f = tutorials.featured %}
+    <article class="mg-tut-card mg-tut-featured" data-platform="{{ f.platform }}" style="--rd: 0ms" {{ card_data(f) }}>
+      <button class="mg-tut-cover mg-tut-feat-cover" type="button" data-tut-open aria-haspopup="dialog"
+              aria-label="{{ watch_label ~ ': ' ~ f.title }}">
+        {% if f.poster %}
+        <img class="mg-tut-poster" src="{{ f.poster }}" alt="{{ f.poster_alt }}"
+             width="1280" height="720" loading="lazy" decoding="async">
+        {% endif %}
+        <span class="mg-tut-shade" aria-hidden="true"></span>
+        <span class="mg-tut-badge">
+          <span class="mg-tut-badge-ic" aria-hidden="true"><i data-brand="{{ f.platform }}"></i></span>
+          <b>{{ f.name }}</b>
+        </span>
+        <span class="mg-tut-play" aria-hidden="true"><i data-icon="play"></i></span>
+        {% if f.duration %}<span class="mg-tut-dur">{{ f.duration }}</span>{% endif %}
+      </button>
+      <div class="mg-tut-body mg-tut-feat-body">
+        <span class="mg-tut-feattag"><i data-icon="spark" aria-hidden="true"></i>{{ featured_tag }}</span>
+        <h3 class="mg-tut-title mg-tut-feat-title">{{ f.title }}</h3>
+        {% if f.description %}<p class="mg-tut-desc">{{ f.description }}</p>{% endif %}
+        <button class="mg-tut-cta" type="button" data-tut-open aria-haspopup="dialog">
+          <span>{{ watch_label }}</span><i data-icon="arrow-right"></i>
+        </button>
+      </div>
+    </article>
+    {% endif %}
+
     {% for card in tutorials.cards %}
-    <article class="mg-tut-card" data-platform="{{ card.platform }}" style="--rd: {{ loop.index0 * 70 }}ms"
-             data-tut-id="{{ card.id }}"
-             data-tut-title="{{ card.title }}"
-             data-tut-name="{{ card.name }}"
-             data-tut-platform="{{ card.platform }}"
-             data-tut-desc="{{ card.description }}"
-             data-tut-poster="{{ card.poster }}"
-             data-tut-video="{{ card.video }}"
-             data-tut-duration="{{ card.duration }}">
+    <article class="mg-tut-card" data-platform="{{ card.platform }}" style="--rd: {{ loop.index0 * 70 }}ms" {{ card_data(card) }}>
       <button class="mg-tut-cover" type="button" data-tut-open{% if not card.video %} data-soon="1"{% endif %}
               aria-label="{{ (watch_label ~ ': ' ~ card.title) if card.video else (soon_label ~ ': ' ~ card.title) }}"
               aria-haspopup="dialog">
@@ -68,7 +106,10 @@
   </noscript>
 </section>
 
-<dialog class="mg-tut-modal" id="tutorialsModal" aria-labelledby="tutModalTitle" aria-describedby="tutModalDesc">
+<dialog class="mg-tut-modal" id="tutorialsModal" aria-labelledby="tutModalTitle" aria-describedby="tutModalDesc"
+        data-label-loading="{{ loading_label }}"
+        data-label-error-title="{{ error_title }}" data-label-error-text="{{ error_text }}"
+        data-label-unsupported-title="{{ unsupported_title }}" data-label-unsupported-text="{{ unsupported_text }}">
   <div class="mg-tut-shell" data-platform="facebook">
     <header class="mg-tut-mhead">
       <span class="mg-tut-brand-ic" id="tutModalBrand" aria-hidden="true"><i data-brand="facebook"></i></span>
@@ -80,10 +121,29 @@
     </header>
 
     <div class="mg-tut-stage">
-      <video id="tutVideo" class="mg-tut-video" controls playsinline preload="none" hidden
-             aria-label="{{ 'টিউটোরিয়াল ভিডিও' if bn else 'Tutorial video' }}">
+      <video id="tutVideo" class="mg-tut-video" controls playsinline webkit-playsinline preload="none" hidden
+             aria-label="{{ poster_alt_fallback }}">
         {{ "আপনার ব্রাউজার এই ভিডিওটি চালাতে পারে না।" if bn else "Your browser can't play this video." }}
       </video>
+      <iframe id="tutFrame" class="mg-tut-frame" title="{{ poster_alt_fallback }}" hidden
+              allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+              allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+
+      <div class="mg-tut-loading" id="tutLoading" role="status" aria-live="polite" hidden>
+        <span class="mg-tut-spinner" aria-hidden="true"></span>
+        <span>{{ loading_label }}</span>
+      </div>
+
+      <div class="mg-tut-error" id="tutError" role="alert" hidden>
+        <span class="mg-tut-error-icon" aria-hidden="true"><i data-icon="alert"></i></span>
+        <b id="tutErrorTitle">{{ error_title }}</b>
+        <p id="tutErrorText">{{ error_text }}</p>
+        <div class="mg-tut-error-actions">
+          <button class="btn btn-ghost btn-sm" type="button" data-tut-retry><i data-icon="refresh"></i><span>{{ retry_label }}</span></button>
+          <a class="btn btn-primary btn-sm" id="tutOpen" href="#" target="_blank" rel="noopener noreferrer" hidden><i data-icon="external"></i><span>{{ open_label }}</span></a>
+        </div>
+      </div>
+
       <div class="mg-tut-empty" id="tutEmpty" hidden>
         <img class="mg-tut-empty-bg" id="tutEmptyBg" alt="" aria-hidden="true" decoding="async" hidden>
         <span class="mg-tut-empty-icon" aria-hidden="true"><i data-icon="film"></i></span>

@@ -35,8 +35,10 @@ def csp(https: bool) -> str:
         "default-src 'self'",
         src("script-src", "script-src 'self'"),
         "style-src 'self' 'unsafe-inline'",
-        src("img-src", "img-src 'self' data: blob:"),
-        "media-src 'self' blob:",
+        src("img-src", "img-src 'self' data: blob: https:"),
+        # Tutorials may be self-hosted files or a direct HTTPS MP4/WebM. Playback is still
+        # user-initiated: the source is attached only when the player dialog opens.
+        "media-src 'self' blob: https:",
         "font-src 'self' data:",
         src("connect-src", "connect-src 'self'"),
         "worker-src 'self' blob:",
@@ -44,7 +46,11 @@ def csp(https: bool) -> str:
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
-        *([src("frame-src", "frame-src")] if extra.get("frame-src") else []),
+        # YouTube's privacy-enhanced player and Google Drive previews (for tutorial videos),
+        # plus whatever an enabled bot-protection provider needs.
+        "frame-src " + " ".join(["'self'", "https://www.youtube-nocookie.com", "https://www.youtube.com",
+                                 "https://drive.google.com", "https://docs.google.com",
+                                 *extra.get("frame-src", [])]),
         f"frame-ancestors {'*' if settings.allow_framing else chr(39) + 'self' + chr(39)}",
     ]
     if https:

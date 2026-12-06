@@ -1,7 +1,6 @@
 {
-  "version": 1,
+  "version": 2,
   "enabled": true,
-
   "eyebrow": {
     "en": "Video tutorials",
     "bn": "ভিডিও টিউটোরিয়াল"
@@ -11,16 +10,53 @@
     "bn": "কীভাবে ডাউনলোড করবেন – ভিডিও টিউটোরিয়াল"
   },
   "intro": {
-    "en": "Four short, no-nonsense walkthroughs. Watch exactly how to save a video, Reel, photo post or carousel from each platform — in the real quality MediaGrab picks, with no watermark.",
-    "bn": "চারটি ছোট ও সহজ ভিডিও গাইড। দেখে নিন প্রতিটি প্ল্যাটফর্ম থেকে ভিডিও, রিল, ফটো পোস্ট বা ক্যারোসেল কীভাবে সেভ করবেন — MediaGrab যে আসল কোয়ালিটি দেয়, ওয়াটারমার্ক ছাড়াই।"
+    "en": "Short, no-nonsense walkthroughs. Watch exactly how to save a video, Reel, photo post or carousel from each platform — in the real quality MediaGrab picks, with no watermark.",
+    "bn": "সংক্ষিপ্ত ও সহজ ভিডিও গাইড। দেখে নিন প্রতিটি প্ল্যাটফর্ম থেকে ভিডিও, রিল, ফটো পোস্ট বা ক্যারোসেল কীভাবে সেভ করবেন — MediaGrab যে আসল কোয়ালিটি দেয়, ওয়াটারমার্ক ছাড়াই।"
   },
-
+  "featured": {
+    "id": "intro",
+    "platform": "other",
+    "name": {
+      "en": "Quick start",
+      "bn": "কুইক স্টার্ট"
+    },
+    "title": {
+      "en": "MediaGrab in 60 seconds",
+      "bn": "৬০ সেকেন্ডে MediaGrab"
+    },
+    "description": {
+      "en": "A one-minute tour: paste a link, pick the quality, and save the video, Reel, photo or carousel — no app, no sign-up.",
+      "bn": "এক মিনিটের ট্যুর: লিংক পেস্ট করুন, কোয়ালিটি বেছে নিন, আর ভিডিও, রিল, ছবি বা ক্যারোসেল সেভ করুন — অ্যাপ বা সাইন-আপ ছাড়াই।"
+    },
+    "poster": "intro-tutorial.svg",
+    "poster_alt": {
+      "en": "MediaGrab quick-start video thumbnail",
+      "bn": "MediaGrab কুইক-স্টার্ট ভিডিওর থাম্বনেইল"
+    },
+    "video": "",
+    "duration": ""
+  },
   "labels": {
-    "watch": { "en": "Watch Tutorial", "bn": "টিউটোরিয়াল দেখুন" },
-    "soon": { "en": "Coming soon", "bn": "শীঘ্রই আসছে" },
-    "close": { "en": "Close tutorial", "bn": "টিউটোরিয়াল বন্ধ করুন" },
-    "guide": { "en": "Read the 3-step guide", "bn": "৩ ধাপের গাইড দেখুন" },
-    "emptyTitle": { "en": "Tutorial video coming soon", "bn": "টিউটোরিয়াল ভিডিও শীঘ্রই আসছে" },
+    "watch": {
+      "en": "Watch Tutorial",
+      "bn": "টিউটোরিয়াল দেখুন"
+    },
+    "soon": {
+      "en": "Coming soon",
+      "bn": "শীঘ্রই আসছে"
+    },
+    "close": {
+      "en": "Close tutorial",
+      "bn": "টিউটোরিয়াল বন্ধ করুন"
+    },
+    "guide": {
+      "en": "Read the 3-step guide",
+      "bn": "৩ ধাপের গাইড দেখুন"
+    },
+    "emptyTitle": {
+      "en": "Tutorial video coming soon",
+      "bn": "টিউটোরিয়াল ভিডিও শীঘ্রই আসছে"
+    },
     "emptyText": {
       "en": "This walkthrough is being recorded. Until it is live, the three-step guide below covers the same flow.",
       "bn": "এই টিউটোরিয়ালটি এখন তৈরি হচ্ছে। ভিডিও আসার আগে নিচের ৩ ধাপের গাইডটি একই পদ্ধতি দেখায়।"
@@ -28,16 +64,49 @@
     "hint": {
       "en": "Press play to start. Tutorials never autoplay.",
       "bn": "শুরু করতে Play চাপুন। কোনো টিউটোরিয়াল নিজে থেকে চালু হয় না।"
+    },
+    "loading": {
+      "en": "Loading video…",
+      "bn": "ভিডিও লোড হচ্ছে…"
+    },
+    "errorTitle": {
+      "en": "This video couldn’t load",
+      "bn": "ভিডিওটি লোড হয়নি"
+    },
+    "errorText": {
+      "en": "Check your connection or the video link, then try again.",
+      "bn": "আপনার ইন্টারনেট বা ভিডিওর লিংক দেখে আবার চেষ্টা করুন।"
+    },
+    "unsupportedTitle": {
+      "en": "This video can’t play here",
+      "bn": "এই ভিডিওটি এখানে চালানো যায় না"
+    },
+    "unsupportedText": {
+      "en": "This player supports YouTube links, Google Drive links and direct MP4/WebM files. Open the link in a new tab instead.",
+      "bn": "এই প্লেয়ারে YouTube লিংক, Google Drive লিংক বা সরাসরি MP4/WebM ফাইল চলে। লিংকটি নতুন ট্যাবে খুলুন।"
+    },
+    "retry": {
+      "en": "Try again",
+      "bn": "আবার চেষ্টা করুন"
+    },
+    "openTab": {
+      "en": "Open in a new tab",
+      "bn": "নতুন ট্যাবে খুলুন"
+    },
+    "featuredTag": {
+      "en": "Start here",
+      "bn": "এখান থেকে শুরু করুন"
     }
   },
-
-  "_help": "Add or replace a tutorial without touching code: set \"video\" to a file you dropped in the repo root named <platform>-tutorial.mp4 (it is published at /static/video/tutorials/), or give any /static/... URL. Set \"poster\" the same way with <platform>-tutorial.svg|jpg|png|webp (published at /static/img/tutorials/). Leave a field empty to show the elegant 'coming soon' state. See docs/tutorials.md.",
-
+  "_help": "Add or replace a tutorial without touching code. \"video\" accepts: a YouTube link (watch, youtu.be, shorts or embed), a Google Drive share link, a direct MP4/WebM/OGG/M4V/MOV URL, or a file you dropped in the repo root named <platform>-tutorial.mp4 (published at /static/video/tutorials/). \"poster\" accepts a filename moved to /static/img/tutorials/ or any URL. Set \"featured\" for the optional wide intro card — it appears only once it has a video. Leave a video empty to show the honest \"coming soon\" state. See docs/tutorials.md.",
   "cards": [
     {
       "id": "facebook",
       "platform": "facebook",
-      "name": { "en": "Facebook", "bn": "ফেসবুক" },
+      "name": {
+        "en": "Facebook",
+        "bn": "ফেসবুক"
+      },
       "title": {
         "en": "How to download videos, Reels and photos",
         "bn": "ভিডিও, রিল ও ছবি ডাউনলোড করবেন কীভাবে"
@@ -57,7 +126,10 @@
     {
       "id": "instagram",
       "platform": "instagram",
-      "name": { "en": "Instagram", "bn": "ইনস্টাগ্রাম" },
+      "name": {
+        "en": "Instagram",
+        "bn": "ইনস্টাগ্রাম"
+      },
       "title": {
         "en": "How to download Reels, videos and photos",
         "bn": "রিল, ভিডিও ও ছবি ডাউনলোড করবেন কীভাবে"
@@ -77,7 +149,10 @@
     {
       "id": "tiktok",
       "platform": "tiktok",
-      "name": { "en": "TikTok", "bn": "টিকটক" },
+      "name": {
+        "en": "TikTok",
+        "bn": "টিকটক"
+      },
       "title": {
         "en": "How to download videos and photo posts",
         "bn": "ভিডিও ও ফটো পোস্ট ডাউনলোড করবেন কীভাবে"
@@ -97,7 +172,10 @@
     {
       "id": "twitter",
       "platform": "twitter",
-      "name": { "en": "X (Twitter)", "bn": "X (টুইটার)" },
+      "name": {
+        "en": "X (Twitter)",
+        "bn": "X (টুইটার)"
+      },
       "title": {
         "en": "How to download videos and photos",
         "bn": "ভিডিও ও ছবি ডাউনলোড করবেন কীভাবে"
