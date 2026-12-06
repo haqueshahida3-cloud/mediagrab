@@ -5,9 +5,10 @@
 //   · opens an accessible glass <dialog> player for a card
 //   · supports YouTube links, Google Drive share links and direct MP4/WebM files
 //   · attaches the player only on demand (nothing is fetched on page load)
-//   · never autoplays — playback starts only when the visitor presses play
+//   · starts playback only from the explicit Watch Tutorial click — a YouTube embed gets
+//     autoplay=1 from that click; cards without a source are not triggers at all
 //   · shows a loading indicator, and a real error panel (with retry / open link)
-//     when a video cannot load
+//     when a video cannot load, plus an Open on YouTube escape hatch
 //   · stops playback when the dialog closes, then releases the source
 //   · falls back to a simple focus-trapped overlay on browsers without <dialog>
 // Content lives in content/tutorials.json; this file contains no tutorial data.
@@ -28,13 +29,13 @@ function init() {
   const errorText = modal.querySelector('#tutErrorText');
   const retryBtn = modal.querySelector('[data-tut-retry]');
   const openLink = modal.querySelector('#tutOpen');
-  const empty = modal.querySelector('#tutEmpty');
-  const emptyBg = modal.querySelector('#tutEmptyBg');
   const titleEl = modal.querySelector('#tutModalTitle');
   const platformEl = modal.querySelector('#tutModalPlatform');
   const brandEl = modal.querySelector('#tutModalBrand');
   const descEl = modal.querySelector('#tutModalDesc');
   const metaEl = modal.querySelector('#tutModalMeta');
+  const ytLink = modal.querySelector('#tutYouTubeLink');
+  const ytNote = modal.querySelector('#tutYouTubeNote');
   const closeBtn = modal.querySelector('[data-tut-close]');
   const defaultMeta = metaEl ? metaEl.textContent : '';
   const supportsDialog = typeof modal.showModal === 'function';
@@ -85,8 +86,6 @@ function init() {
     hideLoading();
     if (video) { try { video.pause(); } catch { /* not playing */ } video.hidden = true; }
     if (frame) frame.hidden = true;
-    if (empty) empty.hidden = true;
-    if (emptyBg) emptyBg.hidden = true;
     // "Press play to start" would be a lie while the error panel is up.
     if (metaEl) metaEl.hidden = true;
     if (!errorBox) return;
@@ -143,18 +142,29 @@ function init() {
     const title = d.tutTitle || name;
     const platform = d.tutPlatform || 'generic';
     const kind = d.tutKind || (d.tutEmbed ? 'youtube' : d.tutVideo ? 'file' : '');
+    // A card with no source is static markup, never a trigger. Guard anyway so an old cached page
+    // can never open an empty player.
+    if (!kind) return;
     const src = d.tutSrc || (kind === 'file' ? d.tutVideo : '');
     const embed = d.tutEmbed || '';
 
     current = { kind, src, embed, link: d.tutLink || d.tutVideo || '' };
     lastFocus = trigger;
 
+    // A useful escape hatch when YouTube refuses to play in an embed (age gate, owner settings,
+    // regional block). The error panel repeats it if the player times out entirely.
+    const youtubeLink = kind === 'youtube' && /^https:\/\/www\.youtube\.com\/watch\?v=/.test(current.link);
+    if (ytLink) {
+      ytLink.hidden = !youtubeLink;
+      if (youtubeLink) ytLink.href = current.link;
+      else ytLink.removeAttribute('href');
+    }
+    if (ytNote) ytNote.hidden = !youtubeLink;
+
     // reset the stage before showing anything
     clearTimer();
     hideLoading();
     if (errorBox) errorBox.hidden = true;
-    if (empty) empty.hidden = true;
-    if (emptyBg) { emptyBg.removeAttribute('src'); emptyBg.hidden = true; }
     if (video) video.hidden = true;
     if (frame) frame.hidden = true;
     if (kind !== 'file') detachVideo();
@@ -194,16 +204,7 @@ function init() {
 
     if (kind === 'file') loadFile(src);
     else if (kind === 'youtube' || kind === 'drive') loadEmbed(embed);
-    else if (kind === 'unsupported') fail(true);
-    else {
-      // No tutorial uploaded yet → honest "coming soon" panel, never a fake video.
-      if (empty) empty.hidden = false;
-      if (emptyBg) {
-        if (d.tutPoster) { emptyBg.src = d.tutPoster; emptyBg.hidden = false; }
-        else { emptyBg.removeAttribute('src'); emptyBg.hidden = true; }
-      }
-      current = { kind: '', src: '', embed: '', link: '' };
-    }
+    else fail(true);
 
     closeBtn?.focus({ preventScroll: true });
   };
@@ -215,8 +216,8 @@ function init() {
     detachFrame();
     hideLoading();
     if (errorBox) errorBox.hidden = true;
-    if (empty) empty.hidden = true;
-    if (emptyBg) { emptyBg.removeAttribute('src'); emptyBg.hidden = true; }
+    if (ytLink) { ytLink.hidden = true; ytLink.removeAttribute('href'); }
+    if (ytNote) ytNote.hidden = true;
     document.body.classList.remove('tut-lock');
     if (fallbackMode) {
       modal.classList.remove('is-fallback');

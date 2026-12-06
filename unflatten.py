@@ -101,6 +101,7 @@ MANIFEST = {
  "instagram-tutorial.svg": "static/img/tutorials/instagram-tutorial.svg",
  "tiktok-tutorial.svg": "static/img/tutorials/tiktok-tutorial.svg",
  "twitter-tutorial.svg": "static/img/tutorials/twitter-tutorial.svg",
+ "youtube-tutorial.svg": "static/img/tutorials/youtube-tutorial.svg",
  "intro-tutorial.svg": "static/img/tutorials/intro-tutorial.svg",
  "TUTORIALS-VIDEO-README.md": "static/video/tutorials/README.md"
 }

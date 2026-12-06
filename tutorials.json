@@ -10,28 +10,28 @@
     "bn": "কীভাবে ডাউনলোড করবেন – ভিডিও টিউটোরিয়াল"
   },
   "intro": {
-    "en": "Short, no-nonsense walkthroughs. Watch exactly how to save a video, Reel, photo post or carousel from each platform — in the real quality MediaGrab picks, with no watermark.",
-    "bn": "সংক্ষিপ্ত ও সহজ ভিডিও গাইড। দেখে নিন প্রতিটি প্ল্যাটফর্ম থেকে ভিডিও, রিল, ফটো পোস্ট বা ক্যারোসেল কীভাবে সেভ করবেন — MediaGrab যে আসল কোয়ালিটি দেয়, ওয়াটারমার্ক ছাড়াই।"
+    "en": "Short, no-nonsense walkthroughs for every platform. Watch one when it's live, or follow the same three steps in the written guide — genuine quality, no watermark.",
+    "bn": "প্রতিটি প্ল্যাটফর্মের জন্য সংক্ষিপ্ত ও সহজ ভিডিও গাইড। ভিডিও লাইভ হলে দেখুন, অথবা লেখা গাইডে একই তিনটি ধাপ অনুসরণ করুন — আসল কোয়ালিটি, ওয়াটারমার্ক ছাড়াই।"
   },
   "featured": {
-    "id": "intro",
-    "platform": "other",
+    "id": "youtube",
+    "platform": "youtube",
     "name": {
-      "en": "Quick start",
-      "bn": "কুইক স্টার্ট"
+      "en": "YouTube",
+      "bn": "ইউটিউব"
     },
     "title": {
-      "en": "MediaGrab in 60 seconds",
-      "bn": "৬০ সেকেন্ডে MediaGrab"
+      "en": "How to download videos, Shorts and MP3",
+      "bn": "ভিডিও, শর্টস ও MP3 ডাউনলোড করবেন কীভাবে"
     },
     "description": {
-      "en": "A one-minute tour: paste a link, pick the quality, and save the video, Reel, photo or carousel — no app, no sign-up.",
-      "bn": "এক মিনিটের ট্যুর: লিংক পেস্ট করুন, কোয়ালিটি বেছে নিন, আর ভিডিও, রিল, ছবি বা ক্যারোসেল সেভ করুন — অ্যাপ বা সাইন-আপ ছাড়াই।"
+      "en": "Paste a YouTube video, Shorts or playlist link, choose a genuine resolution up to 8K or extract MP3 audio, and save it in one click.",
+      "bn": "YouTube ভিডিও, শর্টস বা প্লেলিস্টের লিংক পেস্ট করুন, 8K পর্যন্ত আসল রেজোলিউশন বেছে নিন বা MP3 অডিও নিন — এক ক্লিকেই সেভ।"
     },
-    "poster": "intro-tutorial.svg",
+    "poster": "youtube-tutorial.svg",
     "poster_alt": {
-      "en": "MediaGrab quick-start video thumbnail",
-      "bn": "MediaGrab কুইক-স্টার্ট ভিডিওর থাম্বনেইল"
+      "en": "YouTube video tutorial thumbnail",
+      "bn": "YouTube ভিডিও টিউটোরিয়ালের থাম্বনেইল"
     },
     "video": "",
     "duration": ""
@@ -54,7 +54,7 @@
       "bn": "৩ ধাপের গাইড দেখুন"
     },
     "emptyTitle": {
-      "en": "Tutorial video coming soon",
+      "en": "Tutorial Video Coming Soon",
       "bn": "টিউটোরিয়াল ভিডিও শীঘ্রই আসছে"
     },
     "emptyText": {
@@ -62,8 +62,8 @@
       "bn": "এই টিউটোরিয়ালটি এখন তৈরি হচ্ছে। ভিডিও আসার আগে নিচের ৩ ধাপের গাইডটি একই পদ্ধতি দেখায়।"
     },
     "hint": {
-      "en": "Press play to start. Tutorials never autoplay.",
-      "bn": "শুরু করতে Play চাপুন। কোনো টিউটোরিয়াল নিজে থেকে চালু হয় না।"
+      "en": "The video starts when the player opens. If your browser blocks autoplay, press play.",
+      "bn": "প্লেয়ার খুললেই ভিডিও শুরু হয়। ব্রাউজার অটোপ্লে ব্লক করলে Play চাপুন।"
     },
     "loading": {
       "en": "Loading video…",
@@ -94,11 +94,19 @@
       "bn": "নতুন ট্যাবে খুলুন"
     },
     "featuredTag": {
-      "en": "Start here",
-      "bn": "এখান থেকে শুরু করুন"
+      "en": "YouTube walkthrough",
+      "bn": "YouTube ওয়াকথ্রু"
+    },
+    "openYouTube": {
+      "en": "Open on YouTube",
+      "bn": "YouTube-এ খুলুন"
+    },
+    "embedBlocked": {
+      "en": "Video not starting? YouTube may be blocking the embed — open it on YouTube.",
+      "bn": "ভিডিও শুরু হচ্ছে না? YouTube এমবেড ব্লক করতে পারে — YouTube-এ খুলুন।"
     }
   },
-  "_help": "Add or replace a tutorial without touching code. \"video\" accepts: a YouTube link (watch, youtu.be, shorts or embed), a Google Drive share link, a direct MP4/WebM/OGG/M4V/MOV URL, or a file you dropped in the repo root named <platform>-tutorial.mp4 (published at /static/video/tutorials/). \"poster\" accepts a filename moved to /static/img/tutorials/ or any URL. Set \"featured\" for the optional wide intro card — it appears only once it has a video. Leave a video empty to show the honest \"coming soon\" state. See docs/tutorials.md.",
+  "_help": "Add or replace a tutorial without touching code. The wide \"featured\" card is the YouTube walkthrough. \"video\" accepts: a YouTube link (watch, youtu.be, shorts or embed), a Google Drive share link, a direct MP4/WebM/OGG/M4V/MOV URL, or a file you dropped in the repo root named <platform>-tutorial.mp4 (published at /static/video/tutorials/). You can also set the TUTORIAL_YOUTUBE_URL environment variable to point the YouTube card at a video without editing this file. \"poster\" accepts a filename moved to /static/img/tutorials/ or any URL. Leave a video empty to show the honest \"Tutorial Video Coming Soon\" panel — empty cards never open a broken player. See docs/tutorials.md.",
   "cards": [
     {
       "id": "facebook",

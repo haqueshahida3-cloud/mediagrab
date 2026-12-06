@@ -1,5 +1,30 @@
 # Changelog
 
+## 4.5.0 — 2026-12-05
+
+The tutorial section is now honest about what it has. A wide **YouTube** walkthrough card sits above
+Facebook, Instagram, TikTok and X; platforms without an uploaded video show a static *Tutorial Video
+Coming Soon* panel instead of a button that opens an empty player.
+
+### Added
+- `featured` in `content/tutorials.json` is now the YouTube card (poster, title, description and a
+  `video` slot). It renders even before the video exists, so the YouTube slot is visible; it becomes a
+  real player the moment a YouTube/Drive/MP4 link is configured.
+- `TUTORIAL_YOUTUBE_URL` environment variable — point the YouTube card at a watch/Shorts/youtu.be link
+  on Render without editing the JSON. It only fills an existing `platform: "youtube"` card.
+- `youtube-tutorial.svg` cover, an **Open on YouTube** link in the player footer, and the exact
+  *Tutorial Video Coming Soon* copy for cards with no source.
+
+### Changed
+- Cards with no playable source no longer render a *Watch Tutorial* button (or a modal trigger) at all;
+  they show the coming-soon panel, the poster and a link to the 3-step guide. This removes the
+  click → empty-player dead end completely.
+- The player only exists for cards with a real source; YouTube, Drive and direct files keep the loading,
+  error and retry behaviour added in 4.4.0. YouTube embeds now request `autoplay=1` and the iframe
+  allows autoplay, so the video starts from the explicit *Watch Tutorial* click; if the browser blocks
+  it, YouTube's own play button and the new *Open on YouTube* link are visible. A small hint explains
+  that YouTube may block an embed, and a 20-second timeout still swaps in the full error panel.
+
 ## 4.4.0 — 2026-12-05
 
 The tutorial buttons now play **real YouTube, Drive or MP4 videos** — with a loading state and a

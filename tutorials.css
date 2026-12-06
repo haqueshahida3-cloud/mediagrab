@@ -19,6 +19,8 @@
 .mg-tut-shell[data-platform="twitter"] { --pf: #aab8d4; --pf-2: #5b6b8c; }
 [data-theme="light"] .mg-tut-card[data-platform="twitter"],
 [data-theme="light"] .mg-tut-shell[data-platform="twitter"] { --pf: #0f172a; --pf-2: #475569; }
+.mg-tut-card[data-platform="youtube"],
+.mg-tut-shell[data-platform="youtube"] { --pf: #ff0033; --pf-2: #ff5c7a; }
 
 /* ---------- optional featured intro (only rendered when it has a real video) ---------- */
 .mg-tut-card.mg-tut-featured {
@@ -118,6 +120,11 @@
   transition: border-color .3s, box-shadow .3s;
 }
 .mg-tut-cover:hover { border-color: color-mix(in srgb, var(--pf) 55%, var(--border-strong)); }
+/* A card with no uploaded video is not a button: the poster is static and the body carries the
+   "Tutorial Video Coming Soon" panel instead. Nothing invites a click that cannot do anything. */
+.mg-tut-cover.is-static { cursor: default; }
+.mg-tut-cover.is-static:hover { border-color: var(--border-strong); }
+.mg-tut-cover.is-static:hover .mg-tut-poster { transform: scale(1.01); }
 .mg-tut-poster {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
   transform: scale(1.01); transition: transform .8s var(--ease), filter .4s;
@@ -137,6 +144,9 @@
   transition: transform .35s var(--spring), background .3s, box-shadow .3s;
 }
 .mg-tut-play svg { width: 22px; height: 22px; margin-inline-start: 3px; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .5)); }
+/* the wide featured cover is much larger than a grid thumbnail — scale its play affordance with it */
+.mg-tut-featured .mg-tut-play { width: 84px; height: 84px; }
+.mg-tut-featured .mg-tut-play svg { width: 30px; height: 30px; }
 .mg-tut-card:hover .mg-tut-play,
 .mg-tut-cover:focus-visible .mg-tut-play {
   transform: scale(1.08);
@@ -220,12 +230,45 @@
   box-shadow: 0 14px 30px -14px color-mix(in srgb, var(--a2) 75%, transparent), inset 0 1px 0 rgba(255, 255, 255, .28);
 }
 .mg-tut-cta:hover svg { color: #fff; transform: translateX(3px); }
+
+/* ---------- honest "coming soon" panel (no video yet) ---------- */
+.mg-tut-soonpanel {
+  margin-block-start: auto;
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 9px 11px;
+  padding: 12px 13px; border-radius: 14px;
+  background: linear-gradient(180deg,
+              color-mix(in srgb, var(--warn) 9%, var(--surface-2)),
+              color-mix(in srgb, var(--warn) 4%, var(--surface-2)));
+  border: 1px dashed color-mix(in srgb, var(--warn) 38%, var(--border));
+  box-shadow: inset 0 1px 0 var(--sheen);
+}
+.mg-tut-soonpanel-ic {
+  width: 26px; height: 26px; border-radius: 9px; flex: none; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warn) 26%, transparent);
+  color: var(--warn);
+}
+.mg-tut-soonpanel-ic svg { width: 14px; height: 14px; }
+.mg-tut-soonpanel-copy { flex: 1 1 170px; min-width: 0; }
+.mg-tut-soonpanel b {
+  display: block; font-family: var(--font-display); font-size: .87rem; font-weight: 800;
+  line-height: 1.3; letter-spacing: -.01em;
+  color: color-mix(in srgb, var(--warn) 62%, var(--text));
+}
+.mg-tut-soonpanel p { margin: 4px 0 0; color: var(--muted); font-size: .78rem; line-height: 1.52; text-wrap: pretty; }
+.mg-tut-soonpanel-link {
+  flex: 1 0 100%; display: inline-flex; align-items: center; gap: 6px;
+  color: var(--a3); font-size: .78rem; font-weight: 700; letter-spacing: -.01em;
+}
+.mg-tut-soonpanel-link svg { width: 14px; height: 14px; transition: transform .2s var(--ease); }
+.mg-tut-soonpanel-link:hover svg { transform: translateX(3px); }
 .mg-tut-noscript {
   margin: 20px auto 0; max-width: 620px; text-align: center; color: var(--muted); font-size: .88rem;
 }
 .mg-tut-noscript a { color: var(--a3); text-decoration: underline; }
 .mg-tut-cover:focus-visible, .mg-tut-cta:focus-visible, .mg-tut-close:focus-visible,
-.mg-tut-guide:focus-visible, .mg-tut-empty .btn:focus-visible, .mg-tut-error .btn:focus-visible {
+.mg-tut-guide:focus-visible, .mg-tut-soonpanel-link:focus-visible,
+.mg-tut-error .btn:focus-visible {
   outline: 2px solid var(--a3); outline-offset: 3px;
 }
 
@@ -295,34 +338,6 @@
   background: #000; object-fit: contain; outline: none;
 }
 .mg-tut-video[hidden] { display: none; }
-.mg-tut-empty {
-  position: relative; overflow: hidden;
-  display: grid; justify-items: center; gap: 10px; text-align: center;
-  width: 100%; padding: clamp(30px, 6vw, 58px) clamp(20px, 5vw, 48px);
-  background:
-    radial-gradient(ellipse 70% 90% at 50% 0%, color-mix(in srgb, var(--a2) 22%, transparent), transparent 70%),
-    linear-gradient(180deg, #060b1c, #04060f);
-}
-.mg-tut-empty[hidden] { display: none; }
-.mg-tut-empty-bg {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-  opacity: .55; pointer-events: none;
-}
-.mg-tut-empty-bg[hidden] { display: none; }
-.mg-tut-empty::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(180deg, rgba(4, 7, 18, .62), rgba(4, 7, 18, .88));
-}
-.mg-tut-empty > :not(.mg-tut-empty-bg) { position: relative; z-index: 1; }
-.mg-tut-empty-icon {
-  width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center;
-  color: #fff; background: var(--grad);
-  box-shadow: 0 18px 40px -16px color-mix(in srgb, var(--a2) 80%, transparent), inset 0 1px 0 rgba(255, 255, 255, .32);
-}
-.mg-tut-empty-icon svg { width: 26px; height: 26px; }
-.mg-tut-empty b { font-family: var(--font-display); font-size: 1.16rem; letter-spacing: -.02em; color: #f4f7ff; }
-.mg-tut-empty p { margin: 0 0 6px; max-width: 46ch; color: #a9b7d8; font-size: .9rem; line-height: 1.6; }
-
 .mg-tut-frame {
   display: block; width: 100%; aspect-ratio: 16 / 9; max-height: min(64vh, 560px);
   border: 0; background: #000;
@@ -383,13 +398,19 @@
 .mg-tut-guide svg { width: 14px; height: 14px; transition: transform .2s var(--ease); }
 .mg-tut-guide:hover svg { transform: translateX(3px); }
 .mg-tut-guide:hover { color: color-mix(in srgb, var(--a3) 75%, #fff); }
+.mg-tut-mlinks { margin-inline-start: auto; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.mg-tut-mlinks .mg-tut-guide { margin-inline-start: 0; }
+.mg-tut-mlinks .mg-tut-guide[hidden] { display: none; }
+.mg-tut-ytnote { margin: 0; color: var(--warn); font-size: .76rem; line-height: 1.45; }
+.mg-tut-ytnote[hidden] { display: none; }
 
 /* the modal must be able to scroll the page as usual when closed */
 body.tut-lock { overflow: hidden; }
 
 /* RTL: mirror the two directional arrows */
 [dir="rtl"] .mg-tut-cta svg,
-[dir="rtl"] .mg-tut-guide svg { transform: scaleX(-1); }
+[dir="rtl"] .mg-tut-guide svg,
+[dir="rtl"] .mg-tut-soonpanel-link svg { transform: scaleX(-1); }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1120px) {
@@ -424,6 +445,8 @@ body.tut-lock { overflow: hidden; }
   .mg-tut-badge { font-size: .68rem; }
   .mg-tut-soon { font-size: .6rem; letter-spacing: .05em; }
   .mg-tut-cta { min-height: 40px; }
+  .mg-tut-soonpanel { padding: 11px; }
+  .mg-tut-soonpanel-copy { flex-basis: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

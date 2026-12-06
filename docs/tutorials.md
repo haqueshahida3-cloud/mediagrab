@@ -5,6 +5,10 @@ the landing page `/` and `/app`, `/tools`, `/platforms`, `/how-to-use`, `/faq`, 
 `/contact`, `/feedback`, `/privacy`, `/terms`, `/dmca`, `/api-docs`. It is hidden on `/admin`,
 the offline page and the 404 page, where it would only be noise.
 
+The section leads with a wide **YouTube** walkthrough and puts Facebook, Instagram, TikTok and X
+beside it. A platform whose video has not been recorded yet shows a static **Tutorial Video Coming
+Soon** panel — never a *Watch Tutorial* button that opens an empty player.
+
 Everything a non-developer needs is in **`content/tutorials.json`** (in a flat-upload checkout it
 lives at the repository root as `tutorials.json`; the build moves it to `content/`). No template,
 CSS or Python edit is needed to add, replace or reorder a tutorial. To keep the content somewhere
@@ -67,9 +71,11 @@ there and a `<noscript>` line points people at the written guide.
 * `"video": "facebook-tutorial.mp4"` → `/static/video/tutorials/facebook-tutorial.mp4`
 * `"poster": "facebook-tutorial.jpg"` → `/static/img/tutorials/facebook-tutorial.jpg`
 * `"/static/video/tutorials/my-own-name.mp4"` → used exactly as written
-* `"video": ""` → the card shows a polished **coming soon** state, never a fake video
+* `"video": ""` → the card is **not a button**. It shows the exact “Tutorial Video Coming Soon”
+  panel and the three-step guide link; nothing can open an empty player.
 * `"video": "https://youtu.be/VIDEO_ID"` → privacy-enhanced YouTube embed
-  (`youtube-nocookie.com`, `rel=0`, `playsinline=1`; never autoplays)
+  (`youtube-nocookie.com`, `rel=0`, `playsinline=1`, `autoplay=1`). The iframe is created only by the
+  Watch Tutorial click, so the autoplay is user-initiated and nothing is fetched on page load.
 * `"video": "https://drive.google.com/file/d/FILE_ID_VIEW"` → Drive preview embed
 * `"video": "https://cdn.example.com/facebook.mp4"` → native `<video>` player (CSP allows HTTPS media)
 * anything else (a page, a playlist without a video id, a malformed YouTube id) → the modal shows an
@@ -83,8 +89,10 @@ A re-uploaded file with the same name replaces the previous one and the log says
 **Hosting note:** self-hosted files still give the fastest, most private playback, but they are no
 longer required. The CSP allows `media-src 'self' blob: https:` and `img-src … https:`, and permits
 frames only from `youtube-nocookie.com`, `youtube.com`, `drive.google.com` and `docs.google.com`.
-Nothing is requested until a visitor opens a card — no YouTube/Drive frame, no media request, and
-never an autoplay. The only host contacted is the one you configure.
+Nothing is requested until a visitor opens a card — no YouTube/Drive frame and no media request.
+Playback then starts from that click (YouTube gets `autoplay=1` and the iframe gets
+`allow="autoplay"`); browsers that block autoplay still show YouTube's own play button, and the
+footer carries *Open on YouTube* as an escape hatch. The only host contacted is the one you configure.
 
 **Encoding:** MP4 (H.264 + AAC) with `-movflags +faststart` plays everywhere and starts instantly:
 
@@ -104,13 +112,13 @@ ffmpeg -i source.mov -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p \
   "eyebrow": { "en": "Video tutorials", "bn": "ভিডিও টিউটোরিয়াল" },
   "title":   { "en": "How to Download – Video Tutorials", "bn": "…" },
   "intro":   { "en": "…", "bn": "…" },
-  "featured": {                    // optional wide "start here" intro card
-    "id": "intro",
-    "platform": "other",
-    "name":  { "en": "Quick start", "bn": "কুইক স্টার্ট" },
-    "title": { "en": "MediaGrab in 60 seconds", "bn": "…" },
+  "featured": {                    // the wide YouTube card (renders even before the video exists)
+    "id": "youtube",
+    "platform": "youtube",
+    "name":  { "en": "YouTube", "bn": "ইউটিউব" },
+    "title": { "en": "How to download videos, Shorts and MP3", "bn": "…" },
     "description": { "en": "…", "bn": "…" },
-    "poster": "intro-tutorial.svg",
+    "poster": "youtube-tutorial.svg",
     "video": "https://youtu.be/VIDEO_ID",
     "duration": "1:04"
   },
@@ -119,9 +127,9 @@ ffmpeg -i source.mov -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p \
     "soon":        { "en": "Coming soon", "bn": "শীঘ্রই আসছে" },
     "close":       { "en": "Close tutorial", "bn": "…" },
     "guide":       { "en": "Read the 3-step guide", "bn": "…" },
-    "emptyTitle":  { "en": "Tutorial video coming soon", "bn": "…" },
-    "emptyText":   { "en": "…", "bn": "…" },
-    "hint":        { "en": "Press play to start. Tutorials never autoplay.", "bn": "…" },
+    "emptyTitle":  { "en": "Tutorial Video Coming Soon", "bn": "…" },
+    "emptyText":   { "en": "This walkthrough is being recorded. Until it is live, the three-step guide below covers the same flow.", "bn": "…" },
+    "hint":        { "en": "The video starts when the player opens. If your browser blocks autoplay, press play.", "bn": "…" },
     "loading":     { "en": "Loading video…", "bn": "…" },
     "errorTitle":  { "en": "This video couldn’t load", "bn": "…" },
     "errorText":   { "en": "Check your connection or the video link, then try again.", "bn": "…" },
@@ -129,7 +137,9 @@ ffmpeg -i source.mov -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p \
     "unsupportedText":  { "en": "Open the link in a new tab instead.", "bn": "…" },
     "retry":       { "en": "Try again", "bn": "…" },
     "openTab":     { "en": "Open in a new tab", "bn": "…" },
-    "featuredTag": { "en": "Start here", "bn": "…" }
+    "openYouTube": { "en": "Open on YouTube", "bn": "…" },
+    "embedBlocked": { "en": "Video not starting? YouTube may be blocking the embed — open it on YouTube.", "bn": "…" },
+    "featuredTag": { "en": "YouTube walkthrough", "bn": "…" }
   },
   "cards": [ /* one object per platform, in display order */ ]
 }
@@ -145,8 +155,10 @@ ffmpeg -i source.mov -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p \
 * `poster_alt` is optional and falls back to the card title.
 * Cards are rendered in array order — reorder the array to reorder the grid.
 * Remove a card from `cards` to remove it from the site.
-* `featured` is optional and is **only rendered when it has a video**. It spans the full width above
-  the four cards, so adding it cannot create another dead “coming soon” button.
+* `featured` is the wide YouTube card. It renders **even before it has a video** (as a static
+  coming-soon card) so the YouTube slot is always visible; it becomes a player the moment `video` is
+  set. It spans the full width above the four platform cards. Set `TUTORIAL_YOUTUBE_URL` to fill this
+  card from the environment instead of editing this file.
 
 ### Add a fifth platform
 
@@ -160,17 +172,21 @@ sure `pages.py`'s `TUTORIAL_PLATFORMS` includes its name.
 
 * **Liquid glass** — the cards reuse `--panel`/`--surface-*`, `--glass-blur`, `--sheen`, `--edge`
   and the gradient accents, so dark, light, AMOLED and gray themes all work without extra CSS.
-* **Four responsive cards** — 4 columns on wide screens, 2 on tablets, 1 on phones. Each has a
-  platform badge, poster thumbnail, play button, title, one-line description and *Watch Tutorial*.
+* **One wide YouTube card + four platform cards** — 4 columns on wide screens, 2 on tablets, 1 on
+  phones. A card with a source has a platform badge, poster, play button, title, description and
+  *Watch Tutorial*. A card without one shows the exact **Tutorial Video Coming Soon** copy and the
+  guide link, with no button and no modal trigger.
 * **Glass player modal** — a native `<dialog>` with blurred `::backdrop`, header (platform icon,
   title, close), video stage and footer (description, hint, link to the written guide). YouTube and
   Drive use a 16:9 iframe; files use the native `<video controls playsinline>` player.
 * **Loading + failure states** — a spinner overlays the stage while the source loads (20 s safety
   timeout). A 404, a blocked embed, a bad YouTube id or an unsupported URL swaps in a glass error
   panel with *Try again* and *Open in a new tab*; the modal never sits on a silent black box.
-* **No autoplay** — there is no `autoplay` attribute, no `autoplay=1` in the embed, and the script
-  never calls `.play()`. The visitor's play press is the only start; audio does not leak behind a
-  closed modal because closing pauses the file and resets the iframe to `about:blank`.
+* **User-initiated playback** — no player exists on page load. Clicking *Watch Tutorial* creates the
+  YouTube iframe with `autoplay=1` (and `allow="autoplay"`), or attaches the file and loads its
+  metadata; the script never calls `.play()` behind the visitor's back. If a browser blocks the
+  autoplay, YouTube's own play button and the *Open on YouTube* link are right there. Closing pauses
+  the file and resets the iframe to `about:blank`, so audio cannot leak behind a closed modal.
 * **Accessible controls** — native `<video controls playsinline>` (keyboard, captions, fullscreen,
   volume all work), a labelled close button, labelled cover buttons with `aria-haspopup="dialog"`,
   focus moved into the player and restored to the trigger on close, Esc/backdrop dismissal, and a
@@ -196,11 +212,16 @@ To preview: open `/app` (or any page) and scroll to the section above the footer
 
 ## 6. Troubleshooting
 
-**The live site still says “Tutorial video coming soon”.**
-That is the honest empty state: the deployed `content/tutorials.json` has `"video": ""` for those cards.
+**The live site still says “Tutorial Video Coming Soon”.**
+That is the honest empty state: the deployed `content/tutorials.json` has `"video": ""` for that card.
 Check the file in the deployed commit (not just your local copy), and check whether the server sets
 `TUTORIALS_FILE` to a different JSON file. The section deliberately never substitutes a random video.
-Set one of the sources from §2 and redeploy.
+Set one of the sources from §2 and redeploy, or set `TUTORIAL_YOUTUBE_URL` for the YouTube card.
+
+**The YouTube card is still “coming soon” after I added a link.**
+The YouTube card is `featured`, not one of the `cards`. Put the URL in `featured.video` (or set
+`TUTORIAL_YOUTUBE_URL`), then reload. If the embed says the video is unavailable, the owner has
+disabled embedding or made the video private; use a public/unlisted video with embedding allowed.
 
 **A YouTube link shows “This video can’t play here”.**
 Use a link that points at one video: `watch?v=…`, `youtu.be/…`, `/shorts/…`, `/live/…` or `/embed/…`.
@@ -218,6 +239,7 @@ H.264 + AAC in an `.mp4` container is the safest combination (see the ffmpeg com
 with an unusual codec, an `.mkv`, or a URL that does not end in a media extension (and has no
 `?format=mp4`) is not treated as a playable file. The error panel reports it instead of a black box.
 
-**The intro card is missing.**
-`featured` is only rendered once it has a `video`. Fill in `featured.video` (YouTube, Drive or a file)
-and it appears full-width above the four platform cards.
+**The YouTube card is missing.**
+Keep the `featured` object in `content/tutorials.json` with `"platform": "youtube"`. It renders even
+with an empty `video`, and becomes a player as soon as `featured.video` (or
+`TUTORIAL_YOUTUBE_URL`) points at a valid YouTube/Drive/file source.

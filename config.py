@@ -9,7 +9,7 @@ import secrets
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-VERSION = "4.4.0"
+VERSION = "4.5.0"
 
 
 def _env_int(name: str, default: int) -> int:
@@ -47,6 +47,9 @@ class Settings:
         # Editable tutorial content — drop in a new MP4/poster and edit this JSON, no code changes.
         self.content_dir: Path = Path(os.getenv("CONTENT_DIR", str(BASE_DIR / "content")))
         self.tutorials_file: Path = Path(os.getenv("TUTORIALS_FILE", str(self.content_dir / "tutorials.json")))
+        # Optional production override for the wide YouTube tutorial card. Set this to a watch/shorts/youtu.be
+        # link to make the YouTube walkthrough playable without editing the JSON (a restart is enough).
+        self.tutorial_youtube_url: str = os.getenv("TUTORIAL_YOUTUBE_URL", "").strip()
         self.data_dir: Path = Path(os.getenv("DATA_DIR", "/tmp/mediagrab"))
         self.download_dir: Path = self.data_dir / "jobs"
         self.tmp_dir: Path = self.data_dir / "tmp"

@@ -1,9 +1,11 @@
 """How-to-download video tutorials: content structure, rendering, a11y hooks and assets (no network).
 
 The section is content-driven (content/tutorials.json). These tests pin the promises that matter:
-it appears above the footer on every public page, never invents a video, lazy-loads posters, keeps
-the player non-autoplaying and accessible, and lets a real MP4 be wired in without touching code.
+it appears above the footer on every public page, the YouTube card is the featured walkthrough,
+a card with no uploaded video shows the exact "Tutorial Video Coming Soon" copy and never opens an
+empty player, a real YouTube/Drive/MP4 source becomes a working player, and posters lazy-load.
 """
+import html as html_lib
 import json
 import re
 
@@ -16,6 +18,9 @@ from app.main import app
 TUTORIAL_PAGES = ["/app", "/tools", "/platforms", "/how-to-use", "/faq", "/about", "/contact",
                   "/feedback", "/privacy", "/terms", "/dmca", "/api-docs"]
 PLATFORM_ORDER = ["facebook", "instagram", "tiktok", "twitter"]
+SOON_TITLE = "Tutorial Video Coming Soon"
+SOON_TEXT = ("This walkthrough is being recorded. Until it is live, the three-step guide below "
+             "covers the same flow.")
 
 
 @pytest.fixture()
@@ -33,21 +38,36 @@ def _section(html: str) -> str:
     return html[start:html.index('<footer class="footer">')]
 
 
-def test_content_file_covers_the_four_requested_platforms():
+def _articles(section: str) -> list[str]:
+    return re.findall(r'<article class="mg-tut-card[^"]*".*?</article>', section, re.S)
+
+
+def _article(section: str, card_id: str) -> str:
+    for article in _articles(section):
+        if f'data-tut-id="{card_id}"' in article:
+            return article
+    raise AssertionError(f"card {card_id!r} not found in section")
+
+
+def test_content_file_covers_youtube_and_the_four_requested_platforms():
     data = _content()
     assert data["enabled"] is True
+    featured = data["featured"]
+    # The wide card is the YouTube walkthrough; the four platform cards sit below it.
+    assert featured["platform"] == "youtube"
+    assert featured["title"]["en"] and featured["title"]["bn"]
+    assert featured["description"]["en"] and featured["description"]["bn"]
+    assert featured["poster"] == "youtube-tutorial.svg"
+    assert featured["poster_alt"]["en"] and featured["poster_alt"]["bn"]
     assert [c["platform"] for c in data["cards"]] == PLATFORM_ORDER
     for card in data["cards"]:
         assert card["title"]["en"] and card["title"]["bn"]
         assert card["description"]["en"] and card["description"]["bn"]
         assert card["poster"] and card["poster_alt"]
     # Real tutorials may be added at any time; a made-up/placeholder URL must never ship.
-    for card in data["cards"]:
+    for card in [featured, *data["cards"]]:
         video = str(card.get("video") or "")
         assert not re.search(r"(example\.(com|org|net)|placeholder|dummy|todo|your[-_]?video)", video, re.I), video
-    featured = data.get("featured") or {}
-    assert not re.search(r"(example\.(com|org|net)|placeholder|dummy|todo|your[-_]?video)",
-                         str(featured.get("video") or ""), re.I)
 
 
 def test_section_is_above_the_footer_on_every_public_page(client):
@@ -56,6 +76,8 @@ def test_section_is_above_the_footer_on_every_public_page(client):
             html = client.get(path, params={"lang": lang}).text
             assert 'class="container section mg-tutorials"' in html, (path, lang)
             assert html.index('id="tutorials"') < html.index('<footer class="footer">'), (path, lang)
+            # one featured YouTube card + the four platform cards
+            assert html.count('class="mg-tut-card mg-tut-featured"') == 1, (path, lang)
             assert html.count('class="mg-tut-card"') == 4, (path, lang)
             assert html.count('id="tutorialsModal"') == 1, (path, lang)
             assert "/static/css/tutorials.css" in html and "/static/js/tutorials.js" in html
@@ -67,6 +89,7 @@ def test_landing_page_gets_the_same_section_above_its_footer(client):
     assert 'id="tutorials"' in html
     assert html.index('id="tutorials"') < html.index('<footer class="l-footer">')
     assert "/static/css/tutorials.css" in html and "/static/js/tutorials.js" in html
+    assert html.count('class="mg-tut-card mg-tut-featured"') == 1
     assert html.count('class="mg-tut-card"') == 4
     assert 'id="tutorialsModal"' in html
     # the landing copy follows the language cookie like the rest of the site
@@ -77,6 +100,22 @@ def test_landing_page_gets_the_same_section_above_its_footer(client):
 def test_hidden_on_pages_where_it_would_be_noise(client):
     assert 'id="tutorials"' not in client.get("/no-such-page").text
     assert 'id="tutorials"' not in client.get("/offline").text
+
+
+def test_empty_cards_show_the_exact_copy_and_never_open_a_player(client):
+    section = _section(client.get("/app").text)
+    assert section.count(SOON_TITLE) == 5
+    assert section.count(SOON_TEXT) == 5
+    # No uploaded video anywhere: there is no button, no dialog trigger and no "Watch Tutorial" CTA.
+    assert "data-tut-open" not in section
+    assert "aria-haspopup" not in section
+    assert "Watch Tutorial" not in section
+    for article in _articles(section):
+        assert 'data-tut-kind=""' in article
+        assert SOON_TITLE in article and SOON_TEXT in article
+        assert '<div class="mg-tut-cover' in article  # poster is a static panel, not a button
+        assert "<button" not in article
+        assert "/how-to-use" in article  # every panel still points at the step-by-step guide
 
 
 def test_player_is_lazy_accessible_and_never_autoplays(client):
@@ -91,18 +130,18 @@ def test_player_is_lazy_accessible_and_never_autoplays(client):
     assert " src=" not in tag  # the source is attached only when a visitor opens a card
     # posters: lazy, async decoded and dimensioned so nothing shifts while loading
     posters = re.findall(r'<img class="mg-tut-poster"[^>]*>', section)
-    assert len(posters) == 4
+    assert len(posters) == 5
     for img in posters:
         assert 'loading="lazy"' in img and 'decoding="async"' in img
         assert 'width="1280"' in img and 'height="720"' in img
-    # an explicit, labelled close control and a dialog relationship
-    assert 'aria-haspopup="dialog"' in section
+    # an explicit, labelled close control; the dialog only becomes reachable when a card has a source
     assert 'aria-label="Close tutorial"' in section
     assert "autoplay=" not in section
 
 
 def test_shipped_posters_exist_in_the_static_folder():
-    for card in _content()["cards"]:
+    data = _content()
+    for card in [data["featured"], *data["cards"]]:
         assert (settings.static_dir / "img" / "tutorials" / card["poster"]).is_file(), card["poster"]
     assert (settings.static_dir / "css" / "tutorials.css").is_file()
     assert (settings.static_dir / "js" / "tutorials.js").is_file()
@@ -134,6 +173,8 @@ def test_video_sources_are_configurable_without_touching_code(client, tmp_path, 
     assert 'class="mg-tut-soon"' not in section  # a real video means no coming-soon chip
     assert html.count('class="mg-tut-card"') == 1
     assert "Facebook walkthrough" in section
+    assert "data-tut-open" in section
+    assert SOON_TITLE not in section
 
 
 def test_external_or_absolute_sources_pass_through(client, tmp_path, monkeypatch):
@@ -202,7 +243,8 @@ def test_video_source_classification(url, kind):
     assert source["kind"] == kind
     if kind == "youtube":
         assert source["embed"].startswith("https://www.youtube-nocookie.com/embed/")
-        assert "autoplay=1" not in source["embed"] and "autoplay=0" not in source["embed"]
+        # autoplay is opt-in and only fires after the visitor clicks Watch Tutorial (never on page load).
+        assert "autoplay=1" in source["embed"]
         assert source["link"].startswith("https://www.youtube.com/watch?v=")
     elif kind == "drive":
         assert source["embed"].startswith("https://drive.google.com/file/d/")
@@ -230,14 +272,15 @@ def test_youtube_and_mp4_sources_render_the_right_player(client, tmp_path, monke
     import html as html_lib
     section = html_lib.unescape(_section(client.get("/app").text))
     assert 'data-tut-kind="youtube"' in section
-    assert 'data-tut-embed="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&modestbranding=1&playsinline=1"' in section
+    assert 'data-tut-embed="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&modestbranding=1&playsinline=1&autoplay=1"' in section
     assert 'data-tut-kind="file"' in section
     assert 'data-tut-src="https://cdn.example.com/instagram.mp4?token=abc"' in section
     assert 'data-tut-kind="drive"' in section
     assert 'data-tut-embed="https://drive.google.com/file/d/1AbC_dEfGhIjKlMnOpQrStUvWxYz/preview"' in section
-    # the empty card keeps the honest coming-soon state and has no player source
-    assert section.count('data-tut-kind=""') == 1
-    assert '<span class="mg-tut-soon">' in section
+    # the empty card keeps the honest coming-soon panel and has no player trigger
+    empty = _article(section, "tiktok")
+    assert 'data-tut-kind=""' in empty
+    assert SOON_TITLE in empty and "data-tut-open" not in empty
     # nothing is attached to the <video> up front, and nothing autoplays
     tag = re.search(r'<video id="tutVideo"[^>]*>', section).group(0)
     assert " src=" not in tag and "autoplay" not in tag
@@ -253,32 +296,55 @@ def test_unsupported_links_are_marked_for_the_error_panel(client, tmp_path, monk
     assert 'data-tut-kind="unsupported"' in section
     assert 'data-tut-link="https://example.com/not-a-video"' in section
     assert 'class="mg-tut-soon"' not in section
+    assert "data-tut-open" in section  # opens the explanatory error panel, never "coming soon"
 
 
 def _featured_config(video: str) -> dict:
     return {"enabled": True, "title": "Tutorials", "featured": {
-        "id": "intro", "platform": "other", "name": "Quick start",
-        "title": "MediaGrab in 60 seconds", "description": "One minute.",
-        "poster": "intro-tutorial.svg", "video": video,
+        "id": "youtube", "platform": "youtube", "name": "YouTube",
+        "title": "YouTube walkthrough", "description": "Paste, pick, save.",
+        "poster": "youtube-tutorial.svg", "video": video,
     }, "cards": [{"platform": "facebook", "title": "Facebook walkthrough", "video": ""}]}
 
 
-def test_featured_intro_appears_only_once_it_has_a_video(client, tmp_path, monkeypatch):
+def test_youtube_card_is_static_until_a_url_is_configured_then_becomes_a_player(client, tmp_path, monkeypatch):
     path = tmp_path / "tutorials.json"
     monkeypatch.setattr(settings, "tutorials_file", path)
 
     path.write_text(json.dumps(_featured_config("")), encoding="utf-8")
     section = _section(client.get("/app").text)
-    assert 'data-tut-id="intro"' not in section
-    assert "mg-tut-featured" not in section
+    featured = _article(section, "youtube")
+    assert 'class="mg-tut-card mg-tut-featured"' in section
+    assert 'data-tut-platform="youtube"' in featured
+    assert 'data-tut-kind=""' in featured
+    assert "data-tut-open" not in featured
+    assert SOON_TITLE in featured and SOON_TEXT in featured
+    assert "Watch Tutorial" not in section
+    assert section.index('data-tut-id="youtube"') < section.index('data-tut-id="facebook"')
 
     path.write_text(json.dumps(_featured_config("https://youtu.be/dQw4w9WgXcQ")), encoding="utf-8")
+    section = html_lib.unescape(_section(client.get("/app").text))
+    featured = _article(section, "youtube")
+    assert 'data-tut-kind="youtube"' in featured
+    assert 'data-tut-embed="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&modestbranding=1&playsinline=1&autoplay=1"' in featured
+    assert "data-tut-open" in featured
+    assert "Watch Tutorial" in featured
+    assert SOON_TITLE not in featured  # a configured YouTube URL must never show "coming soon"
+    # the four platform cards are unaffected; only the YouTube card became playable
+    facebook = _article(section, "facebook")
+    assert SOON_TITLE in facebook and "data-tut-open" not in facebook
+
+
+def test_youtube_env_override_makes_the_shipped_card_playable_without_editing_json(client, monkeypatch):
+    monkeypatch.setattr(settings, "tutorial_youtube_url", "https://www.youtube.com/shorts/dQw4w9WgXcQ")
     section = _section(client.get("/app").text)
-    assert 'class="mg-tut-card mg-tut-featured"' in section
-    assert 'data-tut-id="intro"' in section
-    assert 'data-tut-kind="youtube"' in section
-    assert section.index('data-tut-id="intro"') < section.index('data-tut-id="facebook"')
-    assert "Start here" in section
+    featured = _article(section, "youtube")
+    assert 'data-tut-kind="youtube"' in featured
+    assert "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" in featured
+    assert "data-tut-open" in featured
+    assert SOON_TITLE not in featured
+    # the env override only fills the YouTube card, never invents another platform
+    assert section.count(SOON_TITLE) == 4
 
 
 def test_player_ships_loading_and_error_controls(client):
@@ -288,6 +354,8 @@ def test_player_ships_loading_and_error_controls(client):
     assert 'data-tut-retry' in html and 'id="tutOpen"' in html
     assert 'id="tutFrame"' in html and "allowfullscreen" in html
     assert "youtube-nocookie" not in html  # no third-party frame exists until a card is opened
+    assert 'id="tutYouTubeLink"' in html and "Open on YouTube" in html
+    assert 'id="tutYouTubeNote"' in html and "may be blocking the embed" in html
 
 
 def test_client_never_autoplays_and_releases_embeds():
@@ -306,5 +374,6 @@ def test_csp_allows_the_supported_tutorial_players(client):
     assert "frame-src" in csp
 
 
-def test_shipped_intro_cover_exists():
-    assert (settings.static_dir / "img" / "tutorials" / "intro-tutorial.svg").is_file()
+def test_shipped_covers_exist():
+    for name in ("youtube-tutorial.svg", "intro-tutorial.svg"):
+        assert (settings.static_dir / "img" / "tutorials" / name).is_file()
