@@ -121,6 +121,8 @@ function init() {
     showLoading();
     armTimer();            // armed before load(): a cached file may fire loadedmetadata immediately
     try { video.load(); } catch { fail(false); return; }
+    // Watch and Retry both come from a user gesture. Native controls remain available if playback is blocked.
+    video.play().catch(() => {});
     if (video.readyState >= 1) { clearTimer(); hideLoading(); }
   };
 
