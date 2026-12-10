@@ -1505,11 +1505,6 @@ function renderQueueItem(j) {
   }
   const c = itemContent(j);
   const n = nodesFor(el);
-  // Set the exact reported width immediately (so the card is correct even before a frame paints);
-  // the spring in liquid.js then animates from whatever is on screen towards that value.
-  if (n.fill && j.status !== 'queued' && j.status !== 'preparing' && n.fill.style.width !== `${c.pct}%`) {
-    n.fill.style.width = `${c.pct}%`;
-  }
   if (n.stage) {
     const txt = stageText(j);
     const last = n.stage.lastChild;

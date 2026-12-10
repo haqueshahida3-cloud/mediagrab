@@ -89,3 +89,30 @@
   .l-menu-btn svg { transition: none; }
 }
 
+
+/* A two-column download desk, stacked in reading order on phones. */
+.page-landing .hero {
+  padding: clamp(36px, 7vw, 100px) 0 clamp(28px, 5vw, 68px);
+  text-align: start;
+  background: radial-gradient(ellipse at 85% 32%, color-mix(in srgb, var(--a2) 13%, transparent), transparent 60%);
+}
+.landing-stage { display: grid; gap: 24px clamp(24px, 5vw, 72px); align-items: center; }
+.landing-intro { min-width: 0; }
+.landing-intro .hero-title { font-size: clamp(2.4rem, 5.3vw, 5rem); line-height: 1.02; margin: 18px 0; }
+.landing-intro .hero-sub { margin: 0; max-width: 45ch; }
+.landing-stage .l-search {
+  width: 100%; min-width: 0; margin: 0; padding: clamp(18px, 3vw, 32px);
+  background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: 20px;
+  box-shadow: var(--shadow-sm);
+}
+.landing-field-label { display: block; margin-bottom: 12px; color: var(--text); font-weight: 700; }
+.landing-stage .search-box { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; padding: 8px; border-radius: 12px; }
+.landing-stage .sb-go { grid-column: 1 / -1; width: 100%; justify-content: center; }
+.landing-guide { display: inline-block; margin-top: 16px; color: var(--text-2); text-decoration: underline; text-underline-offset: .24em; }
+.landing-stage .hero-trust { grid-column: 1 / -1; justify-content: flex-start; margin: 0; }
+.page-landing .l-section { padding-block: clamp(32px, 5vw, 64px); }
+.page-landing .l-section-head { text-align: start; max-width: none; margin-bottom: 22px; }
+.page-landing .l-strip { justify-content: flex-start; max-width: none; }
+@media (min-width: 860px) {
+  .landing-stage { grid-template-columns: 1.1fr 1fr; }
+}

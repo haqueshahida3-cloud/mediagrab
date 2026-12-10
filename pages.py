@@ -409,6 +409,7 @@ async def landing_page(request: Request):
         snippet = tutorial_snippet(request, lang_of(request))
         if snippet:
             html = html.replace("</head>", f'  <link rel="stylesheet" href="/static/css/tutorials.css?v={settings.version}">\n</head>', 1)
+            html = html.replace('class="landing-guide" href="/how-to-use"', 'class="landing-guide" href="#tutorials"', 1)
             html = html.replace(footer, snippet + "\n  " + footer, 1)
             html = html.replace("</body>", f'  <script type="module" src="/static/js/tutorials.js?v={settings.version}"></script>\n</body>', 1)
     return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
