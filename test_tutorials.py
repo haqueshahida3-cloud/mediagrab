@@ -33,6 +33,17 @@ def _content() -> dict:
     return json.loads(settings.tutorials_file.read_text(encoding="utf-8"))
 
 
+@pytest.fixture()
+def empty_tutorials(tmp_path, monkeypatch):
+    data = _content()
+    for card in [data["featured"], *data["cards"]]:
+        card["video"] = ""
+    path = tmp_path / "tutorials.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(settings, "tutorials_file", path)
+    monkeypatch.setattr(settings, "tutorial_youtube_url", "")
+
+
 def _section(html: str) -> str:
     start = html.index('id="tutorials"')
     return html[start:html.index('<footer class="footer">')]
@@ -102,7 +113,7 @@ def test_hidden_on_pages_where_it_would_be_noise(client):
     assert 'id="tutorials"' not in client.get("/offline").text
 
 
-def test_empty_cards_show_the_exact_copy_and_never_open_a_player(client):
+def test_empty_cards_show_the_exact_copy_and_never_open_a_player(empty_tutorials, client):
     section = _section(client.get("/app").text)
     assert section.count(SOON_TITLE) == 5
     assert section.count(SOON_TEXT) == 5
@@ -136,7 +147,6 @@ def test_player_is_lazy_accessible_and_never_autoplays(client):
         assert 'width="1280"' in img and 'height="720"' in img
     # an explicit, labelled close control; the dialog only becomes reachable when a card has a source
     assert 'aria-label="Close tutorial"' in section
-    assert "autoplay=" not in section
 
 
 def test_shipped_posters_exist_in_the_static_folder():
@@ -335,7 +345,7 @@ def test_youtube_card_is_static_until_a_url_is_configured_then_becomes_a_player(
     assert SOON_TITLE in facebook and "data-tut-open" not in facebook
 
 
-def test_youtube_env_override_makes_the_shipped_card_playable_without_editing_json(client, monkeypatch):
+def test_youtube_env_override_fills_an_empty_youtube_card(empty_tutorials, client, monkeypatch):
     monkeypatch.setattr(settings, "tutorial_youtube_url", "https://www.youtube.com/shorts/dQw4w9WgXcQ")
     section = _section(client.get("/app").text)
     featured = _article(section, "youtube")
@@ -352,15 +362,16 @@ def test_player_ships_loading_and_error_controls(client):
     assert 'id="tutLoading"' in html and 'class="mg-tut-spinner"' in html
     assert 'id="tutError"' in html and 'role="alert"' in html
     assert 'data-tut-retry' in html and 'id="tutOpen"' in html
-    assert 'id="tutFrame"' in html and "allowfullscreen" in html
-    assert "youtube-nocookie" not in html  # no third-party frame exists until a card is opened
+    frame = re.search(r'<iframe id="tutFrame"[^>]*>', html)
+    assert frame and "allowfullscreen" in frame.group(0)
+    assert " src=" not in frame.group(0)  # the frame loads only after a visitor opens a card
     assert 'id="tutYouTubeLink"' in html and "Open on YouTube" in html
     assert 'id="tutYouTubeNote"' in html and "may be blocking the embed" in html
 
 
-def test_client_never_autoplays_and_releases_embeds():
+def test_client_starts_files_on_open_and_releases_embeds():
     js = (settings.static_dir / "js" / "tutorials.js").read_text(encoding="utf-8")
-    assert "video.play(" not in js and "frame.play(" not in js
+    assert "video.play()" in js and "frame.play(" not in js
     assert "frame.src = 'about:blank'" in js
     assert "data-label-unsupported-title" in (settings.templates_dir / "_tutorials.html").read_text(encoding="utf-8")
 

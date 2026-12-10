@@ -33,8 +33,8 @@
       "en": "YouTube video tutorial thumbnail",
       "bn": "YouTube ভিডিও টিউটোরিয়ালের থাম্বনেইল"
     },
-    "video": "",
-    "duration": ""
+    "video": "youtube-tutorial.mp4",
+    "duration": "0:15"
   },
   "labels": {
     "watch": {
@@ -128,8 +128,8 @@
         "en": "Facebook video tutorial thumbnail",
         "bn": "Facebook ভিডিও টিউটোরিয়ালের থাম্বনেইল"
       },
-      "video": "",
-      "duration": ""
+      "video": "facebook-tutorial.mp4",
+      "duration": "0:15"
     },
     {
       "id": "instagram",
@@ -151,8 +151,8 @@
         "en": "Instagram video tutorial thumbnail",
         "bn": "Instagram ভিডিও টিউটোরিয়ালের থাম্বনেইল"
       },
-      "video": "",
-      "duration": ""
+      "video": "instagram-tutorial.mp4",
+      "duration": "0:15"
     },
     {
       "id": "tiktok",
@@ -174,8 +174,8 @@
         "en": "TikTok video tutorial thumbnail",
         "bn": "TikTok ভিডিও টিউটোরিয়ালের থাম্বনেইল"
       },
-      "video": "",
-      "duration": ""
+      "video": "tiktok-tutorial.mp4",
+      "duration": "0:15"
     },
     {
       "id": "twitter",
@@ -197,8 +197,8 @@
         "en": "X (Twitter) video tutorial thumbnail",
         "bn": "X (টুইটার) ভিডিও টিউটোরিয়ালের থাম্বনেইল"
       },
-      "video": "",
-      "duration": ""
+      "video": "twitter-tutorial.mp4",
+      "duration": "0:15"
     }
   ]
 }
