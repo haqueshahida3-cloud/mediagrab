@@ -10,6 +10,7 @@ import shutil
 import sys
 
 MANIFEST = {
+ "native_photos.py": "app/native_photos.py",
  "_release_menu.html": "templates/_release_menu.html",
  "_creator_rights.html": "templates/_creator_rights.html",
  "transitions.js": "static/js/transitions.js",

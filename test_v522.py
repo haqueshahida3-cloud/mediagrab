@@ -9,6 +9,12 @@ from app.main import app
 from app.ytdl import MediaError
 from app.utils import detect_platform
 
+@pytest.fixture(autouse=True)
+def isolate_native_fallback():
+    with patch('app.native_photos.extract', return_value=None):
+        yield
+
+
 CASES = [('reddit', 'https://www.reddit.com/r/test/comments/abc123/title/'),
          ('pinterest', 'https://www.pinterest.com/pin/123456789/')]
 

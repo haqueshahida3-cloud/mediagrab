@@ -2,6 +2,8 @@
 
 ## 5.2.2 — 2026-12-11
 
+- Add independent Reddit JSON and Pinterest exact-pin structured-data photo extraction before gallery-dl; validate redirects, bound response sizes and reject video/related-pin previews.
+
 - Fix missing Reddit/Pinterest photos by detecting native photos before video extraction; resolve single-post short-link queues, accept Reddit mobile share URLs, and pass configured proxy/cookies to the photo extractor.
 
 - Add native Reddit/Pinterest single-post photo extraction with isolated, time-bounded gallery-dl jobs and deduplicated public media URLs.
