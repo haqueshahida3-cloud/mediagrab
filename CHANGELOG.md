@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.0.0 — 2026-12-11
+
+- Shared glass surfaces with opaque/reduced-transparency fallbacks.
+- Explicit single-chapter clip guidance and precise-cut selection; fixed empty chapter selection.
+- Strict TikTok original-watermarked-source option; platform aspect-ratio presets with padded FFmpeg conversion.
+- Pause queued jobs, remove individual active jobs, retain expired jobs for retry, and recover local waiting requests after refresh.
+- Privacy choices, opt-in link history, queue recovery toggle, browser-data export/erasure, and server rights-request contact.
+- Expanded Feedback & Broken-Link Reporter description and v5 regression tests. See `docs/V5.md` for limitations.
+
 ## 4.5.0 — 2026-12-05
 
 The tutorial section is now honest about what it has. A wide **YouTube** walkthrough card sits above

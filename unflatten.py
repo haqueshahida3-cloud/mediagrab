@@ -10,6 +10,8 @@ import shutil
 import sys
 
 MANIFEST = {
+ "v5.css": "static/css/v5.css",
+ "privacy.js": "static/js/privacy.js",
  "monitor.py": "app/monitor.py",
  "comments.py": "app/comments.py",
  "comment_analytics.py": "app/comment_analytics.py",

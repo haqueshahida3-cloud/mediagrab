@@ -2,8 +2,8 @@
 {% import "_macros.html" as m with context %}
 {% set bn = lang == "bn" %}
 {% block main %}
-{{ m.page_hero("Feedback & bug report" if not bn else "মতামত ও বাগ রিপোর্ট",
-   "Something broken, a quality missing, or an idea? Send it here — no account needed." if not bn else
+{{ m.page_hero("Feedback & Broken-Link Reporter" if not bn else "মতামত ও বাগ রিপোর্ট",
+   "Report a broken media link, missing quality, failed download, or share an idea — no account needed. Include what you expected, what happened, and steps to reproduce. Never include passwords or private links." if not bn else
    "কিছু ভাঙা, কোয়ালিটি নেই, নাকি নতুন আইডিয়া? এখানেই পাঠান — অ্যাকাউন্ট লাগে না।") }}
 <section class="container page-body"><div class="prose">
   <div class="info-grid">

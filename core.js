@@ -22,9 +22,18 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const truncate = (s, n) => (String(s || '').length > n ? String(s).slice(0, n - 1) + '…' : String(s || ''));
 
+function privacyAllows(key) {
+  try {
+    const p = JSON.parse(localStorage.getItem('mg.privacy') || '{}');
+    if (['history', 'recent', 'clipLast', 'feedback.email'].includes(key)) return p.history === true;
+    if (['jobs', 'pending'].includes(key)) return p.recovery !== false;
+  } catch { return false; }
+  return true;
+}
+
 export const store = {
-  get(k, d) { try { const v = localStorage.getItem('mg.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('mg.' + k, JSON.stringify(v)); } catch { /* quota */ } },
+  get(k, d) { if (!privacyAllows(k)) return d; try { const v = localStorage.getItem('mg.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { if (!privacyAllows(k)) return; try { localStorage.setItem('mg.' + k, JSON.stringify(v)); } catch { /* quota */ } },
   raw(k, v) { try { if (v === undefined) return localStorage.getItem('mg.' + k); if (v === null) return localStorage.removeItem('mg.' + k); localStorage.setItem('mg.' + k, v); } catch { return null; } },
 };
 
