@@ -2,6 +2,8 @@
 
 ## 5.2.2 — 2026-12-11
 
+- Withdraw Reddit support: remove platform/menu listings and refuse Reddit video, audio and photo requests before extraction, including recovered background jobs. Pinterest remains enabled.
+
 - Resolve Reddit mobile share links for metadata and video jobs; use domain-scoped cookies for native photo HTTP requests, log upstream HTTP failures and expose the photo-engine revision plus Reddit/Pinterest cookie presence.
 
 - Add independent Reddit JSON and Pinterest exact-pin structured-data photo extraction before gallery-dl; validate redirects, bound response sizes and reject video/related-pin previews.

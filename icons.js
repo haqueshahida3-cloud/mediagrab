@@ -103,7 +103,6 @@ export const PLATFORM_META = {
   twitter: { name: 'X (Twitter)' },
   tiktok: { name: 'TikTok' },
   vimeo: { name: 'Vimeo' },
-  reddit: { name: 'Reddit' },
   dailymotion: { name: 'Dailymotion' },
   soundcloud: { name: 'SoundCloud' },
   pinterest: { name: 'Pinterest' },

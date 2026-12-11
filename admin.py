@@ -25,7 +25,7 @@ from .ytdl import gallery_cache, has_cookies, info_cache
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 COOKIE = "mg_admin"
 SESSION_TTL = 8 * 3600
-PLATFORMS = ("youtube", "facebook", "instagram", "twitter", "tiktok", "reddit", "pinterest")
+PLATFORMS = ("youtube", "facebook", "instagram", "twitter", "tiktok", "pinterest")
 
 
 def _binding() -> str:

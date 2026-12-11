@@ -167,7 +167,7 @@ OTHER_META = {
 # Every text field may be a plain string or a {"en": "…", "bn": "…"} map; English is the fallback.
 TUTORIAL_VIDEO_BASE = "/static/video/tutorials/"
 TUTORIAL_POSTER_BASE = "/static/img/tutorials/"
-TUTORIAL_PLATFORMS = {"youtube", "facebook", "instagram", "twitter", "tiktok", "vimeo", "reddit",
+TUTORIAL_PLATFORMS = {"youtube", "facebook", "instagram", "twitter", "tiktok", "vimeo",
                       "dailymotion", "soundcloud", "pinterest", "threads", "twitch", "linkedin",
                       "snapchat", "bilibili", "other"}
 # Shell/no-content pages where a "watch the tutorial" section would only get in the way.
