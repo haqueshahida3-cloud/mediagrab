@@ -14,8 +14,8 @@ def client():
 @pytest.mark.parametrize('path', ['/', '/app', '/tools', '/feedback', '/privacy', '/dmca', '/transparency', '/faq', '/about'])
 def test_prism_styles_delivered_everywhere(client, path):
     html = client.get(path).text
-    assert settings.version == '5.1.1'
-    assert '/static/css/glass-511.css?v=5.1.1-motion2' in html
+    assert settings.version == '5.2.2'
+    assert '/static/css/glass-511.css?v=5.2.2-motion2' in html
     assert html.index('/static/css/style.css') < html.index('/static/css/glass-511.css')
 
 
@@ -43,7 +43,7 @@ def test_offline_shell_includes_prism(client):
 
 @pytest.mark.parametrize('path', ['/', '/app', '/tools', '/transparency'])
 def test_transition_module_delivered(client, path):
-    assert '/static/js/transitions.js?v=5.1.1-motion2' in client.get(path).text
+    assert '/static/js/transitions.js?v=5.2.2-motion2' in client.get(path).text
 
 
 def test_transition_progressive_enhancement(client):
@@ -57,7 +57,7 @@ def test_transition_progressive_enhancement(client):
 
 
 def test_page_entrance_has_css_fallback_and_fresh_cache(client):
-    css = client.get('/static/css/glass-511.css?v=5.1.1-motion2').text
+    css = client.get('/static/css/glass-511.css?v=5.2.2-motion2').text
     assert '@keyframes prism-workspace-enter' in css
     assert 'animation: prism-workspace-enter .55s' in css
     assert 'motion2' in client.get('/sw.js').text

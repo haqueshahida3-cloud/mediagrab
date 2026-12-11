@@ -73,6 +73,11 @@ def analyze(url: str, playlist: bool = False) -> dict:
                 return _remember(keys, {"gallery": g})
         raise
 
+    if platform in {"reddit", "pinterest"} and not raw.get("formats"):
+        g = G.public_post_gallery(url, platform)
+        if g:
+            return _remember(keys, {"gallery": g})
+
     if platform == "instagram":
         g = G.from_instagram(raw, url)
         if g:

@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.2.2 — 2026-12-11
+
+- Add native Reddit/Pinterest single-post photo extraction with isolated, time-bounded gallery-dl jobs and deduplicated public media URLs.
+- Retain yt-dlp video downloads (including normal video/audio merging) and existing photo selection/ZIP queue workflows.
+- Never substitute a generic page preview for a Reddit/Pinterest photo post.
+- Add explicit platform cards, table entries, sidebar links and honest access/quality limitations.
+- Update runtime and landing asset versions to 5.2.2; add mocked routing, extraction and UI regression tests.
+
 ## 5.1.1 — 2026-12-11
 
 - Add progressive page transitions, staggered scroll reveals, panel/dialog entrances and pointer-aware hover lifts; honor live system/app reduced-motion changes.

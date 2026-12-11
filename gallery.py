@@ -14,6 +14,9 @@ import html as htmllib
 import io
 import json
 import re
+import subprocess
+import sys
+import tempfile
 import time
 import zipfile
 from datetime import datetime, timezone
@@ -475,6 +478,62 @@ def generic_images(url: str) -> dict | None:
     })
 
 
+# ---------------------------------------------------------------------------- Reddit / Pinterest
+
+def public_post_gallery(url: str, platform: str) -> dict | None:
+    """Native post media only; never mislabel an Open Graph preview as a photo post.
+
+    Run gallery-dl in isolation so concurrent requests cannot mutate global configuration.
+    Video manifests remain with yt-dlp so Reddit video/audio tracks are merged correctly.
+    """
+    if platform not in {"reddit", "pinterest"} or detect_platform(url) != platform:
+        return None
+    path = urlparse(url).path
+    host = (urlparse(url).hostname or "").lower()
+    single_post = (platform == "reddit" and (re.search(r"/(?:comments|gallery)/[a-z0-9]+", path)
+                   or host == "redd.it" or host == "i.redd.it")) or (
+                   platform == "pinterest" and (re.match(r"/pin/[^/]+", path) or host == "pin.it"))
+    if not single_post:
+        return None  # no profile, subreddit, search or board crawls
+    cmd = [sys.executable, "-m", "gallery_dl", "--config-ignore", "--dump-json",
+           "--range", f"1-{settings.max_gallery_items}", "--retries", "1", "--timeout", "15",
+           "-o", "extractor.reddit.recursion=0", "--", url]
+    try:
+        with tempfile.TemporaryFile() as output:
+            result = subprocess.run(cmd, stdout=output, stderr=subprocess.DEVNULL, timeout=45)
+            if result.returncode or output.tell() > 4 * 1024 * 1024:
+                return None
+            output.seek(0)
+            messages = json.load(output)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    items, metadata, seen = [], {}, set()
+    for msg in messages if isinstance(messages, list) else []:
+        if not isinstance(msg, list) or len(msg) < 3 or msg[0] != 3 or not isinstance(msg[2], dict):
+            continue
+        media_url, meta = msg[1], msg[2]
+        if not isinstance(media_url, str) or media_url in seen:
+            continue
+        ext = str(meta.get("extension") or _ext_from_url(media_url, "")).lower()
+        if ext not in {"jpg", "jpeg", "png", "webp", "gif", "avif", "mp4", "webm"}:
+            continue
+        if not media_url.startswith(("https://", "http://")) or not is_public_http_url(media_url):
+            continue
+        seen.add(media_url)
+        metadata = metadata or meta
+        items.append({"type": "video" if ext in {"mp4", "webm"} else "image", "url": media_url,
+                      "ext": ext, "width": meta.get("width"), "height": meta.get("height")})
+        if len(items) >= settings.max_gallery_items:
+            break
+    if not items:
+        return None
+    return _finish({"platform": platform, "url": url, "id": str(metadata.get("id") or ""),
+                    "title": str(metadata.get("title") or metadata.get("description") or f"{platform.title()} post")[:200],
+                    "description": str(metadata.get("description") or "")[:5000],
+                    "uploader": str(metadata.get("author") or metadata.get("username") or platform),
+                    "items": items, "referer": f"https://www.{platform}.com/"})
+
+
 # ---------------------------------------------------------------------------- downloads
 class StopDownload(Exception):
     """Raised by the cancel/pause callback to abort a transfer."""
@@ -608,6 +667,8 @@ def find_gallery(url: str, platform: str, info: dict | None = None, *, after_err
             return twitter_media(url)
         if platform == "facebook":
             return facebook_media(url)
+        if platform in {"reddit", "pinterest"}:
+            return public_post_gallery(url, platform)
         if after_error and platform not in ("youtube",):
             return generic_images(url)
     except MediaError:
