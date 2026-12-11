@@ -3,7 +3,7 @@ const root = document.documentElement;
 const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
 const running = new Set();
 const revealed = new WeakSet();
-const selector = '.qcard, .info-card, .tool-card, .tutorial-card, .glass-release';
+const selector = '.qcard, .info-card, .tool-card, .tutorial-card, .rc, .result-card, .modal-box';
 const panels = '.rc-panel, .tool-panel, [data-dpanel], .modal, .drawer';
 const reduced = () => preference.matches || root.dataset.motion === 'reduce';
 
@@ -32,8 +32,8 @@ const observer = typeof IntersectionObserver === 'function' ? new IntersectionOb
 
 function discover(node) {
   if (!(node instanceof Element)) return;
-  if (node.matches(selector)) observer?.observe(node);
-  node.querySelectorAll(selector).forEach((el) => observer?.observe(el));
+  if (node.matches(selector)) observer ? observer.observe(node) : enter(node);
+  node.querySelectorAll(selector).forEach((el) => observer ? observer.observe(el) : enter(el));
 }
 discover(document.body);
 

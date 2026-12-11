@@ -108,3 +108,22 @@ body { color: var(--text); }
   :is(.qcard, .info-card, .tool-card, .tutorial-card):hover { transform: none; }
 }
 [data-motion="reduce"] :is(.qcard, .info-card, .tool-card, .tutorial-card):hover { transform: none; }
+
+/* Initial-page fallback also works without cross-document View Transitions or JS. */
+@keyframes prism-workspace-enter {
+  from { opacity: .35; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+#main > :is(.glass-release, .hero, .page-hero) {
+  animation: prism-workspace-enter .55s cubic-bezier(.22,1,.36,1) both;
+}
+.creator-menu { margin: 10px 8px; border: 1px solid var(--prism-line); border-radius: 12px; background: var(--prism-panel); }
+.creator-menu summary { padding: 12px; cursor: pointer; font-size: .82rem; font-weight: 650; color: var(--text); }
+.creator-menu-body { padding: 0 12px 14px; font-size: .8rem; line-height: 1.65; color: var(--text-2); }
+.creator-menu-body p { margin: 0 0 10px; }
+.creator-menu-body a { display: inline; text-decoration: underline; color: var(--text); }
+.l-footer-links .creator-menu { max-width: 320px; }
+@media (prefers-reduced-motion: reduce) {
+  #main > :is(.glass-release, .hero, .page-hero) { animation: none; }
+}
+[data-motion="reduce"] #main > :is(.glass-release, .hero, .page-hero) { animation: none; }
