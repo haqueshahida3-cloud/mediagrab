@@ -47,6 +47,7 @@
   <script type="application/ld+json">{{ ldjson({"@context": "https://schema.org", "@type": "Organization", "name": app_name, "url": base + "/", "logo": base + "/static/icons/icon-512.png"}) }}</script>
   {% block jsonld %}{% endblock %}
   <link rel="stylesheet" href="/static/css/v5.css?v={{ version }}">
+  <link rel="stylesheet" href="/static/css/glass-511.css?v={{ version }}">
   {% block head %}{% endblock %}
 </head>
 <body class="page-{{ key }} app-shell" data-page="{{ key }}" data-version="{{ version }}">
