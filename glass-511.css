@@ -1,0 +1,84 @@
+/* MediaGrab 5.1.1 — Prism Glass. Loaded last across both application and landing. */
+:root {
+  --prism-solid: var(--bg-elev, #111a30);
+  --prism-panel: var(--prism-solid);
+  --prism-line: color-mix(in srgb, var(--text, #f4f7ff) 18%, transparent);
+  --prism-shadow: 0 24px 64px -32px #02061780, inset 0 1px 0 var(--sheen, #ffffff20);
+  --prism-radius: 24px;
+}
+/* Opaque by default; translucency is an enhancement rather than a requirement. */
+@supports (backdrop-filter: blur(20px)) {
+  :root { --prism-panel: color-mix(in srgb, var(--bg-elev, #111a30) 83%, transparent); }
+  :is(.nav, .side-nav, .drawer, .modal-box, .search-box, .batch-box, .rc, .result-card,
+      .tool-card, .qcard, .info-card, .adv-block, .q-item, .footer-glass, .prose,
+      .tutorial-card, .l-cta, .l-footer-inner, .creator-notice, .glass-release) {
+    backdrop-filter: blur(22px) saturate(135%);
+    -webkit-backdrop-filter: blur(22px) saturate(135%);
+  }
+}
+:is(.nav, .side-nav, .drawer, .modal-box, .search-box, .batch-box, .rc, .result-card,
+    .tool-card, .qcard, .info-card, .adv-block, .q-item, .footer-glass, .prose,
+    .tutorial-card, .l-cta, .l-footer-inner, .creator-notice, .glass-release) {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--a3, #38bdf8) 7%, transparent), transparent 55%), var(--prism-panel);
+  border: 1px solid var(--prism-line);
+  border-radius: var(--prism-radius);
+  box-shadow: var(--prism-shadow);
+}
+body { color: var(--text); }
+.bg-fx { background: radial-gradient(ellipse at 10% 15%, color-mix(in srgb, var(--a1) 13%, transparent), transparent 48%), radial-gradient(ellipse at 90% 70%, color-mix(in srgb, var(--a3) 12%, transparent), transparent 52%); }
+.nav { border-bottom-color: var(--prism-line); }
+.side-nav { border-inline-end-color: var(--prism-line); }
+.side-link { border-radius: 12px; }
+.side-link.active { background: var(--surface-3); box-shadow: inset 3px 0 0 var(--a3), inset 0 1px 0 var(--sheen); }
+[dir="rtl"] .side-link.active { box-shadow: inset -3px 0 0 var(--a3), inset 0 1px 0 var(--sheen); }
+.hero-title, .page-hero h1 { letter-spacing: -.045em; text-wrap: balance; }
+.hero-sub, .page-hero p { line-height: 1.75; }
+.hero-trust > span { border: 1px solid var(--prism-line); border-radius: 12px; padding: 8px 10px; background: var(--surface); }
+.search-box { border-color: color-mix(in srgb, var(--a3) 45%, var(--prism-line)); padding: 10px; }
+.search-box:focus-within { outline: 2px solid var(--a3); outline-offset: 4px; }
+:is(.input, .select, textarea, .batch-box textarea) { background: var(--input-bg); color: var(--text); border-color: var(--prism-line); border-radius: 12px; }
+.select option { background: var(--bg-elev); color: var(--text); }
+:is(.btn, .chip-btn, .icon-btn, .sb-paste, .sb-clear) { border-radius: 12px; }
+.btn-primary { box-shadow: inset 0 1px 0 #ffffff55, 0 8px 24px -12px var(--a1); }
+:is(.tools-tabs, .rc-tabs, .mode-tabs, .drawer-tabs) { gap: 6px; }
+:is(.tool-card, .info-card, .qcard, .adv-block) { transition: border-color .18s ease, box-shadow .18s ease; }
+:is(.tool-card, .info-card, .qcard, .adv-block):hover { border-color: color-mix(in srgb, var(--a3) 50%, var(--prism-line)); }
+.q-actions .chip-btn { min-height: 40px; }
+.q-item { margin-block: 12px; }
+.footer-glass { border-top-color: color-mix(in srgb, var(--a3) 35%, var(--prism-line)); }
+.creator-notice { border-inline-start: 4px solid var(--a3); }
+.glass-release { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px; margin-block: 18px; }
+.glass-release-copy { display: grid; gap: 5px; }
+.glass-release-copy small { color: var(--text-2); line-height: 1.6; }
+.glass-release-label { color: var(--a3); font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.glass-release strong { color: var(--text); font-size: 1.1rem; }
+.glass-release-links { display: flex; flex-wrap: wrap; gap: 8px; }
+:focus-visible { outline: 2px solid var(--a3, #38bdf8); outline-offset: 4px; }
+[data-theme="light"] { --prism-shadow: 0 20px 60px -32px #243e6f55, inset 0 1px 0 #fff; }
+[data-theme="light"] .search-box { background: var(--prism-panel); box-shadow: var(--prism-shadow); }
+[data-theme="amoled"] { --prism-solid: #070b12; }
+@media (max-width: 720px) {
+  :root { --prism-radius: 18px; }
+  .glass-release { align-items: flex-start; flex-direction: column; padding: 16px; }
+  .glass-release-links { width: 100%; }
+  .glass-release-links a { flex: 1; justify-content: center; min-height: 44px; }
+  .hero-trust { gap: 8px; }
+  .hero-trust > span { font-size: .75rem; }
+  .creator-notice { padding: 16px; }
+  .q-actions { display: flex; flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+[data-motion="reduce"] *, [data-motion="reduce"] *::before, [data-motion="reduce"] *::after {
+  animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important;
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --prism-panel: var(--prism-solid); --v5-glass: var(--prism-solid); }
+  *, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+}
+@media (forced-colors: active) {
+  :is(.nav, .side-nav, .drawer, .modal-box, .search-box, .tool-card, .q-item, .creator-notice, .glass-release) { background: Canvas; color: CanvasText; border: 1px solid CanvasText; box-shadow: none; }
+  .glass-release-label, .glass-release strong, .glass-release-copy small { color: CanvasText; }
+  :focus-visible { outline-color: Highlight; }
+}

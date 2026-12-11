@@ -47,13 +47,21 @@
   <script type="application/ld+json">{{ ldjson({"@context": "https://schema.org", "@type": "Organization", "name": app_name, "url": base + "/", "logo": base + "/static/icons/icon-512.png"}) }}</script>
   {% block jsonld %}{% endblock %}
   <link rel="stylesheet" href="/static/css/v5.css?v={{ version }}">
+  <link rel="stylesheet" href="/static/css/glass-511.css?v={{ version }}">
   {% block head %}{% endblock %}
 </head>
 <body class="page-{{ key }} app-shell" data-page="{{ key }}" data-version="{{ version }}">
   <a class="skip-link" href="#main">{{ t.skip }}</a>
   <div class="bg-fx" aria-hidden="true"><div class="bg-image" id="bgImage"></div><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><div class="grid-overlay"></div><canvas id="bgParticles"></canvas></div>
   {% include "_nav.html" %}
-  <main id="main">{% block main %}{% endblock %}</main>
+  <main id="main">
+    <aside class="container creator-notice" aria-labelledby="creatorNoticeTitle">
+      <h2 id="creatorNoticeTitle">{{ "কপিরাইট ও নির্মাতার অধিকারকে সম্মান করুন" if lang == "bn" else "Respect copyright & creator rights" }}</h2>
+      <p>{{ "শুধু নিজের, অনুমতিপ্রাপ্ত বা আইনসম্মতভাবে ডাউনলোডযোগ্য কনটেন্ট সংরক্ষণ করুন। পাবলিক লিংক মানেই অনুমতি নয়। অনুমতি ছাড়া পুনঃপ্রকাশ করবেন না, DRM বা অ্যাক্সেস নিয়ন্ত্রণ এড়াবেন না। প্ল্যাটফর্মের শর্ত ও নির্মাতার লাইসেন্স মেনে চলুন।" if lang == "bn" else "Download only content you own, have permission to save, or are legally entitled to use. A public link is not permission. Do not redistribute without authorization or bypass DRM or access controls. Respect platform terms and creator licenses." }}</p>
+      <a href="/dmca">{{ "কপিরাইট অভিযোগ জানান" if lang == "bn" else "Report copyright infringement" }}</a>
+      <span aria-hidden="true"> · </span><a href="/transparency">{{ "পাবলিক ট্রান্সপারেন্সি রিপোর্ট" if lang == "bn" else "Public Transparency Report" }}</a>
+    </aside>
+    {% block main %}{% endblock %}</main>
   {# Video tutorials — content from content/tutorials.json; sits above the footer on every page #}
   {% include "_tutorials.html" %}
   {% include "_footer.html" %}

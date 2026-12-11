@@ -21,6 +21,7 @@
         <div><h4 data-i18n="footer.legal">{{ t.legal }}</h4><ul>
           <li><a href="/privacy" data-i18n="nav.privacy">{{ t.privacy }}</a></li>
           <li><a href="/terms" data-i18n="nav.terms">{{ t.terms }}</a></li>
+          <li><a href="/transparency">{{ "ট্রান্সপারেন্সি রিপোর্ট" if lang == "bn" else "Transparency report" }}</a></li>
           <li><a href="/dmca" data-i18n="nav.dmca">{{ t.dmca }}</a></li></ul></div>
       </div>
       {% if settings.bot_enabled and settings.bot_provider == "recaptcha" %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% set bn = lang == "bn" %}
+{% block main %}
+{{ m.page_hero("পাবলিক ট্রান্সপারেন্সি রিপোর্ট" if bn else "Public Transparency Report", "আপটাইম, কপিরাইট অনুরোধ ও গোপনীয়তা সম্পর্কে ত্রৈমাসিক জবাবদিহি।" if bn else "Quarterly accountability for availability, copyright requests and privacy.") }}
+<section class="container page-body"><div class="prose">
+  <p><strong>{{ "সর্বশেষ আপডেট: ১১ ডিসেম্বর ২০২৬ (UTC)" if bn else "Last editorial update: 11 December 2026 (UTC)" }}</strong></p>
+  <p>{{ "যাচাইকৃত পরিসংখ্যান এখনও প্রকাশিত হয়নি। ‘প্রকাশিত নয়’ মানে শূন্য ঘটনা, শতভাগ আপটাইম বা যাচাইকৃত আইনি সম্মতি নয়।" if bn else "Verified operational statistics have not yet been published. “Not published” does not mean zero incidents, 100% uptime, or independently verified legal compliance." }}</p>
+  <h2>{{ "ত্রৈমাসিক সারসংক্ষেপ" if bn else "Quarterly summaries" }}</h2>
+  <div class="transparency-table" tabindex="0" role="region" aria-label="{{ 'ত্রৈমাসিক পরিসংখ্যান' if bn else 'Quarterly statistics' }}">
+  <table>
+    <caption>{{ "সব সময়সীমা UTC; ক্যালেন্ডার ত্রৈমাসিক।" if bn else "All reporting periods use UTC calendar quarters." }}</caption>
+    <thead><tr><th scope="col">{{ "সময়কাল" if bn else "Period" }}</th><th scope="col">{{ "অবস্থা" if bn else "Status" }}</th><th scope="col">{{ "আপটাইম / পরিমাপের কভারেজ" if bn else "Uptime / monitoring coverage" }}</th><th scope="col">{{ "DMCA / কপিরাইট পরিসংখ্যান" if bn else "DMCA / copyright statistics" }}</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">2026 Q3<br>1 Jul – 30 Sep</th><td>{{ "প্রকাশের অপেক্ষায়" if bn else "Awaiting publication" }}</td><td>{{ "প্রকাশিত নয়" if bn else "Not published" }}</td><td>{{ "প্রকাশিত নয়" if bn else "Not published" }}</td></tr>
+      <tr><th scope="row">2026 Q4<br>1 Oct – 31 Dec</th><td>{{ "চলমান; চূড়ান্ত রিপোর্ট নয়" if bn else "In progress; not a final report" }}</td><td>{{ "প্রকাশিত নয়" if bn else "Not published" }}</td><td>{{ "প্রকাশিত নয়" if bn else "Not published" }}</td></tr>
+    </tbody>
+  </table></div>
+  <h2>{{ "পরিমাপ ও প্রকাশ পদ্ধতি" if bn else "Measurement & publication methodology" }}</h2>
+  <p>{{ "প্রতি ত্রৈমাসিক শেষের ৩০ দিনের মধ্যে পর্যালোচিত রিপোর্ট প্রকাশের লক্ষ্য। রিপোর্ট না থাকলে প্রকাশের অপেক্ষায় দেখানো হবে। সংশোধনে তারিখ ও কারণ যুক্ত থাকবে এবং আগের রিপোর্ট সংরক্ষিত থাকবে।" if bn else "Our publication target is within 30 days after each quarter ends, following operator review. Missing reports remain marked awaiting publication. Corrections should include a dated explanation and preserve earlier quarterly reports." }}</p>
+  <ul>
+    <li>{{ "আপটাইম: বাহ্যিক মনিটরের সফল চেক ÷ মোট নির্ধারিত চেক × ১০০। কভারেজ, চেকের ব্যবধান, ডাউনটাইম ও পরিকল্পিত রক্ষণাবেক্ষণ আলাদা দেখাতে হবে। অনুপস্থিত ডেটাকে সফল চেক ধরা হবে না। সার্ভারের বর্তমান রানটাইম ত্রৈমাসিক আপটাইম নয়।" if bn else "Availability: successful external checks divided by scheduled checks × 100. Publish monitoring coverage, check interval, downtime and planned maintenance separately; never count missing samples as successful. Current process uptime is not quarterly availability." }}</li>
+    <li>{{ "কপিরাইট: প্রাপ্ত নোটিশ, বৈধ/কার্যকরযোগ্য, অসম্পূর্ণ/প্রত্যাখ্যাত, গৃহীত পদক্ষেপ, অপেক্ষমাণ, পাল্টা নোটিশ ও মধ্যম প্রতিক্রিয়া সময় প্রকাশ করতে হবে। মূল প্ল্যাটফর্মের অপসারণকে আমাদের পদক্ষেপ হিসেবে গণনা করা যাবে না।" if bn else "Copyright: publish notices received, valid/actionable notices, incomplete or rejected notices, actions taken, pending cases, counter-notices received and median first-response time. Count notices separately from affected URLs. Do not count removal by the source platform as a MediaGrab action." }}</li>
+    <li>{{ "প্রতিক্রিয়া সময়: নোটিশ পাওয়া থেকে প্রথম মানবিক উত্তরের সময়। শূন্য বা অপর্যাপ্ত নমুনায় ‘প্রযোজ্য নয়’ দেখাতে হবে। শুধু সমষ্টিগত সংখ্যা প্রকাশ হবে; পরিচয়, ব্যক্তিগত লিংক ও অভিযোগের কপি নয়।" if bn else "Response time runs from receipt to the first human response. Use not applicable for no eligible cases, and explain insufficient data. Publish aggregate counts only: no claimant identities, private links or copies of complaints." }}</li>
+  </ul>
+  <h2>{{ "গোপনীয়তার অঙ্গীকার" if bn else "Privacy commitments" }}</h2>
+  <ul>
+    <li>{{ "ঐচ্ছিক লিংক ইতিহাস ডিফল্টভাবে বন্ধ। ব্রাউজারের Privacy controls থেকে এক্সপোর্ট, মুছে ফেলা ও কিউ পুনরুদ্ধার নিয়ন্ত্রণ করা যায়।" if bn else "Optional link history is off by default. Privacy controls provide browser-data export, local erasure and a queue-recovery preference." }}</li>
+    <li>{{ "শুধু প্রয়োজনীয় তথ্য প্রক্রিয়াকরণ এবং প্রকাশিত রিটেনশন নীতি অনুসরণের অঙ্গীকার। প্রতিটি রিপোর্টে নীতি পরিবর্তন ও যাচাইকৃত গোপনীয়তার ঘটনা উল্লেখ করার লক্ষ্য।" if bn else "We commit to minimizing processed data and following the published retention policy. Each reviewed report should disclose material policy changes and verified privacy incidents, with scope and remediation where safe to publish." }}</li>
+    <li>{{ "এই পেজ স্বাধীন অডিট বা GDPR/CCPA সম্মতির সনদ নয়। ব্রাউজারের তথ্য মোছা সার্ভারে পাঠানো রিপোর্ট মুছে দেয় না।" if bn else "This page is not an independent audit or GDPR/CCPA certification. Browser erasure does not delete reports already submitted to the server." }}</li>
+  </ul>
+  <p><a href="/privacy">{{ "গোপনীয়তা ও রিটেনশন নীতি" if bn else "Privacy & retention policy" }}</a> · <a href="/dmca">{{ "কপিরাইট অভিযোগ পদ্ধতি" if bn else "Copyright notice procedure" }}</a> · <a href="mailto:{{ contact_email }}?subject=Transparency%20report%20question">{{ "প্রশ্ন বা সংশোধনের অনুরোধ" if bn else "Questions or correction requests" }}</a></p>
+</div></section>
+{% endblock %}

@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from app.main import app, DownloadOptions
+from app.config import settings
 from app.jobs import manager, Job
 from app.ytdl import CollectLogger
 
@@ -12,7 +13,7 @@ from app.ytdl import CollectLogger
 def test_version_and_shared_assets():
     with TestClient(app) as client:
         html = client.get('/app').text
-        assert '5.0.0' in html
+        assert settings.version in html
         for path in ['/static/css/v5.css', '/static/js/privacy.js']:
             assert path in html
             assert client.get(path).status_code == 200

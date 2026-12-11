@@ -1,6 +1,16 @@
 # Changelog
 
+## 5.1.1 — 2026-12-11
+
+- Introduce Prism Glass, a shared visual layer for landing, downloader, tools, queue, dialogs, navigation, feedback and policy pages.
+- Add theme-aware frosted panels, illuminated edges, refined inputs, consistent spacing and a mobile-friendly release banner.
+- Preserve all four color themes and chosen accents; add opaque, reduced-motion, reduced-transparency and forced-color fallbacks.
+- Bring landing-page asset versions up to date and show creator-rights/transparency links there too.
+- Cache shared design and privacy assets in the offline shell; retain all v5 download and privacy workflows.
+
 ## 5.0.0 — 2026-12-11
+
+- Prominent copyright/creator-rights notice and public quarterly transparency page with honest unpublished metrics, methodology, privacy commitments and operator publication guidance.
 
 - Shared glass surfaces with opaque/reduced-transparency fallbacks.
 - Explicit single-chapter clip guidance and precise-cut selection; fixed empty chapter selection.
