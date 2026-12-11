@@ -480,24 +480,32 @@ def generic_images(url: str) -> dict | None:
 
 # ---------------------------------------------------------------------------- Reddit / Pinterest
 
-def public_post_gallery(url: str, platform: str) -> dict | None:
+def public_post_gallery(url: str, platform: str, *, _depth: int = 0) -> dict | None:
     """Native post media only; never mislabel an Open Graph preview as a photo post.
 
     Run gallery-dl in isolation so concurrent requests cannot mutate global configuration.
     Video manifests remain with yt-dlp so Reddit video/audio tracks are merged correctly.
     """
-    if platform not in {"reddit", "pinterest"} or detect_platform(url) != platform:
+    if _depth > 2 or platform not in {"reddit", "pinterest"} or detect_platform(url) != platform:
         return None
     path = urlparse(url).path
     host = (urlparse(url).hostname or "").lower()
     single_post = (platform == "reddit" and (re.search(r"/(?:comments|gallery)/[a-z0-9]+", path)
-                   or host == "redd.it" or host == "i.redd.it")) or (
+                   or host in {"redd.it", "i.redd.it", "preview.redd.it"}
+                   or re.fullmatch(r"/(?:r|u|user)/[^/]+/s/[A-Za-z0-9]+/?", path))) or (
                    platform == "pinterest" and (re.match(r"/pin/[^/]+", path) or host == "pin.it"))
     if not single_post:
         return None  # no profile, subreddit, search or board crawls
     cmd = [sys.executable, "-m", "gallery_dl", "--config-ignore", "--dump-json",
            "--range", f"1-{settings.max_gallery_items}", "--retries", "1", "--timeout", "15",
-           "-o", "extractor.reddit.recursion=0", "--", url]
+           "-o", "extractor.reddit.recursion=0", "-o", "extractor.reddit.previews=false"]
+    # Match the configured deployment routing/authentication used by video extraction.
+    if settings.proxy:
+        cmd += ["--proxy", settings.proxy]
+    cookies = _cookie_source(platform)
+    if cookies:
+        cmd += ["--cookies", str(cookies)]
+    cmd += ["--", url]
     try:
         with tempfile.TemporaryFile() as output:
             result = subprocess.run(cmd, stdout=output, stderr=subprocess.DEVNULL, timeout=45)
@@ -507,6 +515,20 @@ def public_post_gallery(url: str, platform: str) -> dict | None:
             messages = json.load(output)
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
+    # Short-link extractors yield Queue (6), not media (3). Resolve only a
+    # same-platform canonical single post; never follow a board/profile queue.
+    for msg in messages if isinstance(messages, list) else []:
+        if not isinstance(msg, list) or len(msg) < 2 or msg[0] != 6 or not isinstance(msg[1], str):
+            continue
+        target = msg[1]
+        target_path = urlparse(target).path
+        canonical = (re.match(r"/pin/[^/]+", target_path) if platform == "pinterest" else
+                     re.search(r"/(?:comments|gallery)/[a-z0-9]+", target_path))
+        if canonical and target != url and detect_platform(target) == platform and is_public_http_url(target):
+            resolved = public_post_gallery(target, platform, _depth=_depth + 1)
+            if resolved:
+                resolved["url"] = url
+                return resolved
     items, metadata, seen = [], {}, set()
     for msg in messages if isinstance(messages, list) else []:
         if not isinstance(msg, list) or len(msg) < 3 or msg[0] != 3 or not isinstance(msg[2], dict):

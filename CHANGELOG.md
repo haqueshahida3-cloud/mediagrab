@@ -2,6 +2,8 @@
 
 ## 5.2.2 — 2026-12-11
 
+- Fix missing Reddit/Pinterest photos by detecting native photos before video extraction; resolve single-post short-link queues, accept Reddit mobile share URLs, and pass configured proxy/cookies to the photo extractor.
+
 - Add native Reddit/Pinterest single-post photo extraction with isolated, time-bounded gallery-dl jobs and deduplicated public media URLs.
 - Retain yt-dlp video downloads (including normal video/audio merging) and existing photo selection/ZIP queue workflows.
 - Never substitute a generic page preview for a Reddit/Pinterest photo post.
