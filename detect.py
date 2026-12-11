@@ -31,6 +31,12 @@ def analyze(url: str, playlist: bool = False) -> dict:
         cached_gallery = gallery_cache.peek(url)
         if cached_gallery:
             return {"gallery": cached_gallery}
+        # Photo posts must not depend on yt-dlp's error classification. Pinterest
+        # may describe images as video-like formats; Reddit can fail with other codes.
+        if platform in {"reddit", "pinterest"}:
+            g = G.public_post_gallery(url, platform)
+            if g and any(item.get("type") == "image" for item in g["items"]):
+                return _remember(keys, {"gallery": g})
         cached = info_cache.peek(url)
         if cached:
             return {"raw": cached}
@@ -66,17 +72,12 @@ def analyze(url: str, playlist: bool = False) -> dict:
     except MediaError as e:
         if deferred:
             raise deferred from None
-        if e.code in PHOTO_FALLBACK_CODES and platform != "youtube":
+        if e.code in PHOTO_FALLBACK_CODES and platform not in {"youtube", "reddit", "pinterest"}:
             g = G.find_gallery(url, platform, after_error=True)
             if g:
                 monitor.count("gallery.fallback")
                 return _remember(keys, {"gallery": g})
         raise
-
-    if platform in {"reddit", "pinterest"} and not raw.get("formats"):
-        g = G.public_post_gallery(url, platform)
-        if g:
-            return _remember(keys, {"gallery": g})
 
     if platform == "instagram":
         g = G.from_instagram(raw, url)
