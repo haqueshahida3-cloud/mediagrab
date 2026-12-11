@@ -2,6 +2,8 @@
 
 ## 5.2.2 — 2026-12-11
 
+- Resolve Reddit mobile share links for metadata and video jobs; use domain-scoped cookies for native photo HTTP requests, log upstream HTTP failures and expose the photo-engine revision plus Reddit/Pinterest cookie presence.
+
 - Add independent Reddit JSON and Pinterest exact-pin structured-data photo extraction before gallery-dl; validate redirects, bound response sizes and reject video/related-pin previews.
 
 - Fix missing Reddit/Pinterest photos by detecting native photos before video extraction; resolve single-post short-link queues, accept Reddit mobile share URLs, and pass configured proxy/cookies to the photo extractor.

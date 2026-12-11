@@ -63,3 +63,51 @@ def test_fetch_blocks_private_redirect_before_request():
     with patch.object(N.httpx, 'Client', side_effect=lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw)), patch.object(N, 'is_public_http_url', side_effect=lambda url: not url.endswith('private')):
         assert N._fetch('https://redd.it/abc')[0] is None
     assert requests == ['https://redd.it/abc']
+
+
+@pytest.mark.parametrize('url', [
+    'https://www.reddit.com/r/oscarmoments/s/8SgUajAqLk',
+    'https://www.reddit.com/r/whoathatsinteresting/s/38nVTYykfi',
+])
+def test_user_share_url_shapes_are_resolved(url):
+    canonical = 'https://www.reddit.com/r/example/comments/abc123/title/'
+    # Redirect succeeds even when canonical page itself returns 403.
+    with patch.object(N, '_fetch', return_value=(None, canonical)):
+        assert N.resolve_reddit_url(url) == canonical
+
+
+def test_share_resolver_never_uses_external_target():
+    url = 'https://www.reddit.com/r/oscarmoments/s/8SgUajAqLk'
+    with patch.object(N, '_fetch', return_value=(None, 'https://example.com/comments/abc123/')):
+        assert N.resolve_reddit_url(url) == url
+
+
+def test_video_metadata_receives_resolved_reddit_url():
+    from app import ytdl
+    url = 'https://www.reddit.com/r/oscarmoments/s/8SgUajAqLk'
+    target = 'https://www.reddit.com/r/oscarmoments/comments/abc123/title/'
+    with patch.object(N, 'resolve_reddit_url', return_value=target), patch.object(ytdl, '_extract_info', return_value={'id': 'abc'}) as extract:
+        assert ytdl.extract_info(url)['id'] == 'abc'
+        extract.assert_called_once_with(target, False)
+
+
+def test_http_failure_is_logged_without_response_body():
+    real_client = httpx.Client
+    transport = httpx.MockTransport(lambda req: httpx.Response(403, text='sensitive page content'))
+    with patch.object(N.httpx, 'Client', side_effect=lambda **kw: real_client(transport=transport, **kw)), patch.object(N.monitor, 'error') as log:
+        assert N._fetch('https://www.pinterest.com/pin/280630620526945089/')[0] is None
+        assert log.call_args.args[2] == 'upstream_http_403'
+        assert 'sensitive' not in str(log.call_args)
+
+
+def test_native_fetch_uses_domain_scoped_cookies(tmp_path):
+    cookies = tmp_path / 'pinterest.txt'
+    cookies.write_text('# Netscape HTTP Cookie File\n.pinterest.com\tTRUE\t/\tTRUE\t2147483647\tsession_test\tfixture\n')
+    seen = []
+    real_client = httpx.Client
+    def handler(request):
+        seen.append(request.headers.get('cookie'))
+        return httpx.Response(200, text='<html></html>')
+    with patch('app.ytdl._cookie_source', return_value=cookies), patch.object(N.httpx, 'Client', side_effect=lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw)):
+        N._fetch('https://www.pinterest.com/pin/280630620526945089/')
+    assert seen == ['session_test=fixture']

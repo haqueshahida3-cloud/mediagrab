@@ -4,11 +4,13 @@ from __future__ import annotations
 import html
 import json
 import re
+from http.cookiejar import MozillaCookieJar
 from urllib.parse import urlparse
 
 import httpx
 
 from .config import settings
+from .monitor import monitor
 from .utils import detect_platform, is_public_http_url
 
 MAX_BODY = 3 * 1024 * 1024
@@ -16,7 +18,17 @@ MAX_BODY = 3 * 1024 * 1024
 
 def _fetch(url: str, *, json_response: bool = False):
     """Bounded fetch; validate every redirect before making the next request."""
-    with httpx.Client(follow_redirects=False, timeout=12, proxy=settings.proxy or None,
+    # Domain-scoped Netscape cookies, shared with yt-dlp. Never flatten cookies
+    # into a header that could leak to a redirect destination.
+    from .ytdl import _cookie_source
+    jar = MozillaCookieJar()
+    source = _cookie_source(detect_platform(url))
+    if source:
+        try:
+            jar.load(str(source), ignore_discard=True, ignore_expires=False)
+        except (OSError, ValueError):
+            monitor.count("gallery.cookies.invalid")
+    with httpx.Client(follow_redirects=False, timeout=12, proxy=settings.proxy or None, cookies=jar,
                       headers={"User-Agent": "Mozilla/5.0 MediaGrab/5.2.2", "Accept": "application/json" if json_response else "text/html"}) as client:
         for _ in range(4):
             if not is_public_http_url(url):
@@ -32,6 +44,8 @@ def _fetch(url: str, *, json_response: bool = False):
                         return None, url
                     continue
                 if response.status_code != 200:
+                    monitor.error("gallery", detect_platform(url), f"upstream_http_{response.status_code}",
+                                  f"Native photo metadata request returned HTTP {response.status_code}.", url)
                     return None, url
                 body = bytearray()
                 for chunk in response.iter_bytes():
@@ -41,6 +55,24 @@ def _fetch(url: str, *, json_response: bool = False):
                 text = body.decode('utf-8', errors='replace')
                 return (json.loads(text) if json_response else text), url
     return None, url
+
+
+def resolve_reddit_url(url: str) -> str:
+    """Resolve only Reddit mobile share URLs; use canonical URL even if its page is blocked.
+
+    Failure preserves the original URL so yt-dlp can still attempt its extractor.
+    """
+    if detect_platform(url) != "reddit" or not re.fullmatch(r"/(?:r|u|user)/[^/]+/s/[A-Za-z0-9]+/?", urlparse(url).path):
+        return url
+    try:
+        _, resolved = _fetch(url)
+        if (detect_platform(resolved) == "reddit" and
+                re.search(r"/comments/[a-z0-9]+", urlparse(resolved).path) and
+                is_public_http_url(resolved)):
+            return resolved
+    except (httpx.HTTPError, ValueError):
+        pass
+    return url
 
 
 def _reddit(url: str) -> dict | None:

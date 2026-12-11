@@ -423,6 +423,9 @@ def extract_info(url: str, playlist: bool = False) -> dict:
     Waits for a slot in the extraction gate so a paste burst cannot open unbounded connections.
     """
     with extract_gate.slot():
+        if detect_platform(url) == "reddit":
+            from .native_photos import resolve_reddit_url
+            url = resolve_reddit_url(url)
         return _extract_info(url, playlist)
 
 
