@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 
 from . import gallery as G
 from .monitor import monitor
-from .utils import detect_platform
+from .utils import detect_platform, require_supported_media
 from .ytdl import MediaError, extract_info, gallery_cache, info_cache
 
 # yt-dlp errors after which the photo engine gets a chance
@@ -24,6 +24,7 @@ def _remember(keys: list[str], result: dict) -> dict:
 
 def analyze(url: str, playlist: bool = False) -> dict:
     """Return {"raw": info} or {"gallery": gallery} (raises MediaError with a friendly message)."""
+    require_supported_media(url)
     platform = detect_platform(url)
     keys = [url]
 

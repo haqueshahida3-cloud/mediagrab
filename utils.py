@@ -46,6 +46,12 @@ def detect_platform(url: str) -> str:
     return "other"
 
 
+def require_supported_media(url: str) -> None:
+    # Retain host detection so Reddit cannot fall through to generic yt-dlp.
+    if detect_platform(url) == "reddit":
+        raise InvalidURL("Reddit video and photo downloads are no longer supported.")
+
+
 def extract_url(text: str) -> str | None:
     """Pull the first URL out of arbitrary (shared) text."""
     text = (text or "").strip()
@@ -79,6 +85,7 @@ def validate_public_url(raw: str) -> str:
     url = extract_url(raw)
     if not url or len(url) > 2048:
         raise InvalidURL("Please paste a valid video link (https://...)")
+    require_supported_media(url)
     parsed = urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise InvalidURL("Only http(s) links are supported")

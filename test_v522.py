@@ -54,7 +54,7 @@ def test_no_generic_preview_substitution(platform, url):
         preview.assert_not_called()
 
 
-@pytest.mark.parametrize('platform,url', CASES)
+@pytest.mark.parametrize('platform,url', [CASES[1]])
 def test_video_path_keeps_ytdlp(platform, url):
     raw = {'id': 'vid', 'formats': [{'url': 'https://cdn.example/video.mp4'}]}
     with patch.object(detect.info_cache, 'peek', return_value=None), patch.object(detect.gallery_cache, 'peek', return_value=None), patch('app.detect.extract_info', return_value=raw), patch('app.gallery.public_post_gallery', return_value=None) as photos:
@@ -62,7 +62,7 @@ def test_video_path_keeps_ytdlp(platform, url):
         photos.assert_called_once_with(url, platform)
 
 
-@pytest.mark.parametrize('platform,url', CASES)
+@pytest.mark.parametrize('platform,url', [CASES[1]])
 def test_photo_fallback_routes_to_native_media(platform, url):
     g = {'platform': platform, 'items': [{'type': 'image', 'url': 'https://cdn.example/photo.jpg'}]}
     with patch.object(detect.info_cache, 'peek', return_value=None), patch.object(detect.gallery_cache, 'peek', return_value=None), patch('app.detect.extract_info', side_effect=MediaError('No video', 'no_video')), patch('app.gallery.public_post_gallery', return_value=g):
@@ -72,13 +72,13 @@ def test_photo_fallback_routes_to_native_media(platform, url):
 def test_platform_page_and_version():
     with TestClient(app) as client:
         html = client.get('/platforms').text
-        for label in ['Supported platforms', 'no exaggeration', 'id="reddit"', 'id="pinterest"', 'Native photo pins', '5.2.2']:
+        for label in ['Supported platforms', 'no exaggeration', 'id="pinterest"', 'Native photo pins', '5.2.2']:
             assert label in html
         assert detect_platform('https://pin.it/abc') == 'pinterest'
         assert detect_platform('https://redd.it/abc') == 'reddit'
 
 
-@pytest.mark.parametrize('platform,url', CASES)
+@pytest.mark.parametrize('platform,url', [CASES[1]])
 def test_photos_are_detected_before_any_video_extractor_error(platform, url):
     g = {'platform': platform, 'items': [{'type': 'image', 'url': 'https://cdn.example/photo.jpg'}]}
     with patch.object(detect.gallery_cache, 'peek', return_value=None), patch('app.gallery.public_post_gallery', return_value=g), patch('app.detect.extract_info', side_effect=MediaError('Unable to download webpage', 'invalid_url')) as video:

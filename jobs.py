@@ -21,7 +21,7 @@ from yt_dlp.utils import DownloadCancelled, DownloadError
 from .config import settings
 from .media import AUDIO_PRESETS, codec_name, display_res, nice_title
 from .monitor import monitor
-from .utils import clean_title, image_dimensions, proxied_image
+from .utils import clean_title, image_dimensions, proxied_image, require_supported_media, InvalidURL
 from .ytdl import (
     TRANSIENT_CODES,
     Attempt,
@@ -271,6 +271,7 @@ class JobManager:
 
     # ------------------------------------------------------------------ public API
     def create(self, **kwargs) -> Job:
+        require_supported_media(kwargs.get("url", ""))
         job = Job(id=uuid.uuid4().hex[:16], **kwargs)
         with self.lock:
             self.jobs[job.id] = job
@@ -423,6 +424,11 @@ class JobManager:
         return job.cancel_requested or job.pause_requested
 
     def _run(self, job: Job, token: int) -> None:
+        try:
+            require_supported_media(job.url)
+        except InvalidURL as error:
+            self._fail(job, "unsupported_platform", str(error))
+            return
         if token != job.run_token or job.cancel_requested or job.status in ("cancelled", "paused"):
             return
         job.status, job.stage = "preparing", "preparing"

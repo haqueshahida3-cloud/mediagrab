@@ -282,7 +282,7 @@ async def health():
         "jobs": manager.counts(),
         "stats": {k: v for k, v in manager.stats.items() if k != "started_at"},
         "uptime": int(time.time() - manager.stats["started_at"]),
-        "cookies": {p: has_cookies(p) for p in ("youtube", "facebook", "instagram", "twitter", "tiktok", "reddit", "pinterest")},
+        "cookies": {p: has_cookies(p) for p in ("youtube", "facebook", "instagram", "twitter", "tiktok", "pinterest")},
     }
 
 
@@ -298,7 +298,7 @@ async def config():
         "max_upload_mb": settings.max_upload_mb,
         "max_concurrent_downloads": settings.max_concurrent_downloads,
         "file_ttl_minutes": settings.file_ttl_minutes,
-        "platforms": list(PLATFORM_HOSTS.keys()),
+        "platforms": [p for p in PLATFORM_HOSTS if p != "reddit"],
         "audio_presets": [{"id": k, "label": v["label"], "quality": v["quality"]} for k, v in AUDIO_PRESETS.items()],
         "convert_targets": [{"id": k, "label": v["label"]} for k, v in CONVERT_TARGETS.items()],
         "admin": settings.admin_enabled,
