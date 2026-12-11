@@ -39,3 +39,18 @@ def test_offline_shell_includes_prism(client):
     sw = client.get('/sw.js').text
     assert '/static/css/glass-511.css' in sw
     assert '/static/js/privacy.js' in sw
+
+
+@pytest.mark.parametrize('path', ['/', '/app', '/tools', '/transparency'])
+def test_transition_module_delivered(client, path):
+    assert '/static/js/transitions.js?v=5.1.1' in client.get(path).text
+
+
+def test_transition_progressive_enhancement(client):
+    source = client.get('/static/js/transitions.js').text
+    assert 'prefers-reduced-motion: reduce' in source
+    assert 'animation.cancel()' in source
+    assert "typeof element.animate !== 'function'" in source
+    assert "typeof IntersectionObserver === 'function'" in source
+    assert 'preventDefault' not in source
+    assert '/static/js/transitions.js' in client.get('/sw.js').text
