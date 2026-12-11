@@ -10,9 +10,10 @@ document.getElementById('lYear').textContent = new Date().getFullYear();
 /* ---------------- i18n ---------------- */
 const STR = {
   en: {
+    'hero.label': 'Video or photo link', 'hero.guide': 'View the download guide',
     'nav.downloader': 'Downloader', 'nav.tools': 'Media Tools', 'nav.platforms': 'Platforms', 'nav.howto': 'How to use', 'nav.faq': 'FAQ', 'nav.open': 'Open app',
     'hero.pill': '100% free · No signup · No watermark', 'hero.title': 'Download videos & photos from',
-    'hero.sub': 'Paste a link from YouTube, Facebook, Instagram, X or TikTok — get genuine HD, 4K or 8K video, original-quality photos, or MP3.',
+    'hero.sub': 'Paste a link, then choose your video quality, original photos, or MP3 audio.',
     'hero.placeholder': 'Paste a video or photo link here…', 'hero.cta': 'Download',
     'trust.k8': 'Genuine 8K', 'trust.mp3': 'MP3 · 320 kbps', 'trust.photos': 'Photos & carousels', 'trust.sites': '1000+ sites', 'trust.wm': 'No watermark',
     'plat.eyebrow': 'Supported platforms', 'plat.title': 'Your favourite platforms, all supported', 'plat.sub': 'Videos, Shorts, Reels, photo posts, carousels, albums and playlists — plus 1000+ more websites.',
@@ -28,6 +29,7 @@ const STR = {
     'foot.privacy': 'Privacy', 'foot.terms': 'Terms', 'foot.dmca': 'DMCA',
   },
   bn: {
+    'hero.label': 'ভিডিও বা ছবির লিংক', 'hero.guide': 'ডাউনলোড নির্দেশিকা দেখুন',
     'nav.downloader': 'ডাউনলোডার', 'nav.tools': 'মিডিয়া টুলস', 'nav.platforms': 'প্ল্যাটফর্ম', 'nav.howto': 'ব্যবহারবিধি', 'nav.faq': 'প্রশ্নোত্তর', 'nav.open': 'অ্যাপ খুলুন',
     'hero.pill': '১০০% ফ্রি · সাইনআপ লাগবে না · ওয়াটারমার্ক নেই', 'hero.title': 'ভিডিও ও ছবি ডাউনলোড করুন',
     'hero.sub': 'YouTube, Facebook, Instagram, X বা TikTok-এর লিংক দিন — আসল HD, 4K বা 8K ভিডিও, অরিজিনাল কোয়ালিটির ছবি অথবা MP3 নিন।',

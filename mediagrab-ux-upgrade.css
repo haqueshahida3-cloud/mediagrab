@@ -99,3 +99,26 @@
 
 /* ---------- accessibility: high-contrast helper kept from v2 ---------- */
 body.mg-high-contrast { filter: contrast(1.12); }
+
+/* Give forms, active jobs, and tool panels a consistent reading surface. */
+.app-shell :is(.hero-dock, .tool-card, .active-job-card, .q-item),
+.page-landing :is(.feature, .step, .l-strip-item) {
+  background-color: var(--bg-elev);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+}
+.app-shell .hero-dock:focus-within,
+.page-landing .l-search:focus-within {
+  border-color: var(--a2);
+}
+.app-shell .hero { padding-block: clamp(18px, 3vw, 46px); }
+.app-shell .hero-dock { padding: clamp(12px, 2vw, 24px); }
+.app-shell .progress.liquid { height: 10px; }
+.page-landing :focus-visible, .app-shell :focus-visible {
+  outline: 2px solid var(--a2); outline-offset: 3px;
+}
+@media (max-width: 680px) {
+  .app-shell .hero-visual { display: none; }
+  .app-shell .hero-copy .hero-sub { margin-bottom: 14px; }
+}

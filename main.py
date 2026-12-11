@@ -498,7 +498,7 @@ async def job_file(job_id: str, inline: int = 0):
         raise HTTPException(410, "This file has been cleaned up. Please download it again.") from None
     job.served += 1
     media_type = mimetypes.guess_type(job.filename or path)[0] or "application/octet-stream"
-    return FileResponse(
+    response = FileResponse(
         path,
         media_type=media_type,
         headers={
@@ -506,6 +506,9 @@ async def job_file(job_id: str, inline: int = 0):
             "Cache-Control": "private, max-age=600",
         },
     )
+    # Amortize file reads and ASGI sends for completed media transfers.
+    response.chunk_size = 256 * 1024
+    return response
 
 
 # ---------------------------------------------------------------------------- comment intelligence

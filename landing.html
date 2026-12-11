@@ -19,10 +19,10 @@
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
   <link rel="preload" href="/static/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/inter-latin-400-800.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/css/style.css?v=4.2.1">
-  <link rel="stylesheet" href="/static/css/mediagrab-ux-upgrade.css?v=4.2.1">
-  <link rel="stylesheet" href="/static/landing/landing.css?v=4.2.1">
-  <script src="/static/js/boot.js?v=4.2.1"></script>
+  <link rel="stylesheet" href="/static/css/style.css?v=4.6.0">
+  <link rel="stylesheet" href="/static/css/mediagrab-ux-upgrade.css?v=4.6.0">
+  <link rel="stylesheet" href="/static/landing/landing.css?v=4.6.0">
+  <script src="/static/js/boot.js?v=4.6.0"></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"MediaGrab","url":"/","applicationCategory":"MultimediaApplication","operatingSystem":"Any (web browser)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":["YouTube, Facebook, Instagram, X and TikTok downloads","Genuine 1080p, 4K and 8K","Photos, carousels and albums","MP3, M4A, WAV, FLAC conversion"]}</script>
 </head>
 <body class="page-landing">
@@ -61,25 +61,21 @@
   <main id="main">
     <!-- HERO -->
     <section class="hero">
-      <div class="hero-glow" aria-hidden="true"></div>
-      <div class="hero-orbs" aria-hidden="true">
-        <span class="orb orb-yt" data-depth="16"><i data-brand="youtube"></i></span>
-        <span class="orb orb-fb" data-depth="26"><i data-brand="facebook"></i></span>
-        <span class="orb orb-ig" data-depth="20"><i data-brand="instagram"></i></span>
-        <span class="orb orb-x" data-depth="30"><i data-brand="twitter"></i></span>
-        <span class="orb orb-tt" data-depth="24"><i data-brand="tiktok"></i></span>
-      </div>
-      <div class="container">
+      <div class="container landing-stage">
+        <div class="landing-intro">
         <div class="hero-pill"><span class="dot"></span><span data-i18n="hero.pill">100% free · No signup · No watermark</span></div>
         <h1 class="hero-title"><span data-i18n="hero.title">Download videos &amp; photos from</span><br><span class="rotator"><span class="rotator-word" id="lRotator" data-pf="youtube">YouTube</span></span></h1>
-        <p class="hero-sub" data-i18n="hero.sub">Paste a link from YouTube, Facebook, Instagram, X or TikTok — get genuine HD, 4K or 8K video, original-quality photos, or MP3.</p>
+        <p class="hero-sub" data-i18n="hero.sub">Paste a link, then choose your video quality, original photos, or MP3 audio.</p>
 
+        </div>
         <div class="search-wrap l-search">
+          <label class="landing-field-label" for="lInput" data-i18n="hero.label">Video or photo link</label>
           <form id="lForm" class="search-box" autocomplete="off" novalidate>
             <div class="sb-platform" id="lPlatform" aria-hidden="true"><i data-icon="link"></i></div>
             <input id="lInput" type="url" inputmode="url" enterkeyhint="go" spellcheck="false" placeholder="Paste a video or photo link here…" data-i18n-ph="hero.placeholder" aria-label="Video or photo link">
             <button type="submit" class="btn btn-primary sb-go"><span data-i18n="hero.cta">Download</span><i data-icon="arrow-right" class="go-icon"></i></button>
           </form>
+          <a class="landing-guide" href="/how-to-use" data-i18n="hero.guide">View the download guide</a>
         </div>
 
         <div class="hero-trust" aria-label="Capabilities">
@@ -167,7 +163,7 @@
     </div>
   </footer>
 
-  <script src="/static/js/mediagrab-ux-upgrade.js?v=4.2.1"></script>
-  <script type="module" src="/static/landing/landing.js?v=4.2.1"></script>
+  <script src="/static/js/mediagrab-ux-upgrade.js?v=4.6.0"></script>
+  <script type="module" src="/static/landing/landing.js?v=4.6.0"></script>
 </body>
 </html>

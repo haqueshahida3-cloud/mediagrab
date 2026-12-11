@@ -7,7 +7,7 @@
 //
 //   1. *Jumping.* The value only changes when a poll lands, so the bar teleports
 //      and then sits still. Here every unit animates from its current value to
-//      the reported one on a critically-damped spring (rAF), so motion is
+//      the reported one using elapsed animation-frame time, so motion is
 //      continuous at display refresh rate no matter how slow the network is.
 //   2. *Undershoot.* Raw byte counts jitter (a stalled fragment, a CDN switch),
 //      which made the bar stutter or go backwards. The displayed value is a
@@ -32,30 +32,21 @@ const REDUCED = () =>
 const springs = new WeakMap();
 let raf = 0;
 
-const STIFFNESS = 0.16;   // 0..1 per frame; higher = snappier
-const DAMPING = 0.72;
-
-function tick() {
+// Only moving bars need a frame. Inactive state is held weakly by element.
+const moving = new Set();
+function tick(now) {
   raf = 0;
-  let active = 0;
-  const now = performance.now();
-  for (const [, s] of springEntries) {
-    const el = s.el;
-    if (!el || !el.isConnected) { springEntries.delete(s.key); continue; }
-    const target = s.target;
-    // critically-damped spring: velocity accumulates towards the target, damping bleeds it off.
-    // (Multiplying the position by DAMPING — the obvious one-liner — actually moves *away* from a target
-    // above the current value, which made the bar dip before it climbed.)
-    s.vel = (s.vel || 0) * DAMPING + (target - s.v) * STIFFNESS;
-    s.v += s.vel;
-    if (s.v > target) { s.v = target; s.vel = 0; }
-    if (Math.abs(target - s.v) < 0.05) { s.v = target; s.vel = 0; }
-    paint(el, s);
-    if (s.v !== target) active++;
+  for (const s of moving) {
+    if (!s.el.isConnected) { moving.delete(s); continue; }
+    const elapsed = Math.max(0, now - s.last);
+    s.last = now;
+    s.v += (s.target - s.v) * (1 - Math.exp(-elapsed / 150));
+    if (s.target - s.v < 0.05 || REDUCED()) s.v = s.target;
+    paint(s.el, s);
+    if (s.v === s.target) moving.delete(s);
   }
-  if (active) raf = requestAnimationFrame(tick);
+  if (moving.size) raf = requestAnimationFrame(tick);
 }
-const springEntries = new Map();
 
 function paint(el, s) {
   const v = Math.max(0, Math.min(100, s.v));
@@ -70,27 +61,35 @@ export function springTo(el, pct, { fmt, num, bar, ring } = {}) {
   if (!el) return;
   const key = el;
   const target = Math.max(0, Math.min(100, Number(pct) || 0));
-  if (REDUCED()) { paint(el, { v: target, bar: bar || el.querySelector('.bar'), num, fmt, ring }); return; }
-  let s = springEntries.get(key);
+  const fill = bar || el.querySelector('.bar');
+  let s = springs.get(el);
   if (!s) {
-    s = { key, el, v: target, vel: 0, target, bar, num, fmt, ring };
-    springEntries.set(key, s);
+    const width = fill?.style.width;
+    const initial = width?.endsWith('%') ? parseFloat(width) : target;
+    s = { el, v: Number.isFinite(initial) ? Math.min(initial, target) : target, target };
+    springs.set(el, s);
   }
-  // Monotonic: the displayed value never travels backwards. A slightly lower number from the next
-  // poll is measurement noise (a stalled fragment, a CDN switch) — not lost progress. A real restart
-  // calls resetSpring() first, which is the only sanctioned way to go back to zero.
-  s.target = Math.max(target, s.v);
-  s.bar = bar || el.querySelector('.bar') || s.bar;
-  s.num = num || s.num;
-  s.fmt = fmt || s.fmt;
+  s.target = Math.max(target, s.target);
+  Object.assign(s, { bar: fill, fmt, num, ring });
+  if (REDUCED() || s.v === s.target) {
+    s.v = s.target;
+    moving.delete(s);
+    paint(el, s);
+    return;
+  }
+  if (!moving.has(s)) s.last = performance.now();
+  moving.add(s);
   if (!raf) raf = requestAnimationFrame(tick);
 }
 
-/** Force the displayed value (used when a job restarts or is cancelled). */
 export function resetSpring(el, pct = 0) {
   if (!el) return;
-  const s = springEntries.get(el);
-  if (s) { s.v = s.target = pct; paint(el, s); }
+  const s = springs.get(el);
+  if (s) {
+    moving.delete(s);
+    s.v = s.target = pct;
+    paint(el, s);
+  }
 }
 
 /**
