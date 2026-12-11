@@ -53,6 +53,7 @@
       {% endfor %}
     </div>
     {% endfor %}
+    {% include "_creator_rights.html" %}
   </nav>
 
   <div class="side-help">
@@ -115,6 +116,7 @@
     <div class="mm-group" data-i18n="{{ gkey }}">{{ glabel }}</div>
     {% for k, href, label, i18n, icon_name, hint in items %}<a href="{{ href }}"{% if key == k %} class="active"{% endif %}{% if k == "history" %} data-open-drawer="history"{% endif %}><i data-icon="{{ icon_name }}"></i><span data-i18n="{{ i18n }}">{{ label }}</span></a>{% endfor %}
     {% endfor %}
+    {% include "_creator_rights.html" %}
     <button class="mm-feedback" type="button" data-feedback="bug"><i data-icon="message"></i><span data-i18n="nav.feedback">{{ 'Feedback & bug report' if lang != 'bn' else 'মতামত ও বাগ রিপোর্ট' }}</span></button>
     <a class="mm-mail" href="mailto:{{ contact_email }}"><i data-icon="mail"></i><span>{{ contact_email }}</span></a>
   </nav>

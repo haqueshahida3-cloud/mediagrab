@@ -13,11 +13,13 @@ def client():
 @pytest.mark.parametrize('path', ['/app', '/tools', '/feedback', '/privacy', '/dmca', '/transparency'])
 def test_prominent_rights_notice_and_report_discovery(client, path):
     html = client.get(path).text
-    assert 'aria-labelledby="creatorNoticeTitle"' in html
+    assert '<details class="creator-menu">' in html
+    main = html.split('<main id="main">', 1)[1].split('</main>', 1)[0]
+    assert 'creator-notice' not in main
     assert 'A public link is not permission' in html
     assert 'href="/dmca"' in html
     assert 'href="/transparency"' in html
-    assert html.index('creatorNoticeTitle') < html.index('<footer')
+    assert html.index('creator-menu') < html.index('<main')
 
 
 def test_report_honestly_marks_missing_data(client):

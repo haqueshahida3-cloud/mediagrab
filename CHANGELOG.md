@@ -2,6 +2,8 @@
 
 ## 5.1.1 — 2026-12-11
 
+- Add progressive page transitions, staggered scroll reveals, panel/dialog entrances and pointer-aware hover lifts; honor live system/app reduced-motion changes.
+
 - Introduce Prism Glass, a shared visual layer for landing, downloader, tools, queue, dialogs, navigation, feedback and policy pages.
 - Add theme-aware frosted panels, illuminated edges, refined inputs, consistent spacing and a mobile-friendly release banner.
 - Preserve all four color themes and chosen accents; add opaque, reduced-motion, reduced-transparency and forced-color fallbacks.

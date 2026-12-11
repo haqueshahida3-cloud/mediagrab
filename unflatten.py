@@ -10,6 +10,8 @@ import shutil
 import sys
 
 MANIFEST = {
+ "_creator_rights.html": "templates/_creator_rights.html",
+ "transitions.js": "static/js/transitions.js",
  "glass-511.css": "static/css/glass-511.css",
  "transparency.html": "templates/pages/transparency.html",
  "v5.css": "static/css/v5.css",

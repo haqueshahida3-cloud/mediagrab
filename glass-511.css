@@ -82,3 +82,48 @@ body { color: var(--text); }
   .glass-release-label, .glass-release strong, .glass-release-copy small { color: CanvasText; }
   :focus-visible { outline-color: Highlight; }
 }
+
+/* Cross-document navigation progressively enhances same-origin pages only. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: prism-page-out .16s ease-in both; }
+::view-transition-new(root) { animation: prism-page-in .3s cubic-bezier(.22,1,.36,1) both; }
+@keyframes prism-page-out { to { opacity: 0; transform: translateY(-5px); } }
+@keyframes prism-page-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+:is(.chip-btn, .icon-btn, .side-link, .rc-tab, .drawer-tab, .tool-tab, .mode-tab) {
+  transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, color .2s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.qcard, .info-card, .tool-card, .tutorial-card) {
+    transition: transform .3s cubic-bezier(.22,1,.36,1), border-color .2s ease, box-shadow .3s ease;
+  }
+  :is(.qcard, .info-card, .tool-card, .tutorial-card):hover {
+    transform: translateY(-3px);
+    box-shadow: var(--prism-shadow), 0 12px 30px -20px var(--a3);
+  }
+}
+.prism-motion-reduced::view-transition-old(root),
+.prism-motion-reduced::view-transition-new(root) { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+  :is(.qcard, .info-card, .tool-card, .tutorial-card):hover { transform: none; }
+}
+[data-motion="reduce"] :is(.qcard, .info-card, .tool-card, .tutorial-card):hover { transform: none; }
+
+/* Initial-page fallback also works without cross-document View Transitions or JS. */
+@keyframes prism-workspace-enter {
+  from { opacity: .35; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+#main > :is(.glass-release, .hero, .page-hero) {
+  animation: prism-workspace-enter .55s cubic-bezier(.22,1,.36,1) both;
+}
+.creator-menu { margin: 10px 8px; border: 1px solid var(--prism-line); border-radius: 12px; background: var(--prism-panel); }
+.creator-menu summary { padding: 12px; cursor: pointer; font-size: .82rem; font-weight: 650; color: var(--text); }
+.creator-menu-body { padding: 0 12px 14px; font-size: .8rem; line-height: 1.65; color: var(--text-2); }
+.creator-menu-body p { margin: 0 0 10px; }
+.creator-menu-body a { display: inline; text-decoration: underline; color: var(--text); }
+.l-footer-links .creator-menu { max-width: 320px; }
+@media (prefers-reduced-motion: reduce) {
+  #main > :is(.glass-release, .hero, .page-hero) { animation: none; }
+}
+[data-motion="reduce"] #main > :is(.glass-release, .hero, .page-hero) { animation: none; }
