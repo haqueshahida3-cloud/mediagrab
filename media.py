@@ -272,6 +272,36 @@ def nice_title(info: dict) -> str:
     return title or "Untitled"
 
 
+def preview_video_url(info: dict, platform: str) -> str | None:
+    """Choose a progressive MP4 on the platform's own CDN for inline playback."""
+    domains = {
+        "twitter": ("video.twimg.com",), "facebook": ("fbcdn.net",),
+        "instagram": ("cdninstagram.com", "fbcdn.net"),
+        "tiktok": ("tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com"),
+    }.get(platform, ())
+    candidates = []
+    for fmt in info.get("formats") or [info]:
+        url = fmt.get("url") or ""
+        if fmt.get("ext") != "mp4" or fmt.get("protocol") not in (None, "https") or fmt.get("has_drm"):
+            continue
+        if fmt.get("vcodec") == "none" or fmt.get("acodec") == "none":
+            continue
+        try:
+            parsed = urlparse(url)
+            host = parsed.hostname or ""
+        except ValueError:
+            continue
+        # Signed links and authenticated formats stay on the server. Use the provider player instead.
+        if parsed.query and not (platform == "twitter" and parsed.query.removeprefix("tag=").isdigit() and parsed.query.startswith("tag=")):
+            continue
+        headers = {k.lower() for k in (fmt.get("http_headers") or {})}
+        if headers & {"authorization", "cookie"} or fmt.get("cookies"):
+            continue
+        if parsed.scheme == "https" and parsed.username is None and any(host == d or host.endswith("." + d) for d in domains):
+            candidates.append((abs((fmt.get("height") or 480) - 480), url))
+    return min(candidates)[1] if candidates else None
+
+
 def build_single(info: dict, source_url: str) -> dict:
     platform = info.get("_mg_platform") or detect_platform(info.get("webpage_url") or source_url)
     title = nice_title(info)
@@ -286,6 +316,7 @@ def build_single(info: dict, source_url: str) -> dict:
         "media_type": "video" if vopts else ("audio" if aopts else "video"),
         "max_res": max_res or None,
         "max_badge": quality_badge(max_res) if max_res else None,
+        "preview_url": preview_video_url(info, platform),
         "formats_hidden": bool(info.get("_mg_hidden")),
         "id": info.get("id"),
         "platform": platform,
