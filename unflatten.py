@@ -10,6 +10,7 @@ import shutil
 import sys
 
 MANIFEST = {
+ "transparency.html": "templates/pages/transparency.html",
  "v5.css": "static/css/v5.css",
  "privacy.js": "static/js/privacy.js",
  "monitor.py": "app/monitor.py",

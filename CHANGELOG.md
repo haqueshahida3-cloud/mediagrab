@@ -2,6 +2,8 @@
 
 ## 5.0.0 — 2026-12-11
 
+- Prominent copyright/creator-rights notice and public quarterly transparency page with honest unpublished metrics, methodology, privacy commitments and operator publication guidance.
+
 - Shared glass surfaces with opaque/reduced-transparency fallbacks.
 - Explicit single-chapter clip guidance and precise-cut selection; fixed empty chapter selection.
 - Strict TikTok original-watermarked-source option; platform aspect-ratio presets with padded FFmpeg conversion.

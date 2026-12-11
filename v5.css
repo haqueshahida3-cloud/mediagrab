@@ -21,3 +21,16 @@ body { background: var(--bg, #080e1e); }
 :focus-visible { outline: 2px solid #38bdf8; outline-offset: 4px; }
 @media (max-width: 640px) { .privacy-launch { bottom: 76px; font-size: 12px; } .adv-grid { grid-template-columns: 1fr; } }
 @media (prefers-reduced-transparency: reduce) { :root { --v5-glass: var(--bg, #101827); } * { backdrop-filter: none !important; } }
+
+.creator-notice {
+  margin-top: 24px; margin-bottom: 16px; padding: 20px 24px;
+  border: 1px solid #38bdf87a; border-inline-start: 4px solid #38bdf8;
+  border-radius: 16px; background: var(--v5-glass);
+}
+.creator-notice h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.creator-notice p { margin: 0 0 10px; line-height: 1.65; }
+.creator-notice a { text-decoration: underline; text-underline-offset: 3px; }
+.transparency-table { overflow-x: auto; margin-block: 20px; }
+.transparency-table table { width: 100%; border-collapse: collapse; min-width: 580px; }
+.transparency-table th, .transparency-table td { padding: 14px; text-align: start; border: 1px solid #8297b44d; vertical-align: top; }
+.transparency-table caption { text-align: start; padding-block: 10px; }
