@@ -1,0 +1,23 @@
+/* MediaGrab 5: shared glass surfaces with readable opaque fallbacks. */
+:root { --v5-glass: color-mix(in srgb, var(--bg, #101827) 84%, transparent); }
+body { background: var(--bg, #080e1e); }
+.hero::before { background: radial-gradient(ellipse, #38bdf822, transparent 65%); }
+.header, .topbar, .sidebar, .drawer, .modal-card, .info-card, .adv-block,
+.result-card, .q-item, .prose, .tool-card, .faq-item, .dl-card {
+  background: var(--v5-glass);
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  box-shadow: 0 16px 50px #02061720, inset 0 1px 0 #ffffff14;
+  border-radius: 20px;
+}
+@supports (backdrop-filter: blur(20px)) {
+  .header, .topbar, .sidebar, .drawer, .modal-card, .info-card, .adv-block, .result-card, .q-item, .tool-card {
+    backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+  }
+}
+.adv-block .select { width: 100%; }
+.privacy-launch { position: fixed; bottom: 14px; left: 14px; z-index: 45; background: var(--bg, #101827); box-shadow: 0 4px 20px #0003; }
+.q-actions { flex-wrap: wrap; gap: 8px; }
+:focus-visible { outline: 2px solid #38bdf8; outline-offset: 4px; }
+@media (max-width: 640px) { .privacy-launch { bottom: 76px; font-size: 12px; } .adv-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-transparency: reduce) { :root { --v5-glass: var(--bg, #101827); } * { backdrop-filter: none !important; } }

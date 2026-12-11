@@ -443,6 +443,7 @@ class JobManager:
                     if self._stop_requested(job):
                         raise DownloadCancelled("stopped")
                     path = self._ensure_mp3_bitrate(job, path)
+                    path = self._apply_aspect_ratio(job, path)
                     self._verify_output(job, path)
                 job.filepath = str(path)
                 job.filesize = path.stat().st_size
@@ -575,6 +576,29 @@ class JobManager:
             tmp.unlink(missing_ok=True)
         return path
 
+    def _apply_aspect_ratio(self, job: Job, path: Path) -> Path:
+        ratio = job.options.get("aspect_ratio", "original")
+        sizes = {"16:9": (1280, 720), "9:16": (720, 1280), "1:1": (1080, 1080), "4:5": (864, 1080)}
+        if job.kind != "video" or ratio == "original":
+            return path
+        if ratio not in sizes:
+            raise MediaError("Invalid aspect ratio", "invalid_ratio")
+        w, h = sizes[ratio]
+        job.status = job.stage = "processing"
+        output = path.with_name("media.aspect.mp4")
+        vf = f"scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1"
+        cmd = [tool("ffmpeg"), "-y", "-v", "error", "-i", str(path), "-map", "0:v:0", "-map", "0:a?",
+               "-vf", vf, "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-c:a", "aac", "-movflags", "+faststart", str(output)]
+        try:
+            result = subprocess.run(cmd, capture_output=True, timeout=3600)
+            if result.returncode or not output.exists() or not output.stat().st_size:
+                raise MediaError("Aspect ratio conversion failed. Retry with Original.", "ffmpeg_failed")
+            if self._stop_requested(job):
+                raise DownloadCancelled("stopped")
+            return output
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise MediaError("Aspect ratio conversion failed. Retry with Original.", "ffmpeg_failed") from exc
+
     def _download(self, job: Job, job_dir: Path) -> Path:
         cached = None if job.playlist_index else info_cache.get(job.url)
         first_clients = (cached or {}).get("_mg_clients")
@@ -704,6 +728,10 @@ class JobManager:
                 args += ["--embed-subs", "--write-subs", "--write-auto-subs", "--sub-langs", o["sub_lang"]]
             if o.get("sponsorblock") and job.platform == "youtube":
                 args += ["--sponsorblock-remove", "sponsor,selfpromo,interaction"]
+
+        if job.platform == "tiktok" and job.kind == "video" and o.get("tiktok_watermark"):
+            # Strict source selection: never silently substitute a watermark-free format.
+            args += ["-f", "b[format_id*=download][format_note*=watermarked][vcodec!=none]"]
 
         start, end = o.get("trim_start_s"), o.get("trim_end_s")
         trimmed = start is not None or end is not None

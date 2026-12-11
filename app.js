@@ -21,7 +21,7 @@ const state = {
   fetchToken: 0,
   jobs: new Map(),
   jobMeta: store.get('jobs', {}),
-  pending: [],
+  pending: store.get('pending', []),
   pendingMap: {},
   rowJobs: {},
   plMap: {},
@@ -515,6 +515,14 @@ function advancedPanel(d) {
   return `
   <div class="adv-grid">
     <div class="adv-block">
+      <h4>Platform canvas</h4>
+      <label class="field">Aspect-ratio preset<select class="select" id="aspectRatio">
+        <option value="original">Original — no conversion</option><option value="16:9">YouTube / X · 16:9</option>
+        <option value="9:16">TikTok / Shorts / Reels · 9:16</option><option value="1:1">Instagram / X · 1:1</option><option value="4:5">Instagram feed · 4:5</option>
+      </select></label><p>Video only. Fits the entire picture with padding, never crops. Re-encoding takes extra time.</p>
+      ${d.platform === 'tiktok' ? '<label class="switch"><input type="checkbox" id="tiktokWatermark"><span class="track"></span>Original watermarked TikTok source</label><p>Only when the creator provides a downloadable source. If unavailable, the download fails rather than substituting another version.</p>' : ''}
+    </div>
+    <div class="adv-block">
       <h4>${icon('scissors')}${esc(t('adv.trim'))}</h4>
       <div class="row2">
         <label class="field">${esc(t('adv.start'))}<input class="input" id="trimStart" inputmode="numeric" placeholder="0:00"></label>
@@ -522,7 +530,7 @@ function advancedPanel(d) {
       </div>
       ${chapters.length ? `<select class="select" id="chapterSel" aria-label="${esc(t('adv.chapter'))}"><option value="">${esc(t('adv.chapter'))}</option>${chapters.map((c, i) => `<option value="${i}">${esc(fmtDur(c.start))} — ${esc(c.title)}</option>`).join('')}</select>` : ''}
       <label class="switch"><input type="checkbox" id="preciseCut"><span class="track"></span>${esc(t('adv.precise'))}</label>
-      <p>${esc(t('adv.trimHint'))}</p>
+      <p>${esc(t('adv.trimHint'))} Select one chapter above to download only that clip with precise cuts; then choose a video or audio quality.</p>
     </div>
     <div class="adv-block">
       <h4>${icon('wand')}${esc(t('adv.quality'))}</h4>
@@ -551,7 +559,7 @@ function advancedPanel(d) {
 
 const TIME_RE = /^\d+(:\d{1,2}){0,2}(\.\d+)?$/;
 const asciiDigits = (s) => String(s || '').replace(/[০-৯]/g, (c) => '০১২৩৪৫৬৭৮৯'.indexOf(c)).trim();
-const ADV_IDS = ['trimStart', 'trimEnd', 'preciseCut', 'preferH264', 'embedMeta', 'sponsorBlock', 'embedSubs', 'subLang', 'customName'];
+const ADV_IDS = ['aspectRatio', 'tiktokWatermark', 'trimStart', 'trimEnd', 'preciseCut', 'preferH264', 'embedMeta', 'sponsorBlock', 'embedSubs', 'subLang', 'customName'];
 function readAdvancedRaw() {
   const out = {};
   for (const id of ADV_IDS) { const el = document.getElementById(id); if (el) out[id] = el.type === 'checkbox' ? el.checked : el.value; }
@@ -563,6 +571,10 @@ function writeAdvancedRaw(v) {
 function readAdvanced(kind) {
   const r = readAdvancedRaw();
   const o = {};
+  if (kind === 'video') {
+    o.aspect_ratio = r.aspectRatio || 'original';
+    o.tiktok_watermark = !!r.tiktokWatermark;
+  }
   const ts = asciiDigits(r.trimStart), te = asciiDigits(r.trimEnd);
   if (ts) o.trim_start = ts;
   if (te) o.trim_end = te;
@@ -591,6 +603,8 @@ function updateAdvancedIndicator() {
   const r = readAdvancedRaw();
   const parts = [];
   if ((r.trimStart || '').trim() || (r.trimEnd || '').trim()) parts.push(`${t('adv.trim')}: ${r.trimStart || '0:00'} → ${r.trimEnd || t('adv.endShort')}`);
+  if (r.aspectRatio && r.aspectRatio !== 'original') parts.push(r.aspectRatio);
+  if (r.tiktokWatermark) parts.push('TikTok watermarked source');
   if (r.sponsorBlock) parts.push('SponsorBlock');
   if (r.embedSubs) parts.push(t('adv.subs'));
   if (r.embedMeta) parts.push(t('adv.metaShort'));
@@ -650,14 +664,16 @@ function bindResult(d) {
   adv.addEventListener('input', updateAdvancedIndicator);
   adv.addEventListener('change', updateAdvancedIndicator);
   $('#chapterSel')?.addEventListener('change', (e) => {
-    const c = d.chapters[+e.target.value];
+    if (e.target.value === '') return;
+    const c = (d.chapters || []).filter((c) => c.start != null)[+e.target.value];
     if (!c) return;
     $('#trimStart').value = asciiDigits(fmtDur(c.start));
     $('#trimEnd').value = c.end != null ? asciiDigits(fmtDur(c.end)) : '';
+    $('#preciseCut').checked = true;
     updateAdvancedIndicator();
   });
   $('#advReset')?.addEventListener('click', () => {
-    writeAdvancedRaw({ trimStart: '', trimEnd: '', preciseCut: false, preferH264: state.settings.preferH264, embedMeta: false, sponsorBlock: false, embedSubs: false, customName: '' });
+    writeAdvancedRaw({ aspectRatio: 'original', tiktokWatermark: false, trimStart: '', trimEnd: '', preciseCut: false, preferH264: state.settings.preferH264, embedMeta: false, sponsorBlock: false, embedSubs: false, customName: '' });
     $('#chapterSel') && ($('#chapterSel').value = '');
     $$('.input.invalid', root).forEach((x) => x.classList.remove('invalid'));
     updateAdvancedIndicator();
@@ -1030,6 +1046,7 @@ function persistJobs() {
   for (const [id, m] of Object.entries(state.jobMeta)) if (state.jobs.has(id) || Date.now() - m.created < 3600e3) keep[id] = m;
   state.jobMeta = keep;
   store.set('jobs', keep);
+  store.set('pending', state.pending);
 }
 
 let cidSeq = 0;
@@ -1038,6 +1055,7 @@ function enqueue(body) {
   state.pending.push({ cid, body, title: body.title || body.url, thumbnail: body.thumbnail, added: Date.now() });
   renderQueue();
   updateBadge();
+  persistJobs();
   pumpPending();
   return cid;
 }
@@ -1055,6 +1073,7 @@ async function pumpPending() {
       try {
         const job = await submitJob(item.body, { silent: true });
         state.pendingMap[item.cid] = job.id;
+        persistJobs();
       } catch (e) {
         if (e.status === 429) { state.pending.unshift(item); pumpBlockedUntil = Date.now() + 10000; ensurePolling(); break; }
         toast(`${truncate(item.title, 40)}: ${e.message}`, 'err');
@@ -1203,7 +1222,8 @@ function resubmit(id) {
 }
 
 async function removeJob(id) {
-  api(`/api/jobs/${id}`, { method: 'DELETE' }).catch(() => {});
+  try { await api(`/api/jobs/${id}`, { method: 'DELETE' }); }
+  catch (e) { if (e.status !== 404) { toast(e.message, 'err'); return; } }
   state.jobs.delete(id);
   delete state.jobMeta[id];
   persistJobs();
@@ -1320,11 +1340,12 @@ function itemContent(j) {
   const right = j.status === 'downloading'
     ? [fmtSpeed(ro.speed), ro.eta != null ? t('q.eta', { t: fmtDur(ro.eta) }) : ''].filter(Boolean).join(' · ') : '';
   let actions = '';
-  if (j.pausable && running) actions += `<button class="chip-btn" data-qa="pause">${icon('pause')}${esc(t('q.pause'))}</button>`;
+  if (j.pausable && (running || j.status === 'queued')) actions += `<button class="chip-btn" data-qa="pause">${icon('pause')}${esc(t('q.pause'))}</button>`;
   if (j.status === 'paused') actions += `<button class="chip-btn primary" data-qa="resume">${icon('play')}${esc(t('q.resume'))}</button>`;
   if (ACTIVE.has(j.status) || j.status === 'paused') actions += `<button class="chip-btn danger" data-qa="cancel">${icon('x')}${esc(t('q.cancel'))}</button>`;
   else if (j.status === 'finished') actions += `<button class="chip-btn primary" data-qa="save">${icon('save')}${esc(t('btn.saveFile'))}</button>${j.kind !== 'gallery' ? `<button class="chip-btn" data-qa="preview">${icon('play')}${esc(t('q.preview'))}</button>` : ''}<button class="chip-btn danger" data-qa="remove" aria-label="Remove">${icon('trash')}</button>`;
   else actions += `<button class="chip-btn" data-qa="retry">${icon('refresh')}${esc(t('btn.retry'))}</button><button class="chip-btn danger" data-qa="remove" aria-label="Remove">${icon('trash')}</button>`;
+  if (ACTIVE.has(j.status) || j.status === 'paused') actions += `<button class="chip-btn danger" data-qa="remove">${icon('trash')}Remove</button>`;
   return {
     indet, pct, left, right, actions,
     meta: `<span class="q-tag">${esc(j.label || j.quality)}</span><span class="q-stage ${j.status === 'finished' ? 'ok' : j.status === 'error' ? 'err' : ''}"><span class="st-dot"></span>${esc(stageText(j))}</span>`,
@@ -1546,6 +1567,7 @@ function onQueueClick(e) {
   if (!btn) return;
   if (btn.dataset.pa) {
     state.pending = state.pending.filter((p) => p.cid !== btn.dataset.pa);
+    persistJobs();
     renderQueue(); updateBadge(); updatePlaylistStates();
     return;
   }
@@ -1724,11 +1746,17 @@ async function refreshHealth() {
 /* ------------------------------------------------------------------ restore jobs after reload */
 async function restoreJobs() {
   const ids = Object.keys(state.jobMeta).filter((id) => /^[a-f0-9]{16}$/.test(id));
+  renderQueue(); updateBadge();
   if (!ids.length) return;
   try {
-    const res = await api('/api/jobs?ids=' + ids.join(','));
+    const responses = [];
+    for (let i = 0; i < ids.length; i += 100) responses.push(await api('/api/jobs?ids=' + ids.slice(i, i + 100).join(',')));
+    const res = { jobs: responses.flatMap((r) => r.jobs), missing: responses.flatMap((r) => r.missing) };
     res.jobs.forEach((j) => state.jobs.set(j.id, j));
-    res.missing.forEach((id) => delete state.jobMeta[id]);
+    res.missing.forEach((id) => {
+      const req = state.jobMeta[id]?.req;
+      if (req) state.jobs.set(id, { ...req, id, status: 'error', stage: 'error', error: 'Server job expired. Retry to submit again.', retryable: true });
+    });
     persistJobs();
     renderQueue();
     updateBadge();
@@ -1905,7 +1933,7 @@ async function init() {
 
   api('/api/config').then((c) => { state.config = c; }).catch(() => {});
   refreshHealth();
-  restoreJobs();
+  restoreJobs().then(() => pumpPending());
   checkClipboard();
 
   // share target / deep link: /?url=...  or  ?text=... (Android share sheet)

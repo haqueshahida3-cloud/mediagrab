@@ -39,7 +39,7 @@ export function openFeedback(preset = {}) {
 
   openModal(t('fb.title'), `
     <form class="fb-form" id="fbForm" novalidate>
-      <p class="fb-lead">${esc(t('fb.lead'))}</p>
+      <p class="fb-lead">Feedback &amp; Broken-Link Reporter — describe the failed link, expected result, and steps to reproduce. Review attached context below; never send private URLs or passwords.</p>
       <div class="fb-kinds" role="radiogroup" aria-label="${esc(t('fb.kind'))}">
         ${KINDS.map((k) => `<button type="button" class="fb-kind${k === draft.kind ? ' on' : ''}" role="radio" aria-checked="${k === draft.kind}" data-fb-kind="${k}">${icon(kindIcon(k))}<span>${esc(t('fb.k.' + k))}</span></button>`).join('')}
       </div>

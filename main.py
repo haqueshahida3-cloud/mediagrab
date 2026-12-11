@@ -169,6 +169,8 @@ class InfoRequest(BaseModel):
 
 
 class DownloadOptions(BaseModel):
+    aspect_ratio: Literal["original", "16:9", "9:16", "1:1", "4:5"] = "original"
+    tiktok_watermark: bool = False
     trim_start: str | None = Field(None, max_length=16)
     trim_end: str | None = Field(None, max_length=16)
     precise_cut: bool = False
@@ -405,7 +407,14 @@ async def api_download(body: DownloadRequest, request: Request):
                     "Use Trim to download a part of it.", "too_long")
             title = title or nice_title(cached)[:200]
 
+    if o.tiktok_watermark and (platform != "tiktok" or body.kind != "video"):
+        raise HTTPException(400, "Watermarked source is only available for TikTok video")
+    if o.aspect_ratio != "original" and body.kind != "video":
+        raise HTTPException(400, "Aspect ratio presets require video")
+
     options = {
+        "aspect_ratio": o.aspect_ratio,
+        "tiktok_watermark": o.tiktok_watermark,
         "trim_start_s": start,
         "trim_end_s": end,
         "precise_cut": o.precise_cut,
