@@ -481,6 +481,29 @@ def generic_images(url: str) -> dict | None:
 # ---------------------------------------------------------------------------- Reddit / Pinterest
 
 def public_post_gallery(url: str, platform: str, *, _depth: int = 0) -> dict | None:
+    # Independent native metadata avoids depending on gallery-dl/OAuth for every photo.
+    from .native_photos import extract
+    if _depth > 2 or platform not in {"reddit", "pinterest"} or detect_platform(url) != platform:
+        return None
+    path = urlparse(url).path
+    host = (urlparse(url).hostname or "").lower()
+    eligible = (platform == "reddit" and (re.search(r"/(?:comments|gallery)/[a-z0-9]+", path)
+                or host in {"redd.it", "i.redd.it", "preview.redd.it"}
+                or re.fullmatch(r"/(?:r|u|user)/[^/]+/s/[A-Za-z0-9]+/?", path))) or (
+                platform == "pinterest" and (re.match(r"/pin/[^/]+", path) or host == "pin.it"))
+    if not eligible:
+        return None
+    native = extract(url, platform)
+    if native:
+        monitor.count(f"gallery.{platform}.native")
+        return _finish({**native, "platform": platform, "url": url, "referer": f"https://www.{platform}.com/"})
+    result = _gallery_dl_post(url, platform, _depth=_depth)
+    if not result:
+        monitor.count(f"gallery.{platform}.no_native_media")
+    return result
+
+
+def _gallery_dl_post(url: str, platform: str, *, _depth: int = 0) -> dict | None:
     """Native post media only; never mislabel an Open Graph preview as a photo post.
 
     Run gallery-dl in isolation so concurrent requests cannot mutate global configuration.
