@@ -10,14 +10,6 @@
 }) }}</script>
 {% endblock %}
 {% block main %}
-  <section class="container glass-release" aria-label="{{ 'নতুন সংস্করণ' if lang == 'bn' else 'New release' }}">
-    <div class="glass-release-copy">
-      <span class="glass-release-label">Prism Glass · v{{ version }}</span>
-      <strong>{{ 'আপনার মিডিয়া, আরও পরিষ্কার ও সহজ।' if lang == 'bn' else 'Your media. A clearer workspace.' }}</strong>
-      <small>{{ 'চ্যাপ্টার ক্লিপ, প্ল্যাটফর্ম ক্যানভাস ও পুনরুদ্ধারযোগ্য কিউ — এক জায়গায়।' if lang == 'bn' else 'Chapter clips, platform canvases and a recoverable queue — together in one place.' }}</small>
-    </div>
-    <div class="glass-release-links"><a class="chip-btn" href="/tools">{{ t.nav_tools }}</a><a class="chip-btn" href="/transparency">{{ 'স্বচ্ছতা' if lang == 'bn' else 'Transparency' }}</a></div>
-  </section>
   <!-- ================= HERO ================= -->
   <section class="hero">
     <div class="hero-fx" aria-hidden="true">
