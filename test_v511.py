@@ -68,3 +68,13 @@ def test_copyright_is_in_desktop_and_mobile_menus_not_main(client):
     assert html.count('<details class="creator-menu">') == 2
     main = html.split('<main id="main">', 1)[1].split('</main>', 1)[0]
     assert 'Respect copyright' not in main
+
+
+@pytest.mark.parametrize('path', ['/', '/app', '/tools'])
+def test_release_copy_lives_in_menu_not_page_body(client, path):
+    html = client.get(path).text
+    main = html.split('<main id="main">', 1)[1].split('</main>', 1)[0]
+    assert 'glass-release' not in main
+    assert 'Your media. A clearer workspace.' not in main
+    assert html.count('<details class="creator-menu release-menu">') == 2
+    assert 'Chapter clips, platform canvases and a recoverable queue — together in one place.' in html
