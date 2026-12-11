@@ -276,12 +276,13 @@ async def health():
         "app": settings.app_name,
         "version": settings.version,
         "yt_dlp": yt_dlp.version.__version__,
+        "photo_engine_revision": "native-share-cookies-2",
         "ffmpeg": ffmpeg_ok,
         "js_runtimes": runtimes,
         "jobs": manager.counts(),
         "stats": {k: v for k, v in manager.stats.items() if k != "started_at"},
         "uptime": int(time.time() - manager.stats["started_at"]),
-        "cookies": {p: has_cookies(p) for p in ("youtube", "facebook", "instagram", "twitter", "tiktok")},
+        "cookies": {p: has_cookies(p) for p in ("youtube", "facebook", "instagram", "twitter", "tiktok", "reddit", "pinterest")},
     }
 
 

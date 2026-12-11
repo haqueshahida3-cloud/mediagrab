@@ -662,7 +662,11 @@ class JobManager:
                         # second extraction (the raw dict carries the resolved URLs it needs).
                         ydl.process_ie_result(cached, download=True)
                     else:
-                        ydl.download([job.url])
+                        target = job.url
+                        if job.platform == "reddit":
+                            from .native_photos import resolve_reddit_url
+                            target = resolve_reddit_url(target)
+                        ydl.download([target])
         except DownloadError:
             job.details = logger.details()
             raise
