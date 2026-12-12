@@ -3,6 +3,7 @@ import {
   $, $$, esc, t, api, toast, uploadFile, runJob, saveUrl, saveBlob, fmtBytes, fmtDur, localDigits, icon, brandIcon,
   hydrateIcons, initChrome, extractUrl, detectPlatform, pname, truncate,
 } from './core.js';
+import { validateFiles, desktopDrop } from './file-drop.js';
 import { makeZip } from './zip.js';
 import { readExif, describeExif } from './exif.js';
 
@@ -11,6 +12,8 @@ const maxMb = () => config?.max_upload_mb || 200;
 const ttl = () => config?.file_ttl_minutes || 30;
 const TOOLS = ['audio', 'image', 'frame', 'photos', 'meta'];
 const inited = new Set();
+let currentTool = 'audio';
+const fileHandlers = new Map();
 
 /* ------------------------------------------------------------------ shared UI */
 const seg = (id, opts, active) => `<div class="seg" role="group" data-seg="${id}">${opts.map(([v, label]) =>
@@ -36,11 +39,17 @@ function bindSeg(id, onChange) {
 }
 function bindDrop(id, onFiles) {
   const dz = $(`#${id}Drop`), inp = $(`#${id}File`);
-  inp.addEventListener('change', () => { if (inp.files.length) onFiles([...inp.files]); inp.value = ''; });
+  const receive = files => {
+    const checked = validateFiles(files, { accept: inp.accept, multiple: inp.multiple, maxBytes: id === 'audio' ? maxMb() * 1024 * 1024 : Infinity });
+    if (checked.error) { toast(t('drop.' + checked.error), 'err'); return; }
+    Promise.resolve(onFiles(checked.files)).catch(e => toast(e.message || t('tl.unsupported'), 'err'));
+  };
+  fileHandlers.set(id, receive);
+  inp.addEventListener('change', () => { if (inp.files.length) receive([...inp.files]); inp.value = ''; });
   dz.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } });
   dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('over'); });
-  dz.addEventListener('dragleave', () => dz.classList.remove('over'));
-  dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('over'); if (e.dataTransfer.files.length) onFiles([...e.dataTransfer.files]); });
+  dz.addEventListener('dragleave', (e) => { if (!dz.contains(e.relatedTarget)) dz.classList.remove('over'); });
+  dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('over'); if (e.dataTransfer.files.length) receive([...e.dataTransfer.files]); });
 }
 function bindUrl(id, onUrl) {
   $(`#${id}Form`).addEventListener('submit', (e) => {
@@ -94,6 +103,7 @@ const mediaLine = (m) => [m.width ? `${m.width}×${m.height}` : '', m.vcodec, m.
 /* ------------------------------------------------------------------ tabs */
 function showTool(name) {
   if (!TOOLS.includes(name)) name = 'audio';
+  currentTool = name;
   $$('.tools-tabs [data-tool]').forEach((b) => { b.classList.toggle('active', b.dataset.tool === name); b.setAttribute('aria-selected', String(b.dataset.tool === name)); b.tabIndex = b.dataset.tool === name ? 0 : -1; });
   $$('[data-panel-tool]').forEach((p) => p.classList.toggle('hidden', p.dataset.panelTool !== name));
   if (!inited.has(name)) { inited.add(name); ({ audio: initAudio, image: initImage, frame: initFrame, photos: initPhotos, meta: initMeta })[name](); }
@@ -444,5 +454,14 @@ api('/api/config').then((c) => { config = c; }).catch(() => {}).finally(() => {
   const wantedTool = new URLSearchParams(location.search).get('tool') || (location.hash || '').slice(1) || 'audio';
   showTool(wantedTool);
   hydrateIcons();
+  desktopDrop(window, {
+    onState: active => $('#desktopFileDrop').classList.toggle('hidden', !active),
+    onDrop: files => {
+      if (currentTool === 'photos') { toast(t('drop.linkOnly'), 'info'); return; }
+      const segment = $(`[data-seg="${currentTool}Mode"] [data-v="file"]`);
+      segment?.click();
+      fileHandlers.get(currentTool)?.(files);
+    },
+  });
 });
 window.addEventListener('hashchange', () => showTool(location.hash.slice(1)));

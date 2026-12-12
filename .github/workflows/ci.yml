@@ -114,5 +114,5 @@ jobs:
       - name: Test appearance engine, all 500 assets and picker interactions
         run: |
           node test_theme.mjs
-          node --test test_appearance.mjs test_v5_privacy.mjs
+          node --test test_appearance.mjs test_v5_privacy.mjs test_file_drop.mjs
           npm test --prefix tests/appearance

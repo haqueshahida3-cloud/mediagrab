@@ -34,3 +34,10 @@ body[data-page="tools"] .tool-result { min-width: 0; overflow-wrap: anywhere; }
   body[data-page="tools"] .url-row { flex-direction: column; }
   body[data-page="tools"] .url-row .btn { width: 100%; justify-content: center; }
 }
+
+.desktop-file-drop { position: fixed; inset: 12px; z-index: 10000; pointer-events: none; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--bg-elev) 94%, transparent); border: 3px dashed var(--a2); border-radius: 24px; }
+.desktop-file-drop.hidden { display: none; }
+.desktop-file-drop > div { display: grid; justify-items: center; gap: 16px; max-width: 460px; text-align: center; }
+.desktop-file-drop svg { width: 52px; height: 52px; color: var(--a2); }
+.desktop-file-drop b { font-size: 1.5rem; line-height: 1.5; }
+.desktop-file-drop span { font-size: 1rem; line-height: 1.8; color: var(--text-2); }

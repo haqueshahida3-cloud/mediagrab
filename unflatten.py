@@ -10,6 +10,7 @@ import shutil
 import sys
 
 MANIFEST = {
+ "file-drop.js": "static/js/file-drop.js",
  "settings-polish.css": "static/css/settings-polish.css",
  "tools-polish.css": "static/css/tools-polish.css",
  "homepage-polish.css": "static/css/homepage-polish.css",

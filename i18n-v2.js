@@ -1,6 +1,8 @@
 // v2 UI strings (merged into STRINGS by core.js). English & Bangla.
 export const EXTRA = {
   en: {
+    'drop.empty': 'Choose a non-empty file. Folders are not supported.', 'drop.multiple': 'This tool accepts one file at a time. Use Image converter for multiple images.', 'drop.size': 'This file exceeds the upload size limit shown in the file area.', 'drop.type': 'This file type is not supported by the selected tool.', 'drop.linkOnly': 'Image downloader accepts web links. Choose Image converter for local images.',
+
     'settings.clearRecords': 'Clear local download records', 'settings.title': 'Make MediaGrab yours', 'settings.intro': 'Preferences are saved in this browser on this device.', 'settings.sections': 'Settings sections',
     'settings.resetNote': 'Clears download records, link history and download preferences in this browser. Saved device files, server jobs, appearance and privacy choices are not deleted.',
     'settings.resetConfirm': 'Clear local download records, link history and download preferences? This cannot be undone. Server jobs and files already saved on your device will remain.',
@@ -142,6 +144,8 @@ export const EXTRA = {
     'qc.guideT': 'Download Guide', 'qc.guideD': 'Learn how to download step by step', 'qc.guideBtn': 'View Guide',
   },
   bn: {
+    'drop.empty': 'খালি নয় এমন ফাইল বাছুন। ফোল্ডার সমর্থিত নয়।', 'drop.multiple': 'এই টুলে একবারে একটি ফাইল দিন। একাধিক ছবির জন্য ছবি কনভার্টার ব্যবহার করুন।', 'drop.size': 'ফাইলটি দেখানো আপলোড সাইজের সীমা ছাড়িয়েছে।', 'drop.type': 'নির্বাচিত টুলে এই ধরনের ফাইল সমর্থিত নয়।', 'drop.linkOnly': 'ছবি ডাউনলোডারে ওয়েব লিংক দিন। লোকাল ছবির জন্য ছবি কনভার্টার বাছুন।',
+
     'settings.clearRecords': 'লোকাল ডাউনলোড রেকর্ড মুছুন', 'settings.title': 'নিজের মতো সাজান MediaGrab', 'settings.intro': 'পছন্দগুলো এই ডিভাইসের এই ব্রাউজারে সেভ হয়।', 'settings.sections': 'সেটিংসের বিভাগ',
     'settings.resetNote': 'এই ব্রাউজারের ডাউনলোড রেকর্ড, লিংক হিস্ট্রি ও ডাউনলোড সেটিংস মুছবে। ডিভাইসে সেভ করা ফাইল, সার্ভারের কাজ, থিম ও প্রাইভেসি পছন্দ মুছবে না।',
     'settings.resetConfirm': 'লোকাল ডাউনলোড রেকর্ড, লিংক হিস্ট্রি ও ডাউনলোড সেটিংস মুছবেন? এটি ফেরানো যাবে না। সার্ভারের কাজ ও ডিভাইসে সেভ করা ফাইল থাকবে।',
