@@ -586,3 +586,25 @@ async def favicon():
 @router.get("/offline")
 async def offline(request: Request):
     return render(request, "offline.html", "offline")
+
+
+@router.get("/data-deletion", response_class=HTMLResponse)
+async def data_deletion_instructions():
+    return HTMLResponse("""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User Data Deletion | MediaGrab</title></head>
+<body style="font:16px/1.65 system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;color:#172033">
+<main><h1>MediaGrab — User Data Deletion Instructions</h1>
+<p>You may request deletion of personal information associated with your use of MediaGrab, including information obtained through Facebook or Instagram integrations, if applicable.</p>
+<h2>Request deletion</h2>
+<ol><li>Visit our <a href="/contact">contact page</a> and use the available contact method.</li>
+<li>Use the subject “User Data Deletion Request” and identify the account or information you want deleted. Do not send passwords or access tokens.</li>
+<li>We may need to verify your identity before processing the request. We will communicate the outcome and any applicable retention requirements.</li></ol>
+<h2>Disconnect Meta access</h2>
+<p>If you authorized MediaGrab through Facebook or Instagram, open that platform's settings for apps and websites or business integrations and remove MediaGrab. Revoking access does not by itself delete previously stored information; submit a deletion request as described above.</p>
+<h2>Remove local data</h2>
+<p>To remove locally saved links and preferences, clear MediaGrab site data in your browser settings. This may also reset your preferences.</p>
+<p>Deletion requests concern MediaGrab data, not original posts or accounts hosted by third-party platforms.</p>
+<p><a href="/privacy">Privacy Policy</a> | <a href="/contact">Contact</a> | <a href="/app">MediaGrab Home</a></p>
+</main></body></html>""")
