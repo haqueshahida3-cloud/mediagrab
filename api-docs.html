@@ -1,15 +1,21 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m with context %}
+{% block head %}<link rel="stylesheet" href="/static/css/docs-polish.css?v={{ version }}-docs1">{% endblock %}
 {% block main %}
+{% set api_base = request.base_url|string|trim('/') %}
 {{ m.page_hero("ডকুমেন্টেশন ও API" if lang == "bn" else "Documentation & API", "MediaGrab-এর REST API — ডেভেলপারদের জন্য (ইংরেজিতে)।" if lang == "bn" else "A small, predictable REST API for detection, downloads, photos and media tools.") }}
-<section class="container page-body"><div class="prose" style="max-width:900px">
+<section class="container page-body docs-workspace"><div class="prose" style="max-width:1100px">
+  <nav class="docs-toc" aria-label="{{ 'ডকুমেন্টেশনের বিভাগ' if lang == 'bn' else 'Documentation sections' }}">
+    {% for id, en, bn in [('docs-endpoints','Endpoints','এন্ডপয়েন্ট'),('docs-video','Video example','ভিডিও উদাহরণ'),('docs-photos','Photo example','ছবির উদাহরণ'),('docs-convert','File conversion','ফাইল রূপান্তর'),('docs-workflow','Workflow','কাজের ধাপ'),('docs-errors','Errors','ত্রুটি'),('docs-limits','Limits','সীমা')] %}<a href="#{{ id }}">{{ bn if lang == 'bn' else en }}</a>{% endfor %}
+  </nav>
   <section class="documentation-start" aria-labelledby="docsStartTitle"><h2 id="docsStartTitle">{{ 'কোথা থেকে শুরু করবেন' if lang == 'bn' else 'Choose your starting point' }}</h2>
     <p>{{ 'ওয়েবসাইট ব্যবহার করতে API জানা লাগে না। ধাপে ধাপে গাইড বা FAQ দেখুন। ডেভেলপারদের জন্য নিচে request, job ও error reference আছে।' if lang == 'bn' else 'You do not need an API to use the website. Start with the walkthrough or FAQ. Developers can find request, job and error references below.' }}</p>
     <a class="chip-btn" href="/how-to-use">{{ 'ব্যবহারবিধি' if lang == 'bn' else 'User guide' }}</a><a class="chip-btn" href="/faq">FAQ</a><a class="chip-btn" href="/api/docs">Interactive API</a><a class="chip-btn" href="/contact">{{ 'সাপোর্ট' if lang == 'bn' else 'Contact support' }}</a>
   </section>
-  <p class="lead">Base URL: <code>{{ base }}</code> · JSON in, JSON out · interactive reference: <a href="/api/docs">Swagger UI</a></p>
-  <h2>Endpoints</h2>
-  <table><thead><tr><th>Method &amp; path</th><th>Purpose</th></tr></thead><tbody>
+  <p class="lead">Base URL: <code>{{ api_base }}</code> · JSON in, JSON out · interactive reference: <a href="/api/docs">Swagger UI</a></p>
+  <h2 id="docs-endpoints">Endpoints</h2>
+  <div class="docs-filter"><label for="endpointFilter">{{ 'এন্ডপয়েন্ট খুঁজুন' if lang == 'bn' else 'Find an endpoint' }}</label><input type="search" id="endpointFilter" placeholder="{{ 'পাথ, method বা কাজ লিখুন…' if lang == 'bn' else 'Filter by path, method or purpose…' }}" aria-controls="endpointTable"><span id="endpointCount" role="status" aria-live="polite"></span></div>
+  <div class="docs-table-scroll" role="region" aria-label="{{ 'এন্ডপয়েন্টের তালিকা' if lang == 'bn' else 'Endpoint reference table' }}" tabindex="0"><table id="endpointTable"><thead><tr><th>Method &amp; path</th><th>Purpose</th></tr></thead><tbody>
     <tr><td><span class="endpoint"><span class="method post">POST</span>/api/info</span></td><td>Detect media type and list genuine options. Body <code>{"url", "playlist"?}</code>. Returns <code>type</code> = <code>video</code> | <code>playlist</code> | <code>gallery</code> and <code>media_type</code> = video, audio, photo, carousel, album, mixed, playlist.</td></tr>
     <tr><td><span class="endpoint"><span class="method post">POST</span>/api/formats</span></td><td>Every raw format of a video (resolution, codecs, bitrates, size, protocol).</td></tr>
     <tr><td><span class="endpoint"><span class="method post">POST</span>/api/download</span></td><td>Start a job. <code>kind</code> = <code>video</code> (quality = short side, e.g. <code>2160</code>, or <code>best</code>), <code>audio</code> (quality = <code>mp3-320</code>, <code>m4a</code>, <code>opus</code>, <code>flac</code>, <code>wav</code>…), or <code>gallery</code> (<code>items</code>: 1-based indexes, empty = all → ZIP).</td></tr>
@@ -21,40 +27,43 @@
     <tr><td><span class="endpoint"><span class="method post">POST</span>/api/tools/upload</span></td><td>Raw-body upload (header <code>X-Filename</code>), max {{ settings.max_upload_mb }} MB → <code>upload_id</code>.</td></tr>
     <tr><td><span class="endpoint"><span class="method post">POST</span>/api/tools/probe</span> · <span class="endpoint"><span class="method post">POST</span>/api/tools/convert</span></td><td>ffprobe metadata of an upload · convert it to <code>mp3-320/256/192/128</code>, <code>m4a</code>, <code>wav</code>, <code>flac</code>, <code>opus</code> or <code>original</code> (returns a job).</td></tr>
     <tr><td><span class="endpoint"><span class="method get">GET</span>/api/health</span> · <span class="endpoint"><span class="method get">GET</span>/api/config</span></td><td>Service health and public limits.</td></tr>
-  </tbody></table>
-  <h2>Example: genuine 4K video</h2>
-<pre><code>curl -s -X POST {{ base }}/api/info -H 'content-type: application/json' \
+  </tbody></table></div>
+  <p id="endpointEmpty" class="hidden">{{ 'কোনো এন্ডপয়েন্ট পাওয়া যায়নি। অন্য শব্দ লিখুন।' if lang == 'bn' else 'No endpoints match. Try another search.' }}</p>
+  <h2 id="docs-video">Example: genuine 4K video</h2>
+<pre><code>curl -s -X POST {{ api_base }}/api/info -H 'content-type: application/json' \
   -d '{"url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}' | jq '.video[] | {id, label, original}'
 
-curl -s -X POST {{ base }}/api/download -H 'content-type: application/json' \
+curl -s -X POST {{ api_base }}/api/download -H 'content-type: application/json' \
   -d '{"url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ", "kind": "video", "quality": "2160"}'
 # → {"id": "3f2c…", "status": "queued", …}
 
-curl -s {{ base }}/api/jobs/3f2c… | jq '{status, progress, media}'
+curl -s {{ api_base }}/api/jobs/3f2c… | jq '{status, progress, media}'
 # when status == "finished": media = {"width": 3840, "height": 2160, "vcodec": "VP9", …}
-curl -L -o video.mp4 {{ base }}/api/jobs/3f2c…/file</code></pre>
+curl -L -o video.mp4 {{ api_base }}/api/jobs/3f2c…/file</code></pre>
   <p>If the requested quality isn't available from the source, the job fails with <code>error_code: "quality_unavailable"</code> before anything is downloaded — MediaGrab never silently downgrades or upscales.</p>
-  <h2>Example: all photos of a post as ZIP</h2>
-<pre><code>curl -s -X POST {{ base }}/api/info -H 'content-type: application/json' \
+  <h2 id="docs-photos">Example: all photos of a post as ZIP</h2>
+<pre><code>curl -s -X POST {{ api_base }}/api/info -H 'content-type: application/json' \
   -d '{"url": "https://www.instagram.com/p/BoHk1haB5tM/"}' | jq '{media_type, count, items: [.items[] | {index, type, label}]}'
 
-curl -s -X POST {{ base }}/api/download -H 'content-type: application/json' \
+curl -s -X POST {{ api_base }}/api/download -H 'content-type: application/json' \
   -d '{"url": "https://www.instagram.com/p/BoHk1haB5tM/", "kind": "gallery", "items": []}'</code></pre>
-  <h2>Example: convert your own file</h2>
-<pre><code>curl -s -X POST {{ base }}/api/tools/upload -H 'X-Filename: clip.mp4' --data-binary @clip.mp4
+  <h2 id="docs-convert">Example: convert your own file</h2>
+<pre><code>curl -s -X POST {{ api_base }}/api/tools/upload -H 'X-Filename: clip.mp4' --data-binary @clip.mp4
 # → {"upload_id": "…24 hex…", …}
-curl -s -X POST {{ base }}/api/tools/convert -H 'content-type: application/json' \
+curl -s -X POST {{ api_base }}/api/tools/convert -H 'content-type: application/json' \
   -d '{"upload_id": "…", "target": "mp3-320"}'</code></pre>
-  <h2>Reliable download workflow</h2>
+  <h2 id="docs-workflow">Reliable download workflow</h2>
   <ol><li>Call <code>/api/info</code> and choose an option actually returned by the source.</li><li>Submit <code>/api/download</code>, keep the job ID, then poll its status with a sensible delay.</li><li>Use <code>file_url</code> only after the job is finished. Files expire; a job ID is not permanent storage.</li><li>Respect HTTP 429 and <code>Retry-After</code>. Do not retry private, removed or blocked content indefinitely.</li></ol>
   <p>Video options include <code>options.trim_start</code>, <code>options.trim_end</code> and <code>options.aspect_ratio</code> (original, 16:9, 9:16, 1:1 or 4:5). Canvas presets re-encode with padding and take extra processing time. Check the interactive schema for current field types and limits.</p>
-  <h2>Troubleshooting access errors</h2>
+  <h2 id="docs-access">Troubleshooting access errors</h2>
   <p>An HTTP 403 or login-required result can mean the source refused the server request, not that the URL is malformed. Public browser access does not guarantee server access. Report the public URL, exact error, chosen format and browser; never send authentication cookies or passwords through feedback.</p>
-  <h2>Errors</h2>
+  <h2 id="docs-errors">Errors</h2>
   <p>Errors are JSON: <code>{"error": "human readable message", "code": "machine_code"}</code>. Common codes: <code>invalid_url</code>, <code>unsupported</code>, <code>no_video</code>, <code>login_required</code>, <code>private</code>, <code>quality_unavailable</code>, <code>bot_check</code>, <code>yt_blocked</code>, <code>rate_limited</code>, <code>too_large</code>, <code>ffmpeg_failed</code>, <code>incomplete</code>.</p>
-  <h2>Limits</h2>
+  <h2 id="docs-limits">Limits</h2>
   <ul><li>{{ settings.rate_limit_info }} detection requests and {{ settings.rate_limit_download }} downloads per minute per IP (HTTP 429 with <code>Retry-After</code>).</li>
     <li>Max file size {{ settings.max_filesize_mb }} MB · max video length {{ settings.max_duration_minutes or "unlimited" }} minutes · files expire after {{ settings.file_ttl_minutes }} minutes.</li>
     <li>Please be gentle: cache results and respect platform terms and copyright.</li></ul>
 </div></section>
 {% endblock %}
+
+{% block scripts %}<script type="module" src="/static/js/page.js?v={{ version }}-docs1"></script><script type="module" src="/static/js/docs.js?v={{ version }}-docs1"></script>{% endblock %}
