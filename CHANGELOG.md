@@ -2,6 +2,11 @@
 
 ## 5.2.2 — 2026-12-11
 
+- Expand Appearance with six themes (Midnight, Nord, Forest, Plum, Coffee, Abyss), thirteen accent presets, and twelve scene backgrounds.
+- Bundle 500 original 3840×2160 vector wallpapers in ten categories, with a paginated/lazy picker shared by navigation and settings. No external photo service or bulk cache prefetch.
+- Preserve up to 4K resolution for personal wallpaper uploads, with size/decode/storage checks and refresh recovery.
+- Add wallpaper catalog/assets, DOM interactions and expanded appearance engine checks to CI.
+
 - Withdraw Reddit support: remove platform/menu listings and refuse Reddit video, audio and photo requests before extraction, including recovered background jobs. Pinterest remains enabled.
 
 - Resolve Reddit mobile share links for metadata and video jobs; use domain-scoped cookies for native photo HTTP requests, log upstream HTTP failures and expose the photo-engine revision plus Reddit/Pinterest cookie presence.

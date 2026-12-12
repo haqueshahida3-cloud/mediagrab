@@ -10,6 +10,8 @@ import shutil
 import sys
 
 MANIFEST = {
+ "appearance-data.js": "static/js/appearance-data.js",
+ "appearance.css": "static/css/appearance.css",
  "native_photos.py": "app/native_photos.py",
  "_release_menu.html": "templates/_release_menu.html",
  "_creator_rights.html": "templates/_creator_rights.html",

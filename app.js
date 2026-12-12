@@ -3,7 +3,7 @@ import {
   $, $$, esc, sleep, truncate, store, ui, t, STRINGS, locale, localDigits, fmtNum, fmtCompact, fmtBytes, fmtSpeed, fmtDur,
   fmtDate, timeAgo, applyI18n, setLang, onLang, extractUrl, detectPlatform, pname, api, toast, openModal, closeModal,
   modalOpen, icon, brandIcon, hydrateIcons, initChrome, showShortcuts, THEMES, ACCENTS, BACKGROUNDS, themePref, setTheme,
-  langName,
+  langName, openWallpaperPicker,
   accentKey, setAccent, bgPref, setBg, setBgImage, motionReduced, setMotion, saveUrl, PLATFORM_META,
   themeCardsHTML, accentPickerHTML, bgCardsHTML, liveStripHTML, bindAccentCustom, bindThemePreview, paintBgPreviews, endThemePreview,
 } from './core.js';
@@ -1726,7 +1726,7 @@ async function onSettingsClick(e) {
   const th = e.target.closest('[data-st-theme]'), ac = e.target.closest('[data-st-accent]'), bgb = e.target.closest('[data-st-bg]'), fv = e.target.closest('[data-st-fav]');
   if (th) { setTheme(th.dataset.stTheme); renderSettings(); }
   else if (ac) { setAccent(ac.dataset.stAccent); renderSettings(); }
-  else if (bgb) { if (bgb.dataset.stBg === 'image') $('#setBgFile').click(); else { await setBg(bgb.dataset.stBg); renderSettings(); } }
+  else if (bgb) { if (bgb.dataset.stBg === 'wallpaper') { openWallpaperPicker(); return; } if (bgb.dataset.stBg === 'image') $('#setBgFile').click(); else { await setBg(bgb.dataset.stBg); renderSettings(); } }
   else if (fv) toggleFavorite(fv.dataset.stFav);
 }
 
@@ -1954,3 +1954,9 @@ async function init() {
 }
 
 init();
+
+// Library selection also refreshes the settings drawer's active state/live strip.
+document.addEventListener('mg:appearance', () => {
+  const panel = $('#settingsPanel');
+  if (panel && !panel.classList.contains('hidden')) renderSettings();
+});

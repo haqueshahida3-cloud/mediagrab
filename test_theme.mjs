@@ -51,9 +51,9 @@ let n = 0;
 const ok = (cond, msg) => { n++; assert.ok(cond, msg); console.log(`  ok ${n} - ${msg}`); };
 
 console.log('theme engine: option lists preserved');
-ok(JSON.stringify(THEMES) === JSON.stringify(['system', 'light', 'dark', 'amoled', 'gray']), '5 themes: system/light/dark/amoled/gray');
-ok(Object.keys(ACCENTS).length === 7, '7 accent presets');
-ok(JSON.stringify(BACKGROUNDS) === JSON.stringify(['aurora', 'mesh', 'grid', 'solid', 'image']), '5 backgrounds incl. image');
+ok(THEMES.length === 11 && THEMES.includes('forest'), '11 themes including six new modes');
+ok(Object.keys(ACCENTS).length === 20, '20 accent presets');
+ok(BACKGROUNDS.length === 18 && BACKGROUNDS.includes('wallpaper'), '18 background choices including the 4K library');
 
 console.log('theme engine: setTheme persists + applies live');
 for (const th of THEMES) {
