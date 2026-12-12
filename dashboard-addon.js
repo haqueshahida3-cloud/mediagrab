@@ -79,7 +79,7 @@
 
   /* ------------------------------------------------ shared command palette (all pages; powers Ctrl+K / top search) */
   const homeActions = {};
-  const palette = document.createElement('div'); palette.id = 'mgdaPalette'; palette.className = 'mgda-palette hidden';
+  const palette = document.createElement('div'); palette.id = 'mgdaPalette'; palette.className = 'mgda-palette hidden'; palette.setAttribute('role', 'dialog'); palette.setAttribute('aria-modal', 'true'); palette.setAttribute('aria-label', document.documentElement.lang === 'bn' ? 'পেজ ও কমান্ড খুঁজুন' : 'Search pages and commands');
   palette.innerHTML = `<div class="mgda-palette-box"><input id="mgdaCmdInput" autocomplete="off" aria-label="Command search"><div id="mgdaCmdList"></div></div>`;
   document.body.append(palette);
   const commands = [
@@ -94,20 +94,32 @@
       ['cmdMini', 'cmdMiniD', () => homeActions.toggleMini?.()],
     ] : []),
   ];
-  function openPalette() { palette.classList.remove('hidden'); const input = document.getElementById('mgdaCmdInput'); input.value = ''; input.placeholder = t('cmdPlaceholder'); drawCommands(''); input.focus(); }
+  let paletteReturnFocus = null;
+  function closePalette(restore = true) {
+    palette.classList.add('hidden');
+    document.getElementById('globalSearchBtn')?.setAttribute('aria-expanded', 'false');
+    if (restore && paletteReturnFocus?.isConnected) paletteReturnFocus.focus();
+  }
+  function openPalette() { paletteReturnFocus = document.activeElement; palette.classList.remove('hidden'); document.getElementById('globalSearchBtn')?.setAttribute('aria-expanded', 'true'); const input = document.getElementById('mgdaCmdInput'); input.value = ''; input.placeholder = t('cmdPlaceholder'); drawCommands(''); input.focus(); }
   function drawCommands(q) {
     const list = document.getElementById('mgdaCmdList');
     const items = commands.filter(c => (t(c[0]) + ' ' + t(c[1])).toLowerCase().includes(q.toLowerCase()));
     list.innerHTML = items.map((c, i) => `<button class="mgda-command" data-command="${i}" type="button"><b>${esc(t(c[0]))}</b><small>${esc(t(c[1]))}</small></button>`).join('') || `<p class="mgda-empty">${esc(t('noCmds'))}</p>`;
-    list.querySelectorAll('[data-command]').forEach(b => b.onclick = () => { const c = items[+b.dataset.command]; palette.classList.add('hidden'); c[2](); });
+    list.querySelectorAll('[data-command]').forEach(b => b.onclick = () => { const c = items[+b.dataset.command]; closePalette(); c[2](); });
   }
   document.getElementById('mgdaCmdInput').addEventListener('input', e => drawCommands(e.target.value));
-  palette.addEventListener('click', e => { if (e.target === palette) palette.classList.add('hidden'); });
+  palette.addEventListener('click', e => { if (e.target === palette) closePalette(); });
   document.getElementById('globalSearchBtn')?.addEventListener('click', openPalette);
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
-    if (e.key === 'Escape') palette.classList.add('hidden');
+    if (e.key === 'Escape' && !palette.classList.contains('hidden')) { e.preventDefault(); closePalette(); }
     if (palette.classList.contains('hidden')) return;
+    if (e.key === 'Tab') {
+      const items = [...palette.querySelectorAll('input, button')];
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+    }
     if (e.key === 'ArrowDown') { e.preventDefault(); document.querySelector('#mgdaCmdList button')?.focus(); }
     if (e.key === 'Enter' && document.activeElement === document.getElementById('mgdaCmdInput')) document.querySelector('#mgdaCmdList button')?.click();
   });
