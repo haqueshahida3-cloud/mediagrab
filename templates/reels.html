@@ -5,6 +5,7 @@
 <p>Swipe to watch videos from all four platforms.</p>
 <details><summary>Add a video to your personal feed</summary><form data-add class="mg-reel-form"><label for="mg-reel-url">Public video URL</label><input id="mg-reel-url" data-url type="url" required placeholder="https://..." maxlength="2048"><button type="submit">Add video</button></form></details>
 <label for="mg-reel-filter">Platform</label> <select id="mg-reel-filter" data-filter><option>All</option><option>YouTube</option><option>Facebook</option><option>Instagram</option><option>TikTok</option></select>
+<button type="button" data-refresh>Refresh feed</button> <small data-refresh-status aria-live="polite"></small>
 <p data-status aria-live="polite"></p>
 <div class="mg-reel-controls"><button type="button" data-prev>↑ Previous</button><button type="button" data-next>Next ↓</button></div>
 <div data-feed tabindex="0" aria-label="Swipe video feed" class="mg-reel-feed"></div>
