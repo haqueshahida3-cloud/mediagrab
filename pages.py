@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, quote, urlsplit
 
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.responses import JSONResponse, FileResponse, HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
@@ -427,6 +428,14 @@ async def landing_alias():
 async def home(request: Request):
     # The download dashboard lives inside the app shell (scroll target) — one canonical URL, no duplicate page.
     return render(request, "index.html", "home")
+
+
+@router.get("/api/reels/feed")
+async def reels_feed():
+    # Operator-curated public URLs, shared by all visitors. No visitor tokens.
+    raw = os.getenv("REELS_PUBLIC_URLS", "")
+    urls = list(dict.fromkeys(s.strip() for s in raw.splitlines() if s.strip().startswith("https://")))[:500]
+    return JSONResponse({"urls": urls, "configured": bool(urls)}, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/reels")
