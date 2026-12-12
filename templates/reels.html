@@ -8,7 +8,8 @@
 <p data-status aria-live="polite"></p>
 <div class="mg-reel-controls"><button type="button" data-prev>↑ Previous</button><button type="button" data-next>Next ↓</button></div>
 <div data-feed tabindex="0" aria-label="Swipe video feed" class="mg-reel-feed"></div>
-<p>Videos are hosted by their original platforms. Playback depends on creator permissions and browser autoplay settings. Your saved links stay on this device.</p>
+<p>Videos are hosted by their original platforms. Playback depends on creator permissions and browser autoplay settings. Shared videos are selected by the site operator. Your personal saved links stay on this device.</p>
+<dialog data-comment-dialog><h3>Video comments</h3><button type="button" data-close-comments>Close</button><div data-comment-results aria-live="polite"></div><a data-original-comment target="_blank" rel="noopener noreferrer">Read or write comments on original platform</a></dialog>
 </section>
 {% endblock %}
 {% block scripts %}<link rel="stylesheet" href="/static/css/reels.css?v={{ version }}"><script type="module" src="/static/js/reels.js?v={{ version }}"></script><script type="module" src="/static/js/page.js?v={{ version }}"></script>{% endblock %}
