@@ -32,3 +32,39 @@
 .account-layout :is(a,button,input):focus-visible { outline: 3px solid var(--a2); outline-offset: 3px; }
 .account-consent a { text-decoration: underline; }
 @media (max-width: 800px) { .account-layout { grid-template-columns: minmax(0,1fr); max-width: 650px; } .account-intro ul { display: none; } .account-intro h1 { font-size: 2.2rem; } }
+
+/* Account v2: keep functional labels readable with every selected accent. */
+.account-layout { gap: clamp(24px, 4vw, 48px); }
+.account-intro { padding: 20px clamp(0px, 1vw, 16px) 20px 0; }
+.account-intro h1 { max-width: 13ch; text-wrap: balance; }
+.account-intro .account-eyebrow { color: var(--text-2); letter-spacing: .12em; }
+.account-intro .account-back { text-decoration: underline; text-underline-offset: 5px; }
+.account-card { box-shadow: var(--shadow), inset 0 1px 0 var(--sheen); }
+.account-card-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+.account-card-brand > div { display: grid; gap: 3px; }
+.account-card-brand b { font-size: 1.1rem; }
+.account-lock { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--surface-3); border: 1px solid var(--border-strong); }
+.account-lock svg { width: 22px; height: 22px; }
+.account-card .account-preview-tag { margin-inline-start: auto; border: 1px solid var(--border-strong); border-radius: 999px; padding: 5px 10px; font-size: .75rem; color: var(--text-2); }
+.account-card .account-preview { background: var(--surface-2); border-inline-start: 3px solid var(--border-strong); }
+.account-card .account-preview b { color: var(--text); font-size: .86rem; }
+.account-card .account-preview p { font-size: .82rem; line-height: 1.8; }
+.account-card .account-text-btn { color: var(--text); text-decoration: underline; text-underline-offset: 4px; font-weight: 600; }
+.account-card .account-password input { flex: 1; }
+.account-card .account-password button { background: var(--surface-2); color: var(--text); }
+.account-card .account-password-guidance { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; }
+.account-password-guidance label { font-size: .8rem; color: var(--text-2); }
+.account-password-guidance meter { width: 100%; height: 8px; accent-color: var(--a2); }
+.account-card .account-caps { font-size: .82rem; margin: 0; padding: 10px; border: 1px solid var(--border-strong); border-radius: 10px; color: var(--text); }
+.account-card .account-options label { min-height: 44px; align-items: center; }
+.account-card input[aria-invalid="true"] { border-style: dashed; border-width: 2px; }
+.account-card #accountStatus:not(:empty) { border: 1px solid var(--border-strong); border-radius: 12px; padding: 14px; background: var(--surface-2); }
+.account-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; border-top: 1px solid var(--border); margin-top: 24px; padding-top: 16px; }
+.account-bottom a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-2); font-size: .85rem; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 480px) {
+  .account-card { padding: 18px; border-radius: 20px; }
+  .account-intro { padding-block: 0; }
+  .account-intro h1 { max-width: 18ch; }
+  .account-card h2 { font-size: 1.45rem; }
+  .account-card .account-options { display: grid; grid-template-columns: 1fr; gap: 0; }
+}

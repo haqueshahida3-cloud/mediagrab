@@ -18,3 +18,13 @@ def test_account_ui_optional_phone_and_no_auth_submission(lang):
         assert client.get('/static/js/account.js').status_code == 200
         assert client.get('/static/css/account.css').status_code == 200
         assert 'href="/account"' in client.get('/app').text
+
+
+def test_account_guidance_is_accessible():
+    with TestClient(app) as client:
+        html = client.get('/account').text
+        for id in ['passwordLengthMeter', 'passwordMatch', 'signinCaps', 'signupCaps']:
+            assert f'id="{id}"' in html
+        assert 'data-password-toggle="signupConfirm"' in html
+        assert 'aria-describedby="passwordMatch"' in html
+        assert 'href="/contact"' in html
