@@ -10,6 +10,15 @@
 }) }}</script>
 {% endblock %}
 {% block main %}
+<section id="mg-reels" class="container section" aria-labelledby="mg-reels-title">
+<h2 id="mg-reels-title">MediaGrab Reels</h2>
+<p>Watch public videos from YouTube, Facebook, Instagram and TikTok in one swipe feed. Add full video links below.</p>
+<form data-add class="mg-reel-form"><label for="mg-reel-url">Public video URL</label><input id="mg-reel-url" data-url type="url" required placeholder="https://..." maxlength="2048"><button type="submit">Add video</button></form>
+<label for="mg-reel-filter">Platform</label> <select id="mg-reel-filter" data-filter><option>All</option><option>YouTube</option><option>Facebook</option><option>Instagram</option><option>TikTok</option></select>
+<p data-status aria-live="polite"></p>
+<div data-feed tabindex="0" aria-label="Swipe video feed" class="mg-reel-feed"></div>
+<p>Videos are hosted by their original platforms. Playback depends on creator permissions and browser autoplay settings. Your saved links stay on this device.</p>
+</section>
   <!-- ================= HERO ================= -->
   <section class="hero">
     <div class="hero-fx" aria-hidden="true">
@@ -293,4 +302,4 @@
   <div id="dropOverlay" class="drop-overlay hidden"><div><i data-icon="download"></i><span data-i18n="drop.text">Drop the link to download</span></div></div>
 {% endblock %}
 
-{% block scripts %}<script type="module" src="/static/js/app.js?v={{ version }}"></script>{% endblock %}
+{% block scripts %}<link rel="stylesheet" href="/static/css/reels.css?v={{ version }}"><script type="module" src="/static/js/reels.js?v={{ version }}"></script><script type="module" src="/static/js/app.js?v={{ version }}"></script>{% endblock %}
