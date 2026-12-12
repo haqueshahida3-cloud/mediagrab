@@ -433,7 +433,16 @@ async def home(request: Request):
 @router.get("/api/reels/feed")
 async def reels_feed():
     # Operator-curated public URLs, shared by all visitors. No visitor tokens.
-    raw = os.getenv("REELS_PUBLIC_URLS", "")
+    raw = os.getenv("REELS_PUBLIC_URLS", "").strip()
+    # Public starter embeds from NASA and official platform developer examples.
+    if not raw:
+        raw = "\n".join([
+            "https://www.youtube.com/watch?v=iTHUUjTA-LI",
+            "https://www.tiktok.com/@scout2015/video/6718335390845095173",
+            "https://www.facebook.com/FacebookDevelopers/videos/10152454700553553/",
+            "https://www.youtube.com/watch?v=5tE5XJzZ-Rw",
+            "https://www.facebook.com/facebook/videos/10153231379946729/",
+        ])
     urls = list(dict.fromkeys(s.strip() for s in raw.splitlines() if s.strip().startswith("https://")))[:500]
     return JSONResponse({"urls": urls, "configured": bool(urls)}, headers={"Cache-Control": "no-store"})
 
