@@ -13,8 +13,8 @@ const TOOLS = ['audio', 'image', 'frame', 'photos', 'meta'];
 const inited = new Set();
 
 /* ------------------------------------------------------------------ shared UI */
-const seg = (id, opts, active) => `<div class="seg" role="tablist" data-seg="${id}">${opts.map(([v, label]) =>
-  `<button type="button" role="tab" data-v="${v}" class="${v === active ? 'active' : ''}">${esc(label)}</button>`).join('')}</div>`;
+const seg = (id, opts, active) => `<div class="seg" role="group" data-seg="${id}">${opts.map(([v, label]) =>
+  `<button type="button" aria-pressed="${v === active}" data-v="${v}" class="${v === active ? 'active' : ''}">${esc(label)}</button>`).join('')}</div>`;
 const urlRow = (id, ph) => `<form class="url-row" id="${id}Form" novalidate><input class="input" id="${id}Url" type="url" inputmode="url" placeholder="${esc(ph)}" aria-label="${esc(ph)}">
   <button class="btn btn-primary" type="submit">${icon('arrow-right')}<span>${esc(t('tl.go'))}</span></button></form>`;
 const dropzone = (id, accept, multiple, text, small = '') => `<label class="dropzone" id="${id}Drop" tabindex="0">
@@ -30,7 +30,7 @@ function bindSeg(id, onChange) {
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-v]');
     if (!b) return;
-    $$('button', el).forEach((x) => x.classList.toggle('active', x === b));
+    $$('button', el).forEach((x) => { x.classList.toggle('active', x === b); x.setAttribute('aria-pressed', String(x === b)); });
     onChange(b.dataset.v);
   });
 }
@@ -94,7 +94,7 @@ const mediaLine = (m) => [m.width ? `${m.width}×${m.height}` : '', m.vcodec, m.
 /* ------------------------------------------------------------------ tabs */
 function showTool(name) {
   if (!TOOLS.includes(name)) name = 'audio';
-  $$('.tools-tabs [data-tool]').forEach((b) => { b.classList.toggle('active', b.dataset.tool === name); b.setAttribute('aria-selected', String(b.dataset.tool === name)); });
+  $$('.tools-tabs [data-tool]').forEach((b) => { b.classList.toggle('active', b.dataset.tool === name); b.setAttribute('aria-selected', String(b.dataset.tool === name)); b.tabIndex = b.dataset.tool === name ? 0 : -1; });
   $$('[data-panel-tool]').forEach((p) => p.classList.toggle('hidden', p.dataset.panelTool !== name));
   if (!inited.has(name)) { inited.add(name); ({ audio: initAudio, image: initImage, frame: initFrame, photos: initPhotos, meta: initMeta })[name](); }
   if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
@@ -430,7 +430,16 @@ function initMeta() {
 /* ------------------------------------------------------------------ init */
 initChrome();
 api('/api/config').then((c) => { config = c; }).catch(() => {}).finally(() => {
-  $$('.tools-tabs [data-tool]').forEach((b) => b.addEventListener('click', () => showTool(b.dataset.tool)));
+  $$('.tools-tabs [data-tool]').forEach((b, index) => {
+    b.addEventListener('click', () => showTool(b.dataset.tool));
+    b.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? TOOLS.length - 1 : (index + (e.key === 'ArrowRight' ? 1 : -1) + TOOLS.length) % TOOLS.length;
+      showTool(TOOLS[next]);
+      document.getElementById('toolTab-' + TOOLS[next])?.focus();
+    });
+  });
   // deep link: /tools#image (tabs) or /tools?tool=image (menu entries) — the query wins when both are present
   const wantedTool = new URLSearchParams(location.search).get('tool') || (location.hash || '').slice(1) || 'audio';
   showTool(wantedTool);
