@@ -1,10 +1,13 @@
 // Local privacy controls. No advertising or analytics consent is implied.
 import { store, openModal, closeModal, CONTACT_EMAIL, esc } from './core.js';
-const button = document.createElement('button');
-button.className = 'chip-btn privacy-launch';
-button.textContent = 'Privacy controls';
-button.type = 'button';
-document.body.append(button);
+// Prefer the full-width footer action; don't cover or truncate content with a floating pill.
+const button = document.querySelector('[data-privacy-open]') || document.createElement('button');
+if (!button.parentElement) {
+  button.className = 'chip-btn privacy-launch';
+  button.type = 'button';
+  document.body.append(button);
+}
+button.textContent = document.documentElement.lang === 'bn' ? 'প্রাইভেসি নিয়ন্ত্রণ' : 'Privacy controls';
 button.addEventListener('click', () => {
   const pref = store.get('privacy', { history: false, recovery: true });
   openModal('Privacy & data choices', `

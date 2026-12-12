@@ -2,6 +2,10 @@
 
 ## 5.2.2 — 2026-12-11
 
+- Redesign the support/legal footer with larger text, grouped navigation, visible email, FAQ/report actions and inline Privacy controls instead of a floating pill.
+- Enlarge information-page body copy, FAQ summaries, contact cards, legal text and touch targets; add an English/Bengali information navigation strip.
+- Expand FAQ and Documentation with honest data/storage, access-error and queue guidance; clarify About/Contact copy and preserve structured FAQ data.
+
 - Expand Appearance with six themes (Midnight, Nord, Forest, Plum, Coffee, Abyss), thirteen accent presets, and twelve scene backgrounds.
 - Bundle 500 original 3840×2160 vector wallpapers in ten categories, with a paginated/lazy picker shared by navigation and settings. No external photo service or bulk cache prefetch.
 - Preserve up to 4K resolution for personal wallpaper uploads, with size/decode/storage checks and refresh recovery.

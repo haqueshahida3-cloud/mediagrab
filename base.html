@@ -49,6 +49,7 @@
   <link rel="stylesheet" href="/static/css/v5.css?v={{ version }}">
   <link rel="stylesheet" href="/static/css/glass-511.css?v={{ version }}-motion2">
   <link rel="stylesheet" href="/static/css/appearance.css?v={{ version }}-library1">
+  <link rel="stylesheet" href="/static/css/readability.css?v={{ version }}-help1">
   {% block head %}{% endblock %}
   <style>
     html[data-theme] body .side-nav, html[data-theme] body .mm-sheet {
@@ -77,6 +78,7 @@
   <div class="bg-fx" aria-hidden="true"><div class="bg-image" id="bgImage"></div><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><div class="grid-overlay"></div><canvas id="bgParticles"></canvas></div>
   {% include "_nav.html" %}
   <main id="main">
+    {% if key in ['about', 'contact', 'api-docs', 'faq', 'feedback', 'privacy', 'terms', 'transparency', 'dmca', 'how-to-use'] %}{% include "_information_nav.html" %}{% endif %}
     {% block main %}{% endblock %}</main>
   {# Video tutorials — content from content/tutorials.json; sits above the footer on every page #}
   {% include "_tutorials.html" %}

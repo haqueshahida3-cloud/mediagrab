@@ -55,6 +55,18 @@ globalThis.createImageBitmap = async () => { decoded = true; return { width: 384
 await core.setBgImage({ type: 'image/jpeg', size: 33 * 1024 * 1024 });
 assert.equal(decoded, false);
 assert.equal(localStorage.getItem('mg.wallpaper'), 'prism-001');
+// Inline footer Privacy controls must not inject a clipped floating duplicate.
+const privacyButton = document.createElement('button');
+privacyButton.type = 'button'; privacyButton.setAttribute('data-privacy-open', '');
+document.body.append(privacyButton);
+await import('../../privacy.js');
+assert.equal(document.querySelectorAll('.privacy-launch').length, 0);
+assert.equal(privacyButton.textContent, 'Privacy controls');
+privacyButton.click();
+assert.ok(document.querySelector('#privacyExport'));
+assert.ok(document.querySelector('#privacyDelete'));
+click('#privacySave');
+assert.equal(document.querySelector('#modal').classList.contains('hidden'), true);
 console.log('Appearance DOM interactions passed (menu, filters, pagination, selection, restore, failure, Escape, upload guard)');
 dom.window.close();
 // Toast timers are deliberate UI effects, not pending test work.
