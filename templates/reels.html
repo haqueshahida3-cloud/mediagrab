@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block main %}
+<section id="mg-reels" class="container section" aria-labelledby="mg-reels-title">
+<h2 id="mg-reels-title">MediaGrab Reels</h2>
+<p>Swipe to watch videos from all four platforms.</p>
+<details><summary>Add a video to your personal feed</summary><form data-add class="mg-reel-form"><label for="mg-reel-url">Public video URL</label><input id="mg-reel-url" data-url type="url" required placeholder="https://..." maxlength="2048"><button type="submit">Add video</button></form></details>
+<label for="mg-reel-filter">Platform</label> <select id="mg-reel-filter" data-filter><option>All</option><option>YouTube</option><option>Facebook</option><option>Instagram</option><option>TikTok</option></select>
+<p data-status aria-live="polite"></p>
+<div class="mg-reel-controls"><button type="button" data-prev>↑ Previous</button><button type="button" data-next>Next ↓</button></div>
+<div data-feed tabindex="0" aria-label="Swipe video feed" class="mg-reel-feed"></div>
+<p>Videos are hosted by their original platforms. Playback depends on creator permissions and browser autoplay settings. Your saved links stay on this device.</p>
+</section>
+{% endblock %}
+{% block scripts %}<link rel="stylesheet" href="/static/css/reels.css?v={{ version }}"><script type="module" src="/static/js/reels.js?v={{ version }}"></script><script type="module" src="/static/js/page.js?v={{ version }}"></script>{% endblock %}
