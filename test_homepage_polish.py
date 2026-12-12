@@ -48,3 +48,17 @@ def test_hero_source_quality_copy_and_stable_name_row():
         assert '.hero-trust { display: grid;' in css
         strings = client.get('/static/js/i18n-v2.js').text
         assert 'উৎসে থাকা ফরম্যাট ও কোয়ালিটি' in strings
+
+
+def test_download_workspace_tabs_and_description():
+    with TestClient(app) as client:
+        html = client.get('/app').text
+        assert 'aria-labelledby="dockTitle"' in html
+        assert 'id="dockTitle"' in html
+        assert 'id="singleMode" aria-controls="urlForm" aria-selected="true" tabindex="0"' in html
+        assert 'id="batchMode" aria-controls="batchForm" aria-selected="false" tabindex="-1"' in html
+        assert 'aria-describedby="dockHint"' in html
+        assert 'id="dockHint"' in html
+        js = client.get('/static/js/app.js').text
+        assert "b.setAttribute('aria-selected', String(selected))" in js
+        assert "['ArrowLeft', 'ArrowRight', 'Home', 'End']" in js

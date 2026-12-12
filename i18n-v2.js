@@ -1,6 +1,7 @@
 // v2 UI strings (merged into STRINGS by core.js). English & Bangla.
 export const EXTRA = {
   en: {
+    'dock.title': 'Your next download starts here', 'dock.sub': 'Paste a public media link to explore available formats.', 'dock.label': 'Link workspace',
     // chrome
     'hero.title': 'Download videos &amp; photos from<br>{p}', 'err.offline': 'You appear to be offline — check your connection.',
     'nav.downloader': 'Downloader', 'nav.tools': 'Media Tools', 'nav.howto': 'How to use', 'nav.more': 'More',
@@ -137,6 +138,7 @@ export const EXTRA = {
     'qc.guideT': 'Download Guide', 'qc.guideD': 'Learn how to download step by step', 'qc.guideBtn': 'View Guide',
   },
   bn: {
+    'dock.title': 'আপনার পরের ডাউনলোড শুরু এখানেই', 'dock.sub': 'উপলব্ধ ফরম্যাট দেখতে একটি পাবলিক মিডিয়া লিংক দিন।', 'dock.label': 'লিংক ওয়ার্কস্পেস',
     'hero.title': '{p} থেকে ভিডিও ও ছবি<br>ডাউনলোড করুন', 'err.offline': 'আপনি অফলাইনে আছেন — ইন্টারনেট সংযোগ দেখুন।',
     'nav.downloader': 'ডাউনলোডার', 'nav.tools': 'মিডিয়া টুলস', 'nav.howto': 'ব্যবহারবিধি', 'nav.more': 'আরও',
     'nav.about': 'আমাদের সম্পর্কে', 'nav.contact': 'যোগাযোগ', 'nav.api': 'API ডকুমেন্টেশন', 'nav.privacy': 'প্রাইভেসি পলিসি',

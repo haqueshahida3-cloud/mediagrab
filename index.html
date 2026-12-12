@@ -62,22 +62,26 @@
       </div>
 
       <!-- Glass Downloader Command Dock -->
-      <div class="hero-dock">
-        <div class="mode-tabs" role="tablist">
-          <button class="mode-tab active" type="button" role="tab" data-mode="single"><i data-icon="link"></i><span data-i18n="mode.single">Single link</span></button>
-          <button class="mode-tab" type="button" role="tab" data-mode="batch"><i data-icon="layers"></i><span data-i18n="mode.batch">Batch download</span></button>
+      <div class="hero-dock" role="region" aria-labelledby="dockTitle">
+        <div class="dock-heading">
+          <div><h2 id="dockTitle" data-i18n="dock.title">Your next download starts here</h2><p data-i18n="dock.sub">Paste a public media link to explore available formats.</p></div>
+          <span class="dock-label"><i data-icon="link"></i><span data-i18n="dock.label">Link workspace</span></span>
+        </div>
+        <div class="mode-tabs" role="tablist" aria-label="Download mode">
+          <button class="mode-tab active" type="button" role="tab" id="singleMode" aria-controls="urlForm" aria-selected="true" tabindex="0" data-mode="single"><i data-icon="link"></i><span data-i18n="mode.single">Single link</span></button>
+          <button class="mode-tab" type="button" role="tab" id="batchMode" aria-controls="batchForm" aria-selected="false" tabindex="-1" data-mode="batch"><i data-icon="layers"></i><span data-i18n="mode.batch">Batch download</span></button>
         </div>
 
         <div class="search-wrap">
-          <form id="urlForm" class="search-box" autocomplete="off" novalidate>
+          <form id="urlForm" class="search-box" role="tabpanel" aria-labelledby="singleMode" autocomplete="off" novalidate>
             <div class="sb-platform" id="sbPlatform" aria-hidden="true"><i data-icon="link"></i></div>
-            <input id="urlInput" type="url" inputmode="url" enterkeyhint="go" spellcheck="false" placeholder="Paste a video or photo link here…" data-i18n-placeholder="input.placeholder2" aria-label="Video or photo link">
+            <input id="urlInput" type="url" inputmode="url" enterkeyhint="go" spellcheck="false" placeholder="Paste a video or photo link here…" data-i18n-placeholder="input.placeholder2" aria-label="Video or photo link" aria-describedby="dockHint">
             <button type="button" class="sb-clear hidden" id="clearBtn" aria-label="Clear"><i data-icon="x"></i><span class="hide-xs" data-i18n="input.clear">Clear</span></button>
             <button type="button" class="sb-paste" id="pasteBtn"><i data-icon="clipboard"></i><span data-i18n="input.paste">Paste</span></button>
             <button type="submit" class="btn btn-primary sb-go" id="fetchBtn"><span class="spinner"></span><span data-i18n="input.go">Download</span><i data-icon="arrow-right" class="go-icon"></i></button>
           </form>
 
-          <form id="batchForm" class="batch-box hidden" autocomplete="off">
+          <form id="batchForm" class="batch-box hidden" role="tabpanel" aria-labelledby="batchMode" autocomplete="off">
             <textarea id="batchInput" spellcheck="false" placeholder="Paste multiple links — one per line" data-i18n-placeholder="batch.placeholder" aria-label="Links"></textarea>
             <div class="batch-row">
               <span class="batch-count" id="batchCount">0</span>
@@ -107,7 +111,7 @@
         <div id="activeJobSlot" class="active-job-slot hidden" aria-live="polite"></div>
 
         <div class="platform-chips" id="platformChips"></div>
-        <p class="hint" data-i18n-html="hero.hint2">Tip: press <kbd>Ctrl</kbd> + <kbd>V</kbd> anywhere to paste &amp; fetch · <kbd>?</kbd> shows all shortcuts</p>
+        <p id="dockHint" class="hint" data-i18n-html="hero.hint2">Tip: press <kbd>Ctrl</kbd> + <kbd>V</kbd> anywhere to paste &amp; fetch · <kbd>?</kbd> shows all shortcuts</p>
       </div>
     </div>
   </section>

@@ -134,7 +134,12 @@ function paintPlatformBadge() {
 
 function setMode(mode, focus = true) {
   state.mode = mode;
-  $$('.mode-tab').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+  $$('.mode-tab').forEach((b) => {
+    const selected = b.dataset.mode === mode;
+    b.classList.toggle('active', selected);
+    b.setAttribute('aria-selected', String(selected));
+    b.tabIndex = selected ? 0 : -1;
+  });
   $('#urlForm').classList.toggle('hidden', mode !== 'single');
   $('#batchForm').classList.toggle('hidden', mode !== 'batch');
   if (focus) (mode === 'single' ? input() : $('#batchInput')).focus();
@@ -1785,7 +1790,16 @@ function bindEvents() {
   });
   $('#clearBtn').addEventListener('click', () => { input().value = ''; updatePlatformBadge(); input().focus(); });
   $('#pasteBtn').addEventListener('click', pasteFromClipboard);
-  $$('.mode-tab').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  $$('.mode-tab').forEach((b) => {
+    b.addEventListener('click', () => setMode(b.dataset.mode));
+    b.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      const next = e.key === 'Home' ? 'single' : e.key === 'End' ? 'batch' : b.dataset.mode === 'single' ? 'batch' : 'single';
+      setMode(next, false);
+      document.querySelector(`.mode-tab[data-mode="${next}"]`)?.focus();
+    });
+  });
   $('#batchInput').addEventListener('input', renderBatchCount);
   $('#batchForm').addEventListener('submit', (e) => {
     e.preventDefault();
