@@ -22,7 +22,7 @@ function parse(raw){
 let items=[];try{items=JSON.parse(localStorage.getItem(key)||'[]').map(parse).filter(Boolean)}catch{}
 const platforms=['All','Instagram','TikTok','YouTube','Facebook'];
 const requested=new URLSearchParams(location.search).get('reels');
-let filter=platforms.includes(requested)?requested:'All',observer;
+let filter=platforms.includes(requested)?requested:'All',observer,shared=[];
 $('[data-filter]').value=filter;
 const feed=$('[data-feed]'),status=$('[data-status]');
 function move(step){const cards=[...feed.children];if(!cards.length)return;const index=Math.round(feed.scrollTop/feed.clientHeight);const next=(index+step+cards.length)%cards.length;feed.scrollTo({top:next*feed.clientHeight,behavior:'smooth'});}
@@ -30,8 +30,8 @@ $('[data-next]').onclick=()=>move(1);$('[data-prev]').onclick=()=>move(-1);
 function save(){try{localStorage.setItem(key,JSON.stringify(items.map(x=>x.url)))}catch{status.textContent='Storage unavailable; links are session only.'}}
 function render(){
  observer?.disconnect();feed.replaceChildren();
- const list=items.filter(x=>filter==='All'||x.platform===filter);
- if(!list.length){status.textContent='Add a public video link to start your feed.';return}
+ const list=[...new Map([...shared,...items].map(x=>[x.embed,x])).values()].filter(x=>filter==='All'||x.platform===filter);
+ if(!list.length){status.textContent='No shared videos available for this platform yet. You can add a personal link.';return}
  status.textContent=list.length+' videos • Swipe or use arrow keys';
  observer=new IntersectionObserver(entries=>{for(const e of entries){const frame=e.target.querySelector('iframe');if(e.isIntersecting){if(!frame.getAttribute('src'))frame.src=e.target.dataset.embed}else{frame.removeAttribute('src')}}},{root:feed,threshold:0.65});
  for(const item of list){
@@ -42,12 +42,31 @@ function render(){
  const link=document.createElement('a');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open original';
  const remove=document.createElement('button');remove.type='button';remove.textContent='Remove';remove.onclick=()=>{items=items.filter(x=>x.embed!==item.embed);save();render()};
  const next=document.createElement('button');next.type='button';next.textContent='Next ↓';next.onclick=()=>move(1);
- bar.append(label,link,remove,next);card.append(frame,bar);feed.append(card);observer.observe(card);
+ const profile=document.createElement('a');profile.target='_blank';profile.rel='noopener noreferrer';const u=new URL(item.url);const parts=u.pathname.split('/').filter(Boolean);const handle=item.platform==='TikTok'&&parts[0]?.startsWith('@');profile.href=handle?'https://www.tiktok.com/'+parts[0]:item.url;profile.textContent=handle?'Creator profile':'Creator on original';
+ const comment=document.createElement('button');comment.type='button';comment.textContent='Comments';comment.onclick=()=>showComments(item);
+ const post=document.createElement('a');post.href=item.url;post.target='_blank';post.rel='noopener noreferrer';post.textContent='Write comment on original';
+ bar.append(label,profile,comment,post,link);if(items.some(x=>x.embed===item.embed))bar.append(remove);bar.append(next);card.append(frame,bar);feed.append(card);observer.observe(card);
  }
 }
 $('[data-add]').addEventListener('submit',e=>{e.preventDefault();const input=$('[data-url]'),item=parse(input.value.trim());if(!item){status.textContent='Use a full public YouTube, Facebook, Instagram or TikTok video URL.';return}if(!items.some(x=>x.embed===item.embed)){if(items.length>=100){status.textContent='Maximum 100 saved videos.';return}items.push(item);save()}input.value='';filter=item.platform;$('[data-filter]').value=filter;render()});
 $('[data-filter]').onchange=e=>{filter=e.target.value;render()};
 feed.addEventListener('keydown',e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();move(e.key==='ArrowDown'?1:-1)}});
+const dialog=$('[data-comment-dialog]'), results=$('[data-comment-results]');
+let commentRequest=0;
+$('[data-close-comments]').onclick=()=>{commentRequest++;dialog.close()};
+async function showComments(item){
+ const request=++commentRequest;results.textContent='Loading comments…';if(!dialog.open)dialog.showModal();
+ const original=$('[data-original-comment]');original.href=item.url;
+ try{
+ const res=await fetch('/api/comments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:item.url,limit:25})});
+ if(!res.ok)throw Error('Comments unavailable');
+ const data=await res.json();if(request!==commentRequest)return;
+ results.replaceChildren();
+ if(!Array.isArray(data.comments)||!data.comments.length){results.textContent='No comments returned. They may be restricted; open the original post to read or write comments.';return}
+ for(const cm of data.comments){const p=document.createElement('p'),b=document.createElement('strong');b.textContent=cm.author||'Unknown author';p.append(b,document.createTextNode(': '+(cm.text||'')));results.append(p)}
+ }catch{if(request===commentRequest)results.textContent='Comments unavailable through the API. Open the original post.'}
+}
 render();
+fetch('/api/reels/feed').then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{shared=Array.isArray(d.urls)?d.urls.map(parse).filter(Boolean):[];render()}).catch(()=>{status.textContent+=' • Shared feed unavailable';});
 if(platforms.includes(requested))root.scrollIntoView({block:'start'});
 }
