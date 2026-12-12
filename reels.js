@@ -23,6 +23,8 @@ let items=[];try{items=JSON.parse(localStorage.getItem(key)||'[]').map(parse).fi
 const platforms=['All','Instagram','TikTok','YouTube','Facebook'];
 const requested=new URLSearchParams(location.search).get('reels');
 let filter=platforms.includes(requested)?requested:'All',observer,shared=[];
+let liked=new Set();try{liked=new Set(JSON.parse(localStorage.getItem('mg-reel-likes')||'[]'))}catch{}
+const refreshStatus=$('[data-refresh-status]');
 $('[data-filter]').value=filter;
 const feed=$('[data-feed]'),status=$('[data-status]');
 function move(step){const cards=[...feed.children];if(!cards.length)return;const index=Math.round(feed.scrollTop/feed.clientHeight);const next=(index+step+cards.length)%cards.length;feed.scrollTo({top:next*feed.clientHeight,behavior:'smooth'});}
@@ -45,7 +47,9 @@ function render(){
  const profile=document.createElement('a');profile.target='_blank';profile.rel='noopener noreferrer';const u=new URL(item.url);const parts=u.pathname.split('/').filter(Boolean);const handle=item.platform==='TikTok'&&parts[0]?.startsWith('@');profile.href=handle?'https://www.tiktok.com/'+parts[0]:item.url;profile.textContent=handle?'Creator profile':'Creator on original';
  const comment=document.createElement('button');comment.type='button';comment.textContent='Comments';comment.onclick=()=>showComments(item);
  const post=document.createElement('a');post.href=item.url;post.target='_blank';post.rel='noopener noreferrer';post.textContent='Write comment on original';
- bar.append(label,profile,comment,post,link);if(items.some(x=>x.embed===item.embed))bar.append(remove);bar.append(next);card.append(frame,bar);feed.append(card);observer.observe(card);
+ const like=document.createElement('button');like.type='button';const syncLike=()=>{like.textContent=liked.has(item.embed)?'♥ Liked':'♡ Like';like.setAttribute('aria-pressed',String(liked.has(item.embed)))};syncLike();like.onclick=()=>{if(liked.has(item.embed))liked.delete(item.embed);else liked.add(item.embed);try{localStorage.setItem('mg-reel-likes',JSON.stringify([...liked]))}catch{}syncLike()};like.title='Personal MediaGrab like, not a platform like';
+ const share=document.createElement('button');share.type='button';share.textContent='Share';share.onclick=async()=>{try{if(navigator.share)await navigator.share({url:item.url});else{await navigator.clipboard.writeText(item.url);share.textContent='Copied';setTimeout(()=>share.textContent='Share',1800)}}catch(e){if(e.name!=='AbortError')window.prompt('Copy video link',item.url)}};
+ bar.append(label,profile,like,comment,post,share,link);if(items.some(x=>x.embed===item.embed))bar.append(remove);bar.append(next);card.append(frame,bar);feed.append(card);observer.observe(card);
  }
 }
 $('[data-add]').addEventListener('submit',e=>{e.preventDefault();const input=$('[data-url]'),item=parse(input.value.trim());if(!item){status.textContent='Use a full public YouTube, Facebook, Instagram or TikTok video URL.';return}if(!items.some(x=>x.embed===item.embed)){if(items.length>=100){status.textContent='Maximum 100 saved videos.';return}items.push(item);save()}input.value='';filter=item.platform;$('[data-filter]').value=filter;render()});
@@ -67,6 +71,9 @@ async function showComments(item){
  }catch{if(request===commentRequest)results.textContent='Comments unavailable through the API. Open the original post.'}
 }
 render();
-fetch('/api/reels/feed').then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{shared=Array.isArray(d.urls)?d.urls.map(parse).filter(Boolean):[];render()}).catch(()=>{status.textContent+=' • Shared feed unavailable';});
+let loading=false;
+async function refreshFeed(){if(loading)return;loading=true;try{const r=await fetch('/api/reels/feed',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();const updated=Array.isArray(d.urls)?d.urls.map(parse).filter(Boolean):[];if(JSON.stringify(updated)!==JSON.stringify(shared)){const top=feed.scrollTop;shared=updated;render();feed.scrollTop=top}refreshStatus.textContent='Feed checked just now';}catch{refreshStatus.textContent='Feed refresh unavailable; keeping existing videos'}finally{loading=false}}
+$('[data-refresh]').onclick=refreshFeed;
+refreshFeed();setInterval(()=>{if(!document.hidden)refreshFeed()},120000);
 if(platforms.includes(requested))root.scrollIntoView({block:'start'});
 }
