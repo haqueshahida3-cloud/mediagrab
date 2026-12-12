@@ -1,6 +1,7 @@
 // UI strings — English & Bangla. Keys are shared; missing bn keys fall back to en.
 export const STRINGS = {
   en: {
+    'nav.accountPreview': 'Account preview',
     'nav.features': 'Features', 'nav.platforms': 'Platforms', 'nav.how': 'How it works', 'nav.faq': 'FAQ', 'nav.install': 'Install app',
     'hero.pill': '100% free · No signup · No watermark',
     'hero.title': 'Download videos from<br>{p}',
@@ -138,6 +139,7 @@ export const STRINGS = {
   },
 
   bn: {
+    'nav.accountPreview': 'অ্যাকাউন্ট প্রিভিউ',
     'nav.features': 'ফিচারসমূহ', 'nav.platforms': 'প্ল্যাটফর্ম', 'nav.how': 'কীভাবে কাজ করে', 'nav.faq': 'প্রশ্নোত্তর', 'nav.install': 'অ্যাপ ইনস্টল',
     'hero.pill': '১০০% ফ্রি · সাইনআপ লাগবে না · ওয়াটারমার্ক নেই',
     'hero.title': '{p} থেকে<br>ভিডিও ডাউনলোড করুন',

@@ -21,6 +21,7 @@
     ("dashboard2", "/app#dashboard", "MediaVault", "lib.vault", "archive", "Stats for this device")
   ]),
   ("more", "nav.groupMore", "More", [
+    ("account", "/account", ("অ্যাকাউন্ট প্রিভিউ" if lang == "bn" else "Account preview"), "nav.accountPreview", "lock", "Account UI preview only"),
     ("how-to-use", "/how-to-use", t.nav_how, "nav.howto", "help", "3-step guide"),
     ("faq", "/faq", t.nav_faq, "nav.faq", "message", "Answers & troubleshooting"),
     ("extension", "/extension", t.nav_ext, "nav.ext", "download", "Chrome & Firefox"),
@@ -93,6 +94,7 @@
   </div>
 
   <div class="topbar-actions">
+    <a class="icon-btn account-entry" href="/account" aria-label="{{ 'অ্যাকাউন্ট UI প্রিভিউ' if lang == 'bn' else 'Account UI preview' }}" title="{{ 'অ্যাকাউন্ট প্রিভিউ' if lang == 'bn' else 'Account preview' }}"><i data-icon="lock"></i></a>
     <button id="globalSearchBtn" class="global-search" type="button" aria-label="{{ 'পেজ ও কমান্ড খুঁজুন' if lang == 'bn' else 'Search pages and commands' }}" aria-haspopup="dialog" aria-controls="mgdaPalette" aria-expanded="false" title="Ctrl+K / Command+K"><i data-icon="search"></i><span class="gs-text" data-i18n="nav.searchShort">Search pages & tools</span><kbd>Ctrl K</kbd></button>
     <span class="status-pill" id="topStatus" data-state="checking" role="status"><span class="status-dot"></span><span class="status-text" data-i18n="nav.online">Systems online</span></span>
     <button id="installBtn" class="btn btn-ghost btn-sm hidden" type="button"><i data-icon="smartphone"></i><span class="hide-sm" data-i18n="nav.install">Install app</span></button>

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% set bn = lang == 'bn' %}
+{% macro tr(en, bangla) %}{{ bangla if bn else en }}{% endmacro %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/account.css?v={{ version }}-account1">{% endblock %}
+{% block main %}
+<section class="container account-layout">
+  <aside class="account-intro">
+    <a class="account-back" href="/app">← {{ tr('Back to downloader', 'ডাউনলোডারে ফিরে যান') }}</a>
+    <span class="account-eyebrow">MEDIAGRAB ACCOUNT</span>
+    <h1>{{ tr('Your media. Your space.', 'আপনার মিডিয়া। আপনার জায়গা।') }}</h1>
+    <p>{{ tr('A simpler account experience, designed around you.', 'আপনার জন্য সাজানো সহজ অ্যাকাউন্ট অভিজ্ঞতা।') }}</p>
+    <ul><li>{{ tr('Phone number is optional', 'ফোন নম্বর দেওয়া ঐচ্ছিক') }}</li><li>{{ tr('Continue using the downloader without an account', 'অ্যাকাউন্ট ছাড়াই ডাউনলোডার ব্যবহার করুন') }}</li><li>{{ tr('Your theme and wallpaper stay unchanged', 'আপনার থিম ও ওয়ালপেপার অপরিবর্তিত থাকবে') }}</li></ul>
+    <a class="btn btn-ghost" href="/app">{{ tr('Continue as guest', 'অতিথি হিসেবে চালিয়ে যান') }}</a>
+  </aside>
+  <div class="account-card">
+    <div class="account-preview" role="note"><b>{{ tr('UI preview · No authentication connected', 'UI প্রিভিউ · অথেন্টিকেশন যুক্ত নয়') }}</b><p>{{ tr('This page does not create accounts, sign you in or send reset emails. Form data is not sent or stored by this preview.', 'এই পেজে অ্যাকাউন্ট তৈরি, লগইন বা রিসেট ইমেইল পাঠানো হয় না। এই প্রিভিউ ফর্মের তথ্য পাঠায় বা সংরক্ষণ করে না।') }}</p></div>
+    <div class="account-tabs" role="tablist" aria-label="{{ tr('Account options', 'অ্যাকাউন্ট অপশন') }}">
+      <button type="button" role="tab" id="accountTab-signin" aria-controls="accountPanel-signin" aria-selected="true" data-account-tab="signin">{{ tr('Sign in', 'সাইন ইন') }}</button>
+      <button type="button" role="tab" id="accountTab-signup" aria-controls="accountPanel-signup" aria-selected="false" tabindex="-1" data-account-tab="signup">{{ tr('Create account', 'অ্যাকাউন্ট তৈরি') }}</button>
+    </div>
+    <section id="accountPanel-signin" role="tabpanel" aria-labelledby="accountTab-signin" data-account-panel="signin">
+      <h2>{{ tr('Welcome back', 'আবার স্বাগতম') }}</h2><p class="account-lead">{{ tr('Use your email or username. No phone number needed.', 'ইমেইল বা ইউজারনেম ব্যবহার করুন। ফোন নম্বর লাগবে না।') }}</p>
+      <form data-account-form="signin">
+        <label for="signinIdentity">{{ tr('Email or username', 'ইমেইল বা ইউজারনেম') }}</label><input id="signinIdentity" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254" placeholder="you@example.com">
+        <label for="signinPassword">{{ tr('Password', 'পাসওয়ার্ড') }}</label><div class="account-password"><input id="signinPassword" type="password" autocomplete="current-password" required maxlength="256"><button type="button" data-password-toggle="signinPassword" aria-pressed="false">{{ tr('Show', 'দেখুন') }}</button></div>
+        <div class="account-options"><label><input type="checkbox">{{ tr('Remember me (preview only)', 'মনে রাখুন (শুধু প্রিভিউ)') }}</label><button class="account-text-btn" type="button" data-account-view="reset">{{ tr('Forgot password?', 'পাসওয়ার্ড ভুলে গেছেন?') }}</button></div>
+        <button class="btn btn-primary account-submit" type="submit" disabled>{{ tr('Preview sign in', 'সাইন ইন প্রিভিউ') }}</button>
+      </form>
+    </section>
+    <section id="accountPanel-signup" role="tabpanel" aria-labelledby="accountTab-signup" data-account-panel="signup" hidden>
+      <h2>{{ tr('Create your account', 'আপনার অ্যাকাউন্ট তৈরি করুন') }}</h2><p class="account-lead">{{ tr('Only email, username and password are required. Phone is optional.', 'শুধু ইমেইল, ইউজারনেম ও পাসওয়ার্ড প্রয়োজন। ফোন ঐচ্ছিক।') }}</p>
+      <form data-account-form="signup">
+        <label for="signupUsername">{{ tr('Username', 'ইউজারনেম') }}</label><input id="signupUsername" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="30" pattern="[A-Za-z0-9_]{3,30}" aria-describedby="usernameHelp" required><small id="usernameHelp">{{ tr('3–30 letters, numbers or underscores.', '৩–৩০টি ইংরেজি অক্ষর, সংখ্যা বা আন্ডারস্কোর।') }}</small>
+        <label for="signupEmail">{{ tr('Email', 'ইমেইল') }}</label><input id="signupEmail" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com">
+        <label for="signupPhone">{{ tr('Phone number', 'ফোন নম্বর') }} <span class="optional">{{ tr('Optional', 'ঐচ্ছিক') }}</span></label><input id="signupPhone" type="tel" autocomplete="tel" maxlength="25" aria-describedby="phoneHelp" placeholder="+880…"><small id="phoneHelp">{{ tr('You can leave this blank. Not used for login or SMS verification.', 'খালি রাখতে পারেন। লগইন বা SMS যাচাইয়ের জন্য ব্যবহার হবে না।') }}</small>
+        <label for="signupPassword">{{ tr('Password', 'পাসওয়ার্ড') }}</label><div class="account-password"><input id="signupPassword" type="password" autocomplete="new-password" minlength="12" maxlength="256" aria-describedby="passwordHelp" required><button type="button" data-password-toggle="signupPassword" aria-pressed="false">{{ tr('Show', 'দেখুন') }}</button></div><small id="passwordHelp">{{ tr('Use at least 12 characters. A unique passphrase works well.', 'অন্তত ১২টি অক্ষর দিন। আলাদা একটি পাসফ্রেজ ব্যবহার করুন।') }}</small>
+        <label for="signupConfirm">{{ tr('Confirm password', 'পাসওয়ার্ড নিশ্চিত করুন') }}</label><input id="signupConfirm" type="password" autocomplete="new-password" maxlength="256" required>
+        <label class="account-consent"><input type="checkbox" required><span>{{ tr('I agree to the', 'আমি সম্মত') }} <a href="/terms" target="_blank" rel="noopener">{{ tr('Terms', 'শর্তাবলি') }}</a> {{ tr('and have read the', 'এবং পড়েছি') }} <a href="/privacy" target="_blank" rel="noopener">{{ tr('Privacy Policy', 'প্রাইভেসি পলিসি') }}</a>.</span></label>
+        <button class="btn btn-primary account-submit" type="submit" disabled>{{ tr('Preview account creation', 'অ্যাকাউন্ট তৈরির প্রিভিউ') }}</button>
+      </form>
+    </section>
+    <section id="accountPanel-reset" data-account-panel="reset" aria-labelledby="resetTitle" hidden>
+      <button class="account-text-btn" type="button" data-account-view="signin">← {{ tr('Back to sign in', 'সাইন ইনে ফিরুন') }}</button><h2 id="resetTitle" tabindex="-1">{{ tr('Reset your password', 'পাসওয়ার্ড রিসেট করুন') }}</h2><p class="account-lead">{{ tr('Preview the recovery form. Email delivery is not connected.', 'রিকভারি ফর্মের প্রিভিউ। ইমেইল পাঠানোর ব্যবস্থা যুক্ত নয়।') }}</p>
+      <form data-account-form="reset"><label for="resetEmail">{{ tr('Account email', 'অ্যাকাউন্টের ইমেইল') }}</label><input id="resetEmail" type="email" autocomplete="email" required maxlength="254"><button class="btn btn-primary account-submit" type="submit" disabled>{{ tr('Preview reset request', 'রিসেট অনুরোধের প্রিভিউ') }}</button></form>
+    </section>
+    <p id="accountStatus" role="status" aria-live="polite"></p>
+    <noscript>{{ tr('JavaScript is needed for this UI preview. No form can be submitted.', 'UI প্রিভিউতে JavaScript লাগবে। ফর্ম জমা দেওয়া যাবে না।') }}</noscript>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script type="module" src="/static/js/account.js?v={{ version }}-account1"></script>{% endblock %}

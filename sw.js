@@ -1,6 +1,6 @@
 /* MediaGrab service worker — offline app shell, stale-while-revalidate assets. API calls always hit the network. */
 const V = '__VERSION__';
-const CACHE = `mg-${V}-docs1`;
+const CACHE = `mg-${V}-account1`;
 const SHELL = [`/static/css/homepage-polish.css?v=${V}-home4`, `/static/css/readability.css?v=${V}-help1`, `/static/css/appearance.css?v=${V}-library1`, "/static/js/appearance-data.js", `/static/js/transitions.js?v=${V}-motion2`, `/static/css/v5.css?v=${V}`, `/static/css/glass-511.css?v=${V}-motion2`, `/static/js/privacy.js?v=${V}`, '/app', '/tools', '/offline', `/static/css/style.css?v=${V}`, `/static/js/boot.js?v=${V}`, `/static/js/app.js?v=${V}`,
   `/static/js/page.js?v=${V}`, `/static/js/tools.js?v=${V}`, '/static/js/core.js', '/static/js/i18n.js', '/static/js/i18n-v2.js',
   '/static/js/icons.js', '/static/js/zip.js', '/static/js/exif.js',
