@@ -6,6 +6,7 @@ initDeepLinks();
 
 // copy buttons on code samples (API docs)
 $$('.prose pre').forEach((pre) => {
+  if (document.body.dataset.page === 'api-docs') return; // docs.js supplies separate, non-overlapping toolbars
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'chip-btn btn-xs';

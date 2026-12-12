@@ -1,0 +1,28 @@
+/* Reference content stays readable; horizontal scrolling belongs to tables/code only. */
+.page-api-docs .docs-workspace .prose { overflow: visible; min-width: 0; width: 100%; padding: clamp(18px, 3.5vw, 36px); background: color-mix(in srgb, var(--bg-elev) 96%, transparent); }
+.page-api-docs .docs-toc { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 22px; border-bottom: 1px solid var(--border); }
+.page-api-docs .docs-toc a { min-height: 44px; display: inline-flex; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; text-decoration: none; font-size: .9rem; line-height: 1.5; background: var(--surface-2); }
+.page-api-docs .documentation-start { margin-top: 24px; }
+.page-api-docs .docs-workspace h2 { margin-top: 36px; scroll-margin-top: 100px; }
+.page-api-docs .docs-filter { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; margin-bottom: 16px; }
+.page-api-docs .docs-filter label { grid-column: 1 / -1; font-size: .94rem; font-weight: 700; }
+.page-api-docs .docs-filter input { width: 100%; min-width: 0; min-height: 48px; border: 1px solid var(--border-strong); border-radius: 12px; padding: 12px 14px; background: var(--surface-2); color: var(--text); font-size: 1rem; }
+.page-api-docs #endpointCount { font-size: .82rem; color: var(--text-2); }
+.page-api-docs .docs-table-scroll { max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 16px; }
+.page-api-docs #endpointTable { table-layout: fixed; width: 100%; min-width: 600px; margin: 0; font-size: .95rem; }
+.page-api-docs #endpointTable th:first-child { width: 40%; }
+.page-api-docs #endpointTable :is(td, th) { padding: 16px; vertical-align: top; overflow-wrap: anywhere; line-height: 1.8; }
+.page-api-docs #endpointTable .endpoint { white-space: normal; overflow-wrap: anywhere; }
+.page-api-docs #endpointTable tr[hidden] { display: none; }
+.page-api-docs .docs-code { margin-block: 18px 24px; border: 1px solid var(--border-strong); border-radius: 16px; overflow: hidden; min-width: 0; }
+.page-api-docs .docs-code-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 10px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: .82rem; color: var(--text-2); }
+.page-api-docs .docs-code-toolbar button { margin-inline-start: auto; min-height: 40px; }
+.page-api-docs .docs-code pre { margin: 0; border: 0; border-radius: 0; padding: 18px; max-width: 100%; font-size: .88rem; line-height: 1.85; overflow-x: auto; }
+.page-api-docs .docs-code pre code { white-space: pre; word-break: normal; overflow-wrap: normal; }
+.page-api-docs .docs-copy-status { font-size: .8rem; }
+.page-api-docs .lead code { overflow-wrap: anywhere; }
+.page-api-docs .docs-workspace :is(a, button, input, pre, [tabindex]):focus-visible { outline: 3px solid var(--a2); outline-offset: 3px; }
+@media (max-width: 540px) {
+  .page-api-docs .docs-filter { grid-template-columns: minmax(0, 1fr); }
+  .page-api-docs .docs-workspace .prose { padding: 18px; }
+}
