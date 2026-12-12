@@ -10,6 +10,7 @@ import shutil
 import sys
 
 MANIFEST = {
+ "auth.py": "app/auth.py",
  "account.html": "templates/account.html",
  "account.css": "static/css/account.css",
  "account.js": "static/js/account.js",

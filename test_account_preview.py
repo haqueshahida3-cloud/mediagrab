@@ -4,7 +4,7 @@ from app.main import app
 
 
 @pytest.mark.parametrize('lang', ['en', 'bn'])
-def test_account_ui_optional_phone_and_no_auth_submission(lang):
+def test_account_ui_optional_phone_and_api_submission(lang):
     with TestClient(app) as client:
         html = client.get('/account', params={'lang': lang}).text
         assert 'noindex, nofollow' in html
@@ -15,6 +15,8 @@ def test_account_ui_optional_phone_and_no_auth_submission(lang):
         assert 'data-account-form="signup"' in html
         assert html.count('type="submit" disabled') == 3
         assert client.post('/account', data={'password': 'not-a-real-secret'}).status_code == 405
+        assert 'UI preview' not in html
+        assert 'no account, session or reset email' not in html
         assert client.get('/static/js/account.js').status_code == 200
         assert client.get('/static/css/account.css').status_code == 200
         assert 'href="/account"' in client.get('/app').text

@@ -154,7 +154,7 @@ def lang_of(request: Request) -> str:
 
 
 OTHER_META = {
-    "account": {"meta": {"en": ("Account preview · MediaGrab", "Sign-in and registration UI preview; authentication is not connected."), "bn": ("অ্যাকাউন্ট প্রিভিউ · MediaGrab", "সাইন ইন ও রেজিস্ট্রেশন UI প্রিভিউ; অথেন্টিকেশন যুক্ত নয়।")}},
+    "account": {"meta": {"en": ("Account · MediaGrab", "Create a MediaGrab account or sign in. Phone number is optional."), "bn": ("অ্যাকাউন্ট · MediaGrab", "MediaGrab অ্যাকাউন্ট তৈরি বা সাইন ইন করুন। ফোন নম্বর ঐচ্ছিক।")}},
     "404": {"path": "/404", "meta": {"en": ("Page not found — MediaGrab", "This page doesn't exist."),
                                      "bn": ("পেজটি পাওয়া যায়নি — MediaGrab", "এই পেজটি নেই।")}},
     "offline": {"path": "/offline", "meta": {"en": ("Offline — MediaGrab", "You're offline."), "bn": ("অফলাইন — MediaGrab", "আপনি অফলাইনে আছেন।")}},
@@ -613,5 +613,5 @@ async def data_deletion_instructions():
 
 @router.get("/account")
 async def account_preview(request: Request):
-    """UI preview only. No authentication, credentials or account persistence."""
+    """Account registration, sign-in and recovery interface."""
     return render(request, "account.html", "account")
