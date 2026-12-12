@@ -1410,9 +1410,16 @@ def fetch_comment_replies(url: str, comment_id: str, *, limit: int = 25, refresh
     base = {"platform": platform, "parent_id": comment_id, "replies": [], "retrieved": 0}
 
     if platform == "twitter":
-        return {**base, "ok": False, "status": "unsupported",
-                "reason": ("X returns replies as a flat list, so they are already included in the main view "
-                           "and cannot be grouped under one comment by the API.")}
+        if not x_token():
+            return {**base, "ok": False, "status": "needs_credentials",
+                    "reason": "X replies require X_BEARER_TOKEN."}
+        page = fetch_twitter(ref, limit=100, refresh=refresh)
+        items = [item for item in page.get("comments", [])
+                 if str(item.get("parent_id")) == str(comment_id)]
+        return {**base, "ok": True, "replies": items[:limit],
+                "retrieved": len(items[:limit]),
+                "has_more": bool(page.get("next_cursor")) or len(items) > limit,
+                "notice": "Only matching replies in the retrieved recent-search page are shown."}
     if platform == "tiktok":
         return {**base, "ok": False, "status": "unsupported",
                 "reason": ("The TikTok Research API does not expose per-comment reply lists, only the reply "
