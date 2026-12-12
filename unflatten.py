@@ -10,6 +10,7 @@ import shutil
 import sys
 
 MANIFEST = {
+ "header-polish.css": "static/css/header-polish.css",
  "quality-label.js": "static/js/quality-label.js",
  "result-polish.css": "static/css/result-polish.css",
  "file-drop.js": "static/js/file-drop.js",

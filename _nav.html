@@ -93,7 +93,7 @@
   </div>
 
   <div class="topbar-actions">
-    <button id="globalSearchBtn" class="global-search" type="button" aria-label="Search" title="Ctrl+K"><i data-icon="search"></i><span class="gs-text" data-i18n="nav.search">Search…</span><kbd>Ctrl K</kbd></button>
+    <button id="globalSearchBtn" class="global-search" type="button" aria-label="{{ 'পেজ ও কমান্ড খুঁজুন' if lang == 'bn' else 'Search pages and commands' }}" aria-haspopup="dialog" aria-controls="mgdaPalette" aria-expanded="false" title="Ctrl+K / Command+K"><i data-icon="search"></i><span class="gs-text" data-i18n="nav.searchShort">Search pages & tools</span><kbd>Ctrl K</kbd></button>
     <span class="status-pill" id="topStatus" data-state="checking" role="status"><span class="status-dot"></span><span class="status-text" data-i18n="nav.online">Systems online</span></span>
     <button id="installBtn" class="btn btn-ghost btn-sm hidden" type="button"><i data-icon="smartphone"></i><span class="hide-sm" data-i18n="nav.install">Install app</span></button>
     <div class="nav-more" id="langWrap">
@@ -101,10 +101,10 @@
       <div class="menu-pop theme-pop lang-pop hidden" id="langMenu" role="listbox" aria-label="Language"></div>
     </div>
     <div class="nav-more" id="themeWrap">
-      <button id="themeBtn" class="icon-btn" type="button" aria-label="Theme" aria-haspopup="true" aria-expanded="false"><i data-icon="palette" id="themeIcon"></i></button>
+      <button id="themeBtn" class="icon-btn" type="button" aria-label="{{ 'থিম ও চেহারা' if lang == 'bn' else 'Appearance and theme' }}" aria-controls="themeMenu" aria-haspopup="true" aria-expanded="false"><i data-icon="palette" id="themeIcon"></i></button>
       <div class="menu-pop theme-pop hidden" id="themeMenu" role="group"></div>
     </div>
-    {% if key == "home" %}<button id="queueBtn" class="icon-btn queue-btn" type="button" aria-label="Downloads"><i data-icon="download"></i><span class="badge" id="queueBadge">0</span></button>{% endif %}
+    {% if key == "home" %}<button id="queueBtn" class="icon-btn queue-btn" type="button" aria-label="{{ 'ডাউনলোডগুলো' if lang == 'bn' else 'Downloads' }}" title="{{ 'ডাউনলোডগুলো' if lang == 'bn' else 'Downloads' }}"><i data-icon="download"></i><span class="badge" id="queueBadge">0</span></button>{% endif %}
   </div>
 </header>
 

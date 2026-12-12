@@ -1,6 +1,7 @@
 // v2 UI strings (merged into STRINGS by core.js). English & Bangla.
 export const EXTRA = {
   en: {
+    'nav.searchShort': 'Search pages & tools',
     'qs.title': 'Choose your video quality', 'qs.onlyReal': 'Only source-provided formats. Tap a quality to highlight matching downloads.', 'qs.other': 'Other', 'qs.all': 'All formats',
 
     'drop.empty': 'Choose a non-empty file. Folders are not supported.', 'drop.multiple': 'This tool accepts one file at a time. Use Image converter for multiple images.', 'drop.size': 'This file exceeds the upload size limit shown in the file area.', 'drop.type': 'This file type is not supported by the selected tool.', 'drop.linkOnly': 'Image downloader accepts web links. Choose Image converter for local images.',
@@ -146,6 +147,7 @@ export const EXTRA = {
     'qc.guideT': 'Download Guide', 'qc.guideD': 'Learn how to download step by step', 'qc.guideBtn': 'View Guide',
   },
   bn: {
+    'nav.searchShort': 'পেজ ও টুল খুঁজুন',
     'qs.title': 'ভিডিওর কোয়ালিটি বেছে নিন', 'qs.onlyReal': 'শুধু উৎসে থাকা ফরম্যাট। কোয়ালিটিতে চাপলে মিলে যাওয়া ডাউনলোডগুলো হাইলাইট হবে।', 'qs.other': 'অন্যান্য', 'qs.all': 'সব ফরম্যাট',
 
     'drop.empty': 'খালি নয় এমন ফাইল বাছুন। ফোল্ডার সমর্থিত নয়।', 'drop.multiple': 'এই টুলে একবারে একটি ফাইল দিন। একাধিক ছবির জন্য ছবি কনভার্টার ব্যবহার করুন।', 'drop.size': 'ফাইলটি দেখানো আপলোড সাইজের সীমা ছাড়িয়েছে।', 'drop.type': 'নির্বাচিত টুলে এই ধরনের ফাইল সমর্থিত নয়।', 'drop.linkOnly': 'ছবি ডাউনলোডারে ওয়েব লিংক দিন। লোকাল ছবির জন্য ছবি কনভার্টার বাছুন।',
