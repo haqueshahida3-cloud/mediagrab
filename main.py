@@ -26,7 +26,6 @@ from starlette.concurrency import run_in_threadpool
 
 from . import botguard, comment_analytics, comments, feedback, pages
 from .admin import require_admin, router as admin_router
-from .auth import router as auth_router
 from .config import settings
 from .detect import analyze
 from .extras import download_subtitle
@@ -824,7 +823,6 @@ async def tools_delete(upload_id: str):
 
 
 # ---------------------------------------------------------------------------- admin + pages + static
-app.include_router(auth_router)
 app.include_router(admin_router)
 app.include_router(botguard.router)
 app.include_router(pages.router)

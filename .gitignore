@@ -12,7 +12,7 @@ extension/dist/
 extensions/firefox/dist/
 extensions/firefox/node_modules/
 
-# Authentication databases and SQLite sidecars (use persistent external storage)
+# Retain protection for any account database left from a previous deployment.
 *.sqlite3
 *.sqlite3-wal
 *.sqlite3-shm
