@@ -34,3 +34,5 @@
 @media (max-width: 420px) {
   #topbar .top-brand .logo-text { display: none; }
 }
+
+@media (max-width: 1180px) { #topbar .account-entry { display: none; } }
