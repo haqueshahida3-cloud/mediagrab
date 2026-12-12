@@ -154,7 +154,6 @@ def lang_of(request: Request) -> str:
 
 
 OTHER_META = {
-    "account": {"meta": {"en": ("Account · MediaGrab", "Create a MediaGrab account or sign in. Phone number is optional."), "bn": ("অ্যাকাউন্ট · MediaGrab", "MediaGrab অ্যাকাউন্ট তৈরি বা সাইন ইন করুন। ফোন নম্বর ঐচ্ছিক।")}},
     "404": {"path": "/404", "meta": {"en": ("Page not found — MediaGrab", "This page doesn't exist."),
                                      "bn": ("পেজটি পাওয়া যায়নি — MediaGrab", "এই পেজটি নেই।")}},
     "offline": {"path": "/offline", "meta": {"en": ("Offline — MediaGrab", "You're offline."), "bn": ("অফলাইন — MediaGrab", "আপনি অফলাইনে আছেন।")}},
@@ -173,7 +172,7 @@ TUTORIAL_PLATFORMS = {"youtube", "facebook", "instagram", "twitter", "tiktok", "
                       "dailymotion", "soundcloud", "pinterest", "threads", "twitch", "linkedin",
                       "snapchat", "bilibili", "other"}
 # Shell/no-content pages where a "watch the tutorial" section would only get in the way.
-TUTORIALS_HIDDEN_PAGES = {"admin", "offline", "404", "reels", "account"}
+TUTORIALS_HIDDEN_PAGES = {"admin", "offline", "404", "reels"}
 _REMOTE = ("http://", "https://", "//")
 TUTORIAL_VIDEO_EXTENSIONS = (".mp4", ".webm", ".ogv", ".ogg", ".m4v", ".mov")
 TUTORIAL_YOUTUBE_HOSTS = {
@@ -609,9 +608,3 @@ async def data_deletion_instructions():
 <p>Deletion requests concern MediaGrab data, not original posts or accounts hosted by third-party platforms.</p>
 <p><a href="/privacy">Privacy Policy</a> | <a href="/contact">Contact</a> | <a href="/app">MediaGrab Home</a></p>
 </main></body></html>""")
-
-
-@router.get("/account")
-async def account_preview(request: Request):
-    """Account registration, sign-in and recovery interface."""
-    return render(request, "account.html", "account")
