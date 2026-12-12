@@ -20,8 +20,13 @@ function parse(raw){
  return {url:u.href,platform,embed};
 }
 let items=[];try{items=JSON.parse(localStorage.getItem(key)||'[]').map(parse).filter(Boolean)}catch{}
-let filter='All',observer;
+const platforms=['All','Instagram','TikTok','YouTube','Facebook'];
+const requested=new URLSearchParams(location.search).get('reels');
+let filter=platforms.includes(requested)?requested:'All',observer;
+$('[data-filter]').value=filter;
 const feed=$('[data-feed]'),status=$('[data-status]');
+function move(step){const cards=[...feed.children];if(!cards.length)return;const index=Math.round(feed.scrollTop/feed.clientHeight);const next=(index+step+cards.length)%cards.length;feed.scrollTo({top:next*feed.clientHeight,behavior:'smooth'});}
+$('[data-next]').onclick=()=>move(1);$('[data-prev]').onclick=()=>move(-1);
 function save(){try{localStorage.setItem(key,JSON.stringify(items.map(x=>x.url)))}catch{status.textContent='Storage unavailable; links are session only.'}}
 function render(){
  observer?.disconnect();feed.replaceChildren();
@@ -36,11 +41,13 @@ function render(){
  const label=document.createElement('strong');label.textContent=item.platform;
  const link=document.createElement('a');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open original';
  const remove=document.createElement('button');remove.type='button';remove.textContent='Remove';remove.onclick=()=>{items=items.filter(x=>x.embed!==item.embed);save();render()};
- bar.append(label,link,remove);card.append(frame,bar);feed.append(card);observer.observe(card);
+ const next=document.createElement('button');next.type='button';next.textContent='Next ↓';next.onclick=()=>move(1);
+ bar.append(label,link,remove,next);card.append(frame,bar);feed.append(card);observer.observe(card);
  }
 }
-$('[data-add]').addEventListener('submit',e=>{e.preventDefault();const input=$('[data-url]'),item=parse(input.value.trim());if(!item){status.textContent='Use a full public YouTube, Facebook, Instagram or TikTok video URL.';return}if(!items.some(x=>x.embed===item.embed)){if(items.length>=100){status.textContent='Maximum 100 saved videos.';return}items.push(item);save()}input.value='';filter='All';$('[data-filter]').value='All';render()});
+$('[data-add]').addEventListener('submit',e=>{e.preventDefault();const input=$('[data-url]'),item=parse(input.value.trim());if(!item){status.textContent='Use a full public YouTube, Facebook, Instagram or TikTok video URL.';return}if(!items.some(x=>x.embed===item.embed)){if(items.length>=100){status.textContent='Maximum 100 saved videos.';return}items.push(item);save()}input.value='';filter=item.platform;$('[data-filter]').value=filter;render()});
 $('[data-filter]').onchange=e=>{filter=e.target.value;render()};
-feed.addEventListener('keydown',e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();feed.scrollBy({top:(e.key==='ArrowDown'?1:-1)*feed.clientHeight,behavior:'smooth'})}});
+feed.addEventListener('keydown',e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();move(e.key==='ArrowDown'?1:-1)}});
 render();
+if(platforms.includes(requested))root.scrollIntoView({block:'start'});
 }
