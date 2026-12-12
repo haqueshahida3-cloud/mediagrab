@@ -11,3 +11,8 @@ __pycache__/
 extension/dist/
 extensions/firefox/dist/
 extensions/firefox/node_modules/
+
+# Authentication databases and SQLite sidecars (use persistent external storage)
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm

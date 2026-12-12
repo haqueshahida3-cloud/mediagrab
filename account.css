@@ -68,3 +68,5 @@
   .account-card h2 { font-size: 1.45rem; }
   .account-card .account-options { display: grid; grid-template-columns: 1fr; gap: 0; }
 }
+#accountSignedIn { padding-top: 20px; }
+#accountSignedIn p { overflow-wrap: anywhere; color: var(--text-2); font-size: .96rem; line-height: 1.8; }
