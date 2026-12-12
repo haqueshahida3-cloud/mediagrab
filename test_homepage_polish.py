@@ -36,3 +36,15 @@ def test_homepage_polish_targets_real_markup_and_zoom_controls():
         assert ':focus-visible' in css
         js = client.get('/static/js/dashboard-addon.js').text
         assert 'h = c.clientHeight || 172' in js
+
+
+def test_hero_source_quality_copy_and_stable_name_row():
+    with TestClient(app) as client:
+        html = client.get('/app').text
+        assert 'data-i18n="hero.trust1">Up to 8K' in html
+        assert 'formats and quality available at the source' in html
+        css = client.get('/static/css/homepage-polish.css').text
+        assert 'min-inline-size: min(10ch, 100%)' in css
+        assert '.hero-trust { display: grid;' in css
+        strings = client.get('/static/js/i18n-v2.js').text
+        assert 'উৎসে থাকা ফরম্যাট ও কোয়ালিটি' in strings
