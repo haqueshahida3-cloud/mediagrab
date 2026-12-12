@@ -224,7 +224,7 @@
   function renderGraph() {
     const c = $('#mgdaGraph'); if (!c) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = c.clientWidth || 320, h = 110;
+    const w = c.clientWidth || 320, h = c.clientHeight || 172;
     c.width = w * dpr; c.height = h * dpr;
     const ctx = c.getContext('2d'); if (!ctx) return; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
     const accent = getComputedStyle(document.documentElement).getPropertyValue('--mgda-accent').trim() || '#a855f7';

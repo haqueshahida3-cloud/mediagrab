@@ -10,4 +10,6 @@
 - A single three-step guide links to `/how-to-use` rather than repeating the same instructions.
 - The chart shows a localized idle label when the sample window contains no positive transfer measurements; no simulated data is added.
 
-Validation: disposable reconstructed layout, 580 Python tests passed, 2 skipped; 218 theme checks; 7 catalog/privacy tests; appearance DOM interactions passed. Automated tests do not verify pixel layout or production deployment. Browser/device visual review is still required.
+Validation: disposable reconstructed layout, 581 Python tests passed, 2 skipped; 218 theme checks; 7 catalog/privacy tests; appearance DOM interactions passed. Automated tests do not verify pixel layout or production deployment. Browser/device visual review is still required.
+
+Follow-up: give the downloader its own theme-aware surface, stack long status/title rows on mobile, keep two title lines visible, improve tool action alignment and keyboard focus, target the actual `.faq .ans` markup, and render the canvas at its displayed height. Shell/asset revisions are `home2`. Preview available from the reconstructed layout on port 8002; visual review remains pending.

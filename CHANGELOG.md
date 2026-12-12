@@ -2,6 +2,7 @@
 
 ## 5.2.2 — 2026-12-11
 
+- Further polish the downloader surface, mobile title/status wrapping, FAQ answers, keyboard focus and tool action alignment; match speed-chart canvas resolution to display height.
 - Refine homepage card grids, readable theme-aware surfaces and FAQ/touch-target typography while preserving selected wallpapers and motion preferences.
 - Constrain inline download title/progress tracks, fix the dashboard Refresh button width, improve dashboard labels and show a bilingual idle speed-chart message.
 - Replace the duplicate download walkthrough with one three-step guide and a detailed-help link; add homepage asset/layout regression tests.

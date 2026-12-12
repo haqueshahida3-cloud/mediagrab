@@ -28,7 +28,6 @@ body[data-page="home"] .tools-grid .tool-card:last-child { grid-column: auto; }
 body[data-page="home"] .platform-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 body[data-page="home"] .guide-link { display: flex; justify-content: center; margin-top: 24px; }
 body[data-page="home"] .faq summary { min-height: 56px; font-size: 1.06rem; line-height: 1.55; padding-block: 18px; }
-body[data-page="home"] .faq .faq-body { font-size: 1rem; line-height: 1.8; }
 /* Dashboard: readable labels, wrapping controls, no horizontally hidden stat tiles. */
 body[data-page="home"] .mgda { background-color: color-mix(in srgb, var(--bg-elev) 94%, transparent); }
 .mgda .mgda-actions { flex-wrap: wrap; }
@@ -64,4 +63,42 @@ body[data-page="home"] .mgda { background-color: color-mix(in srgb, var(--bg-ele
   body[data-page="home"] .active-job-card { padding: 16px; }
   .mgda .mgda-activity-row { grid-template-columns: 29px minmax(0, 1fr); }
   .mgda .mgda-activity-row time { display: block; grid-column: 2; margin-top: -6px; }
+}
+
+/* Finishing pass: match the actual FAQ markup and keep controls readable at zoom. */
+body[data-page="home"] .faq .ans { font-size: 1rem; line-height: 1.8; }
+body[data-page="home"] .hero-dock {
+  padding: clamp(14px, 2.5vw, 26px); border: 1px solid var(--border-strong);
+  border-radius: 26px; background: color-mix(in srgb, var(--bg-elev) 94%, transparent);
+  box-shadow: var(--shadow-sm); gap: 16px;
+}
+body[data-page="home"] .mode-tabs { max-width: 100%; flex-wrap: wrap; }
+body[data-page="home"] .mode-tab { min-height: 44px; white-space: normal; }
+body[data-page="home"] .hero-dock .hint { font-size: .88rem; line-height: 1.7; }
+body[data-page="home"] .aj-title-wrap .q-tag { flex-shrink: 0; max-width: 35%; overflow: hidden; text-overflow: ellipsis; }
+body[data-page="home"] .q-stage { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+body[data-page="home"] .tool-card { display: flex; flex-direction: column; gap: 12px; }
+body[data-page="home"] .tool-card > :last-child { margin-top: auto; max-width: 100%; white-space: normal; }
+body[data-page="home"] .ptags { margin-top: auto; flex-wrap: wrap; }
+body[data-page="home"] :is(.pcard, .qcard) { display: flex; flex-direction: column; }
+body[data-page="home"] :is(.pcard, .qcard, .premium-feature, .tool-card) { padding: clamp(18px, 2vw, 24px); }
+body[data-page="home"] :is(.hero-dock, .mgda, .faq) :is(button, a, input, summary):focus-visible {
+  outline: 3px solid var(--a2); outline-offset: 4px;
+}
+.mgda .mgda-card { min-width: 0; }
+.mgda .mgda-card strong { overflow-wrap: anywhere; }
+.mgda .mgda-activity-body b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mgda .mgda-empty-illustration small { font-size: .9rem; line-height: 1.6; }
+@media (max-width: 760px) {
+  body[data-page="home"] .aj-top { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  body[data-page="home"] .aj-top .q-stage { justify-self: start; }
+  body[data-page="home"] .aj-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .mgda .mgda-actions { width: 100%; }
+  .mgda .mgda-head h2 { font-size: clamp(1.2rem, 5vw, 1.5rem); line-height: 1.4; }
+}
+@media (max-width: 540px) {
+  body[data-page="home"] .search-box input { font-size: 1rem; }
+  body[data-page="home"] .search-box :is(.sb-paste, .sb-go) { min-height: 48px; height: auto; padding: 12px; }
+  body[data-page="home"] .batch-row > :is(select, button) { width: 100%; max-width: 100%; }
+  body[data-page="home"] .hero-trust { gap: 10px; }
 }

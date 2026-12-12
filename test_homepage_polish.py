@@ -24,3 +24,15 @@ def test_dashboard_controls_and_bilingual_idle_state():
         assert js.count('speedIdle:') == 2
         assert 'if (idle) return;' in js
         assert 'id="mgdaGraphEmpty"' in js
+
+
+def test_homepage_polish_targets_real_markup_and_zoom_controls():
+    with TestClient(app) as client:
+        css = client.get('/static/css/homepage-polish.css').text
+        assert '.faq .ans' in css
+        assert '.faq .faq-body' not in css
+        assert '.aj-top { grid-template-columns: minmax(0, 1fr);' in css
+        assert 'font-size: 1rem;' in css
+        assert ':focus-visible' in css
+        js = client.get('/static/js/dashboard-addon.js').text
+        assert 'h = c.clientHeight || 172' in js
