@@ -171,7 +171,7 @@ TUTORIAL_PLATFORMS = {"youtube", "facebook", "instagram", "twitter", "tiktok", "
                       "dailymotion", "soundcloud", "pinterest", "threads", "twitch", "linkedin",
                       "snapchat", "bilibili", "other"}
 # Shell/no-content pages where a "watch the tutorial" section would only get in the way.
-TUTORIALS_HIDDEN_PAGES = {"admin", "offline", "404"}
+TUTORIALS_HIDDEN_PAGES = {"admin", "offline", "404", "reels"}
 _REMOTE = ("http://", "https://", "//")
 TUTORIAL_VIDEO_EXTENSIONS = (".mp4", ".webm", ".ogv", ".ogg", ".m4v", ".mov")
 TUTORIAL_YOUTUBE_HOSTS = {
@@ -427,6 +427,11 @@ async def landing_alias():
 async def home(request: Request):
     # The download dashboard lives inside the app shell (scroll target) — one canonical URL, no duplicate page.
     return render(request, "index.html", "home")
+
+
+@router.get("/reels")
+async def reels_page(request: Request):
+    return render(request, "reels.html", "reels")
 
 
 @router.get("/dashboard")
