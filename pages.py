@@ -444,6 +444,13 @@ async def reels_feed():
             "https://www.facebook.com/facebook/videos/10153231379946729/",
         ])
     urls = list(dict.fromkeys(s.strip() for s in raw.splitlines() if s.strip().startswith("https://")))[:500]
+    # Keep Instagram available even if an older custom catalog omitted it.
+    if not any(urlsplit(u).hostname in ("instagram.com", "www.instagram.com") for u in urls):
+        urls = urls[:497] + [
+            "https://www.instagram.com/reel/Dd1gQBsCWE8/",
+            "https://www.instagram.com/reel/Dfc1mYxFevS/",
+            "https://www.instagram.com/reel/Df0DoVpmTBI/",
+        ]
     return JSONResponse({"urls": urls, "configured": bool(urls)}, headers={"Cache-Control": "no-store"})
 
 
