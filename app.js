@@ -7,6 +7,7 @@ import {
   accentKey, setAccent, bgPref, setBg, setBgImage, motionReduced, setMotion, saveUrl, PLATFORM_META,
   themeCardsHTML, accentPickerHTML, bgCardsHTML, liveStripHTML, bindAccentCustom, bindThemePreview, paintBgPreviews, endThemePreview,
 } from './core.js';
+import { qualityLabel } from './quality-label.js';
 import { springTo, resetSpring, progressReadout } from './liquid.js';
 
 const ACTIVE = new Set(['queued', 'preparing', 'downloading', 'processing']);
@@ -468,17 +469,17 @@ function renderVideo(d, keepTab = false) {
       </div>
     </div>
     <div class="rc-tabs" role="tablist">
-      ${tabs.map(([id, ic, label, n]) => `<button class="rc-tab" type="button" role="tab" data-tab="${id}">${icon(ic)}${esc(label)}${n != null ? `<span class="count">${localDigits(n)}</span>` : ''}${id === 'advanced' ? '<span class="dot-on hidden" id="advDot"></span>' : ''}</button>`).join('')}
+      ${tabs.map(([id, ic, label, n]) => `<button class="rc-tab" type="button" role="tab" id="resultTab-${id}" aria-controls="resultPanel-${id}" data-tab="${id}">${icon(ic)}${esc(label)}${n != null ? `<span class="count">${localDigits(n)}</span>` : ''}${id === 'advanced' ? '<span class="dot-on hidden" id="advDot"></span>' : ''}</button>`).join('')}
     </div>
     <div class="adv-active hidden" id="advActive"></div>
-    ${d.video.length ? `<div class="rc-panel" data-panel="video">
+    ${d.video.length ? `<div class="rc-panel" id="resultPanel-video" role="tabpanel" aria-labelledby="resultTab-video" data-panel="video">
       ${d.formats_hidden ? `<div class="max-note warn">${icon('alert')}<div>${esc(t('rc.hidden'))}</div></div>` : ''}
       ${best ? `<div class="max-note">${icon('info')}<div>${esc(t('rc.maxAvail', { q: localDigits(best) }))}${d.platform === 'youtube' && d.max_res && d.max_res < 2160 && !d.formats_hidden ? ' · ' + esc(t('rc.no4k', { q: localDigits(first.label) })) : ''}</div></div>` : ''}
       ${videoPanel(d)}</div>` : ''}
-    <div class="rc-panel hidden" data-panel="audio">${d.media_type === 'audio' ? `<div class="max-note">${icon('music')}<div>${esc(t('rc.audioOnly'))}</div></div>` : ''}${audioPanel(d)}</div>
-    <div class="rc-panel hidden" data-panel="thumbs">${thumbsPanel(d)}</div>
-    ${d.subtitles.length ? `<div class="rc-panel hidden" data-panel="subs">${subsPanel(d)}</div>` : ''}
-    <div class="rc-panel hidden" data-panel="advanced">${advancedPanel(d)}</div>
+    <div class="rc-panel hidden" id="resultPanel-audio" role="tabpanel" aria-labelledby="resultTab-audio" data-panel="audio">${d.media_type === 'audio' ? `<div class="max-note">${icon('music')}<div>${esc(t('rc.audioOnly'))}</div></div>` : ''}${audioPanel(d)}</div>
+    <div class="rc-panel hidden" id="resultPanel-thumbs" role="tabpanel" aria-labelledby="resultTab-thumbs" data-panel="thumbs">${thumbsPanel(d)}</div>
+    ${d.subtitles.length ? `<div class="rc-panel hidden" id="resultPanel-subs" role="tabpanel" aria-labelledby="resultTab-subs" data-panel="subs">${subsPanel(d)}</div>` : ''}
+    <div class="rc-panel hidden" id="resultPanel-advanced" role="tabpanel" aria-labelledby="resultTab-advanced" data-panel="advanced">${advancedPanel(d)}</div>
   </article>`;
 
   hydrateIcons($('#result'));
@@ -494,10 +495,8 @@ function dlButton(kind, quality, label, extra = '') {
 }
 
 /**
- * The quality sheet: one liquid chip per rung (8K · 4K · 1440p · 1080p · 720p · 480p · 360p · 240p …) plus
- * "Other" for anything unusual, built *only* from the formats this link actually offers. A rung the source
- * doesn't have is shown disabled rather than hidden, so the list is predictable across links and nobody is
- * promised an 8K that does not exist; "Other" reveals the full format table, which stays the source of truth.
+ * Quality chips are built only from source-provided formats. All formats clears the highlight;
+ * Other highlights nonstandard resolution heights. The complete format table stays available.
  */
 const RUNG_BADGE = { 4320: '8K', 2160: '4K', 1080: 'FHD', 720: 'HD', 480: 'SD', 360: 'SD', 240: 'SD' };
 const RUNG_ORDER = [4320, 2160, 1440, 1080, 720, 480, 360, 240, 144];
@@ -517,14 +516,14 @@ function qualitySheet(d) {
   const extra = [...have.keys()].filter((r) => !RUNG_ORDER.includes(r)).sort((a, b) => b - a);
   const chip = (rung) => {
     const v = have.get(rung);
-    const label = rung >= 1000 ? `${localDigits(rung / 1000 * 10 / 10)}K` : `${localDigits(rung)}p`;
-    const name = rung === 4320 ? '8K' : rung === 2160 ? '4K' : label;
+    const name = localDigits(qualityLabel(rung));
     const badge = v.badge || RUNG_BADGE[rung] || (rung >= 2160 ? '4K' : rung >= 720 ? 'HD' : 'SD');
     return `<button type="button" class="qchip" data-qrung="${rung}" data-qid="${esc(v.id === 'best' ? 'best' : v.id)}" aria-pressed="false"><b class="q-${esc(badge)}">${esc(name)}</b>${v.size ? `<span>${fmtBytes(v.size)}</span>` : ''}</button>`;
   };
   return `<div class="qsheet" data-qsheet>
     <div class="qsheet-head"><b>${esc(t('qs.title'))}</b><small>${esc(t('qs.onlyReal'))}</small></div>
     <div class="qsheet-chips" role="group" aria-label="${esc(t('qs.title'))}">
+      <button type="button" class="qchip on" data-qrung="all" aria-pressed="true"><b>${esc(t('qs.all'))}</b><span>${localDigits(d.video.length)}</span></button>
       ${rungs.map(chip).join('')}
       ${extra.length ? `<button type="button" class="qchip" data-qrung="other" aria-pressed="false"><b class="q-SD">${esc(t('qs.other'))}</b><span>${localDigits(extra.length)}</span></button>` : ''}
     </div>
@@ -689,30 +688,39 @@ function updateAdvancedIndicator() {
 }
 
 function switchTab(id) {
-  $$('.rc-tab').forEach((b) => { b.classList.toggle('active', b.dataset.tab === id); b.setAttribute('aria-selected', String(b.dataset.tab === id)); });
+  $$('.rc-tab').forEach((b) => { b.classList.toggle('active', b.dataset.tab === id); b.setAttribute('aria-selected', String(b.dataset.tab === id)); b.tabIndex = b.dataset.tab === id ? 0 : -1; });
   $$('.rc-panel').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== id));
 }
 
 function bindResult(d) {
   const root = $('#result');
-  $$('.rc-tab', root).forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+  $$('.rc-tab', root).forEach((b, index, tabs) => {
+    b.addEventListener('click', () => switchTab(b.dataset.tab));
+    b.addEventListener('keydown', e => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      const n = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (index + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+      switchTab(tabs[n].dataset.tab); tabs[n].focus();
+    });
+  });
   $('#rcDesc')?.addEventListener('click', (e) => e.currentTarget.classList.toggle('open'));
   const sheet = $('[data-qsheet]', root);
   if (sheet) {
     sheet.querySelectorAll('[data-qrung]').forEach((chip) => chip.addEventListener('click', () => {
       const val = chip.dataset.qrung;
       const other = val === 'other';
-      const already = chip.classList.contains('on');
+      const clear = val === 'all' || chip.classList.contains('on');
       sheet.querySelectorAll('[data-qrung]').forEach((c) => { c.classList.remove('on'); c.setAttribute('aria-pressed', 'false'); });
       $$('[data-qrow]', root).forEach((row) => {
         row.classList.remove('is-dim', 'is-hit');
         const match = other ? !RUNG_ORDER.includes(Number(row.dataset.qrow)) : Number(row.dataset.qrow) === Number(val);
-        row.classList.toggle('is-dim', !already && !match);
-        row.classList.toggle('is-hit', !already && match);
+        row.classList.toggle('is-dim', !clear && !match);
+        row.classList.toggle('is-hit', !clear && match);
       });
-      if (!already) { chip.classList.add('on'); chip.setAttribute('aria-pressed', 'true'); }
+      const selected = clear ? sheet.querySelector('[data-qrung=all]') : chip;
+      selected?.classList.add('on'); selected?.setAttribute('aria-pressed', 'true');
       const first = $('.fmt-row.is-hit', root);
-      if (first && !already) first.scrollIntoView({ block: 'nearest', behavior: motionReduced() ? 'auto' : 'smooth' });
+      if (first && !clear) first.scrollIntoView({ block: 'nearest', behavior: motionReduced() ? 'auto' : 'smooth' });
     }));
   }
   $('#loadPlaylistBtn')?.addEventListener('click', () => fetchInfo(d.playlist_url, { playlist: true }));
@@ -720,8 +728,9 @@ function bindResult(d) {
   attachResultPlayer($('#rcThumb'), d);
   $$('[data-dl]', root).forEach((b) => b.addEventListener('click', () => {
     $$('[data-qrow]', root).forEach((row) => row.classList.remove('is-dim', 'is-hit'));
-    sheet?.querySelectorAll('[data-qrung]').forEach((c) => { c.classList.remove('on'); c.setAttribute('aria-pressed', 'false'); });
+    sheet?.querySelectorAll('[data-qrung]').forEach((c) => { const all = c.dataset.qrung === 'all'; c.classList.toggle('on', all); c.setAttribute('aria-pressed', String(all)); });
   }, { capture: true }));
+
   $$('[data-dl]', root).forEach((btn) => btn.addEventListener('click', () => onRowDownload(btn)));
   $$('[data-sub]', root).forEach((btn) => btn.addEventListener('click', () => downloadSubtitle(btn, d)));
   const adv = $('[data-panel="advanced"]', root);
