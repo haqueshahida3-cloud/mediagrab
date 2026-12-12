@@ -1709,13 +1709,17 @@ function renderHistory() {
 function renderSettings() {
   const s = state.settings;
   const row = (key, title, desc) => `
-    <div class="set-row"><div class="st"><b>${esc(title)}</b><small>${esc(desc)}</small></div>
-    <label class="switch"><input type="checkbox" data-set="${key}" ${s[key] ? 'checked' : ''}><span class="track"></span></label></div>`;
+    <div class="set-row"><div class="st"><b>${esc(title)}</b><small id="settingDesc-${key}">${esc(desc)}</small></div>
+    <label class="switch"><input type="checkbox" aria-label="${esc(title)}" aria-describedby="settingDesc-${key}" data-set="${key}" ${s[key] ? 'checked' : ''}><span class="track"></span></label></div>`;
   const h = state.health;
   const bg = bgPref();
   $('#settingsPanel').innerHTML = `
     <div class="settings">
-      <div class="set-section">${esc(t('s.secDownloads'))}</div>
+      <header class="settings-intro"><h2>${esc(t('settings.title'))}</h2><p>${esc(t('settings.intro'))}</p></header>
+      <nav class="settings-jumps" aria-label="${esc(t('settings.sections'))}">
+        ${[['Downloads','downloads'], ['Appearance','appearance'], ['Privacy','privacy'], ['Help','help']].map(([key, id]) => `<a href="#settings-${id}">${esc(t('s.sec' + key))}</a>`).join('')}
+      </nav>
+      <h3 class="set-section" id="settings-downloads">${esc(t('s.secDownloads'))}</h3>
       ${row('autoSave', t('s.autoSave'), t('s.autoSaveD'))}
       ${row('autoFetch', t('s.autoFetch'), t('s.autoFetchD'))}
       ${row('preferH264', t('s.h264'), t('s.h264D'))}
@@ -1724,7 +1728,7 @@ function renderSettings() {
       <div class="set-row"><div class="st"><b>${esc(t('s.parallel'))}</b><small>${esc(t('s.parallelD'))}</small></div>
         <select class="select" id="setParallel" style="width:auto" aria-label="${esc(t('s.parallel'))}">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === maxParallel() ? 'selected' : ''}>${localDigits(n)}</option>`).join('')}</select></div>
 
-      <div class="set-section">${esc(t('s.secAppearance'))}</div>
+      <h3 class="set-section" id="settings-appearance">${esc(t('s.secAppearance'))}</h3>
       ${liveStripHTML()}
       <div class="set-sublabel">${esc(t('theme.mode'))}</div>
       ${themeCardsHTML('data-st-theme')}
@@ -1735,19 +1739,20 @@ function renderSettings() {
       ${bg === 'image' ? `<small class="tp-bg-hint">${esc(t('bg.pick'))}</small>` : ''}
       <input type="file" accept="image/*" id="setBgFile" hidden>
       <div class="set-row"><div class="st"><b>${esc(t('theme.motion'))}</b><small>${esc(t('theme.motionD'))}</small></div>
-        <label class="switch"><input type="checkbox" id="setMotion" ${motionReduced() ? 'checked' : ''}><span class="track"></span></label></div>
+        <label class="switch"><input type="checkbox" aria-label="${esc(t('theme.motion'))}" id="setMotion" ${motionReduced() ? 'checked' : ''}><span class="track"></span></label></div>
       <div class="set-row"><div class="st"><b>${esc(t('s.lang'))}</b><small>${esc(t('lang.core'))} · ${esc(t('lang.more'))}</small></div>
         <button class="chip-btn" id="setLang">${icon('globe')}${esc(langName(ui.lang))}</button></div>
 
       <div class="set-section">${esc(t('fav.title'))}</div>
       <p class="muted" style="font-size:.8rem;margin:0 2px 8px">${esc(t('fav.hint'))}</p>
-      <div class="fav-list">${PLATFORM_CARDS.map((p) => `<button type="button" class="pchip ${(s.favorites || []).includes(p) ? 'is-fav' : ''}" data-st-fav="${p}"><span class="pdot pf-${p}">${brandIcon(p)}</span>${esc(pname(p))}<span class="fav">★</span></button>`).join('')}</div>
+      <div class="fav-list">${PLATFORM_CARDS.map((p) => `<button type="button" class="pchip ${(s.favorites || []).includes(p) ? 'is-fav' : ''}" aria-pressed="${(s.favorites || []).includes(p)}" data-st-fav="${p}"><span class="pdot pf-${p}">${brandIcon(p)}</span>${esc(pname(p))}<span class="fav">★</span></button>`).join('')}</div>
 
-      <div class="set-section">${esc(t('s.secPrivacy'))}</div>
+      <h3 class="set-section" id="settings-privacy">${esc(t('s.secPrivacy'))}</h3>
       ${row('keepHistory', t('s.historyKeep'), t('s.historyKeepD'))}
-      <button class="btn btn-ghost" id="resetAll" style="margin-top:6px">${icon('trash')}${esc(t('s.reset'))}</button>
+      <p class="settings-reset-note">${esc(t('settings.resetNote'))}</p>
+      <button class="btn btn-ghost" id="resetAll" style="margin-top:6px">${icon('trash')}${esc(t('settings.clearRecords'))}</button>
 
-      <div class="set-section">${esc(t('s.secHelp'))}</div>
+      <h3 class="set-section" id="settings-help">${esc(t('s.secHelp'))}</h3>
       <div class="set-row"><div class="st"><b>${esc(t('s.shortcuts'))}</b><small>${esc(t('s.shortcutsD'))}</small></div>
         <button class="chip-btn" id="setKeys">${icon('keyboard')}${esc(t('s.open'))}</button></div>
       ${h ? `<div class="stats-mini">
@@ -1760,6 +1765,7 @@ function renderSettings() {
   const panel = $('#settingsPanel');
   $$('[data-set]', panel).forEach((el) => el.addEventListener('change', async () => {
     const k = el.dataset.set;
+    if (k === 'notify' && el.checked && !('Notification' in window)) { el.checked = false; toast(t('err.notify'), 'err'); return; }
     if (k === 'notify' && el.checked && 'Notification' in window && Notification.permission !== 'granted') {
       const perm = await Notification.requestPermission().catch(() => 'denied');
       if (perm !== 'granted') { el.checked = false; toast(t('err.notify'), 'err'); return; }
@@ -1778,6 +1784,7 @@ function renderSettings() {
   $('#setLang').onclick = () => { closeDrawer(); $('#langBtn')?.click(); };
   $('#setKeys').onclick = showShortcuts;
   $('#resetAll').onclick = () => {
+    if (!window.confirm(t('settings.resetConfirm'))) return;
     ['jobs', 'history', 'recent', 'settings', 'clipLast'].forEach((k) => localStorage.removeItem('mg.' + k));
     state.history = []; state.recent = []; state.jobMeta = {}; state.jobs.clear(); state.pending = [];
     state.settings = { ...DEFAULT_SETTINGS };

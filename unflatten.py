@@ -10,6 +10,7 @@ import shutil
 import sys
 
 MANIFEST = {
+ "settings-polish.css": "static/css/settings-polish.css",
  "tools-polish.css": "static/css/tools-polish.css",
  "homepage-polish.css": "static/css/homepage-polish.css",
  "readability.css": "static/css/readability.css",
