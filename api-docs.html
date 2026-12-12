@@ -1,8 +1,12 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m with context %}
 {% block main %}
-{{ m.page_hero("API Documentation", "MediaGrab-এর REST API — ডেভেলপারদের জন্য (ইংরেজিতে)।" if lang == "bn" else "A small, predictable REST API for detection, downloads, photos and media tools.") }}
+{{ m.page_hero("ডকুমেন্টেশন ও API" if lang == "bn" else "Documentation & API", "MediaGrab-এর REST API — ডেভেলপারদের জন্য (ইংরেজিতে)।" if lang == "bn" else "A small, predictable REST API for detection, downloads, photos and media tools.") }}
 <section class="container page-body"><div class="prose" style="max-width:900px">
+  <section class="documentation-start" aria-labelledby="docsStartTitle"><h2 id="docsStartTitle">{{ 'কোথা থেকে শুরু করবেন' if lang == 'bn' else 'Choose your starting point' }}</h2>
+    <p>{{ 'ওয়েবসাইট ব্যবহার করতে API জানা লাগে না। ধাপে ধাপে গাইড বা FAQ দেখুন। ডেভেলপারদের জন্য নিচে request, job ও error reference আছে।' if lang == 'bn' else 'You do not need an API to use the website. Start with the walkthrough or FAQ. Developers can find request, job and error references below.' }}</p>
+    <a class="chip-btn" href="/how-to-use">{{ 'ব্যবহারবিধি' if lang == 'bn' else 'User guide' }}</a><a class="chip-btn" href="/faq">FAQ</a><a class="chip-btn" href="/api/docs">Interactive API</a><a class="chip-btn" href="/contact">{{ 'সাপোর্ট' if lang == 'bn' else 'Contact support' }}</a>
+  </section>
   <p class="lead">Base URL: <code>{{ base }}</code> · JSON in, JSON out · interactive reference: <a href="/api/docs">Swagger UI</a></p>
   <h2>Endpoints</h2>
   <table><thead><tr><th>Method &amp; path</th><th>Purpose</th></tr></thead><tbody>
@@ -41,6 +45,11 @@ curl -s -X POST {{ base }}/api/download -H 'content-type: application/json' \
 # → {"upload_id": "…24 hex…", …}
 curl -s -X POST {{ base }}/api/tools/convert -H 'content-type: application/json' \
   -d '{"upload_id": "…", "target": "mp3-320"}'</code></pre>
+  <h2>Reliable download workflow</h2>
+  <ol><li>Call <code>/api/info</code> and choose an option actually returned by the source.</li><li>Submit <code>/api/download</code>, keep the job ID, then poll its status with a sensible delay.</li><li>Use <code>file_url</code> only after the job is finished. Files expire; a job ID is not permanent storage.</li><li>Respect HTTP 429 and <code>Retry-After</code>. Do not retry private, removed or blocked content indefinitely.</li></ol>
+  <p>Video options include <code>options.trim_start</code>, <code>options.trim_end</code> and <code>options.aspect_ratio</code> (original, 16:9, 9:16, 1:1 or 4:5). Canvas presets re-encode with padding and take extra processing time. Check the interactive schema for current field types and limits.</p>
+  <h2>Troubleshooting access errors</h2>
+  <p>An HTTP 403 or login-required result can mean the source refused the server request, not that the URL is malformed. Public browser access does not guarantee server access. Report the public URL, exact error, chosen format and browser; never send authentication cookies or passwords through feedback.</p>
   <h2>Errors</h2>
   <p>Errors are JSON: <code>{"error": "human readable message", "code": "machine_code"}</code>. Common codes: <code>invalid_url</code>, <code>unsupported</code>, <code>no_video</code>, <code>login_required</code>, <code>private</code>, <code>quality_unavailable</code>, <code>bot_check</code>, <code>yt_blocked</code>, <code>rate_limited</code>, <code>too_large</code>, <code>ffmpeg_failed</code>, <code>incomplete</code>.</p>
   <h2>Limits</h2>

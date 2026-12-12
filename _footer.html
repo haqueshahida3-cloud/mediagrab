@@ -1,41 +1,32 @@
+{% set footer_bn = lang == "bn" %}
 <footer class="footer">
-  <div class="container">
-    <div class="footer-glass">
-      <div class="footer-cols">
-        <div>
-          <a class="logo" href="/app"><span class="logo-mark logo-3d"><i data-icon="play"></i></span><span class="logo-text">Media<b>Grab</b></span><span class="ver-pill">V{{ version }}</span></a>
-          <p class="disclaimer" data-i18n="footer.disclaimer">{{ t.disclaimer }}</p>
-        </div>
-        <div><h4 data-i18n="footer.product">{{ t.product }}</h4><ul>
-          <li><a href="/app" data-i18n="nav.downloader">{{ t.nav_home }}</a></li>
-          <li><a href="/tools" data-i18n="nav.tools">{{ t.nav_tools }}</a></li>
-          <li><a href="/platforms" data-i18n="nav.platforms">{{ t.nav_platforms }}</a></li>
-          <li><a href="/how-to-use" data-i18n="nav.howto">{{ t.nav_how }}</a></li>
-          <li><a href="/extension" data-i18n="nav.ext">{{ t.nav_ext }}</a></li>
-          <li><a href="/api-docs" data-i18n="nav.api">{{ t.api }}</a></li></ul></div>
-        <div><h4 data-i18n="footer.company">{{ t.company }}</h4><ul>
-          <li><a href="/about" data-i18n="nav.about">{{ t.about }}</a></li>
-          <li><a href="/faq" data-i18n="nav.faq">{{ t.nav_faq }}</a></li>
-          <li><a href="/contact" data-i18n="nav.contact">{{ t.contact }}</a></li>
-          <li><button class="footer-report" type="button" data-feedback="bug" data-i18n="nav.feedback">{{ "Feedback & bug report" if lang != "bn" else "মতামত ও বাগ রিপোর্ট" }}</button></li></ul></div>
-        <div><h4 data-i18n="footer.legal">{{ t.legal }}</h4><ul>
-          <li><a href="/privacy" data-i18n="nav.privacy">{{ t.privacy }}</a></li>
-          <li><a href="/terms" data-i18n="nav.terms">{{ t.terms }}</a></li>
-          <li><a href="/transparency">{{ "ট্রান্সপারেন্সি রিপোর্ট" if lang == "bn" else "Transparency report" }}</a></li>
-          <li><a href="/dmca" data-i18n="nav.dmca">{{ t.dmca }}</a></li></ul></div>
-      </div>
-      {% if settings.bot_enabled and settings.bot_provider == "recaptcha" %}
-      <p class="disclaimer" style="margin:14px 0 0;font-size:.78rem"><span data-i18n="bot.rcPre">This site is protected by reCAPTCHA and the Google</span> <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" data-i18n="bot.rcPrivacy">Privacy Policy</a> <span data-i18n="bot.rcAnd">and</span> <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" data-i18n="bot.rcTerms">Terms of Service</a> <span data-i18n="bot.rcPost">apply.</span></p>
-      {% endif %}
-      <div class="footer-contact">
+  <div class="container footer-readable" role="group" aria-label="{{ 'সাহায্য ও সাইটের তথ্য' if footer_bn else 'Help and site information' }}"><div class="footer-glass">
+    <section class="footer-support" aria-labelledby="footerSupportTitle">
+      <div><span class="footer-eyebrow">{{ "আমরা সাহায্য করতে চাই" if footer_bn else "SUPPORT & RESOURCES" }}</span>
+        <h2 id="footerSupportTitle">{{ "প্রশ্ন আছে? এখান থেকেই শুরু করুন।" if footer_bn else "Questions? Start here." }}</h2>
+        <p>{{ "ডাউনলোডের সাহায্য, ডকুমেন্টেশন, মতামত ও আপনার অধিকার—সব এক জায়গায়।" if footer_bn else "Download help, documentation, feedback and your rights — all in one place." }}</p></div>
+      <div class="footer-support-actions"><a class="btn btn-ghost" href="/faq">{{ "সাধারণ প্রশ্ন" if footer_bn else "Read the FAQ" }}</a><button class="btn btn-primary" type="button" data-feedback="bug"><i data-icon="message"></i><span>{{ "বাগ রিপোর্ট করুন" if footer_bn else "Report a bug" }}</span></button></div>
+    </section>
+    <div class="footer-cols">
+      <div class="footer-brand-block">
+        <a class="logo" href="/app"><span class="logo-mark"><i data-icon="play"></i></span><span class="logo-text">Media<b>Grab</b></span><span class="ver-pill">V{{ version }}</span></a>
+        <p class="disclaimer">{{ "নিজের বা অনুমতিপ্রাপ্ত মিডিয়া সংরক্ষণের সহজ টুল। সোর্সের সীমাবদ্ধতা, নির্মাতার অধিকার ও প্ল্যাটফর্মের শর্ত মেনে ব্যবহার করুন।" if footer_bn else "Simple tools for saving media you own or have permission to use. Respect source limitations, creator rights and platform terms." }}</p>
         <a class="footer-mail" href="mailto:{{ contact_email }}"><i data-icon="mail"></i><span>{{ contact_email }}</span></a>
-        <span class="footer-sep" aria-hidden="true">·</span>
-        <button class="footer-report" type="button" data-feedback="bug"><i data-icon="message"></i><span data-i18n="footer.report">{{ "Report a bug" if lang != "bn" else "বাগ জানান" }}</span></button>
+        <p class="footer-mail-hint">{{ "সাপোর্ট, প্রাইভেসি ও কপিরাইট অনুরোধ" if footer_bn else "Support, privacy and copyright enquiries" }}</p>
       </div>
-      <div class="footer-bottom">
-        <span>© {{ year }} {{ app_name }}. <span data-i18n="footer.rights">{{ t.rights }}</span></span>
-        <span id="footerVersion">v{{ version }}</span>
-      </div>
+      <nav aria-labelledby="footerExploreTitle"><h3 id="footerExploreTitle">{{ "এক্সপ্লোর করুন" if footer_bn else "Explore" }}</h3><ul>
+        <li><a href="/app">{{ t.nav_home }}</a></li><li><a href="/tools">{{ t.nav_tools }}</a></li><li><a href="/platforms">{{ t.nav_platforms }}</a></li><li><a href="/extension">{{ t.nav_ext }}</a></li>
+      </ul></nav>
+      <nav aria-labelledby="footerHelpTitle"><h3 id="footerHelpTitle">{{ "তথ্য ও সাহায্য" if footer_bn else "Information & help" }}</h3><ul>
+        <li><a href="/about">{{ "আমাদের সম্পর্কে" if footer_bn else "About us" }}</a></li><li><a href="/contact">{{ t.contact }}</a></li><li><a href="/api-docs">{{ "ডকুমেন্টেশন" if footer_bn else "Documentation" }}</a></li><li><a href="/how-to-use">{{ t.nav_how }}</a></li><li><a href="/faq">{{ "সাধারণ প্রশ্ন (FAQ)" if footer_bn else "Frequently asked questions" }}</a></li><li><a href="/feedback">{{ "মতামত ও বাগ রিপোর্ট" if footer_bn else "Feedback & bug report" }}</a></li>
+      </ul></nav>
+      <nav aria-labelledby="footerLegalTitle"><h3 id="footerLegalTitle">{{ "আইন ও গোপনীয়তা" if footer_bn else "Legal & privacy" }}</h3><ul>
+        <li><a href="/privacy">{{ t.privacy }}</a></li><li><a href="/terms">{{ t.terms }}</a></li><li><a href="/transparency">{{ "ট্রান্সপারেন্সি রিপোর্ট" if footer_bn else "Transparency report" }}</a></li><li><a href="/dmca">{{ t.dmca }}</a></li><li><button class="footer-report" type="button" data-privacy-open>{{ "প্রাইভেসি নিয়ন্ত্রণ" if footer_bn else "Privacy controls" }}</button></li>
+      </ul></nav>
     </div>
-  </div>
+    {% if settings.bot_enabled and settings.bot_provider == "recaptcha" %}
+    <p class="footer-bot-note">This site is protected by reCAPTCHA and the Google <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a> and <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer">Terms of Service</a> apply.</p>
+    {% endif %}
+    <div class="footer-bottom"><span>© {{ year }} {{ app_name }}. {{ t.rights }}</span><span id="footerVersion">v{{ version }}</span></div>
+  </div></div>
 </footer>

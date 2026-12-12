@@ -1,0 +1,14 @@
+{% set info_bn = lang == "bn" %}
+<nav class="container information-nav" aria-label="{{ 'তথ্য ও সাহায্য' if info_bn else 'Information and help' }}">
+  {% for item, href, en, bn in [
+    ('about', '/about', 'About us', 'আমাদের সম্পর্কে'),
+    ('contact', '/contact', 'Contact', 'যোগাযোগ'),
+    ('api-docs', '/api-docs', 'Documentation', 'ডকুমেন্টেশন'),
+    ('faq', '/faq', 'FAQ', 'সাধারণ প্রশ্ন'),
+    ('feedback', '/feedback', 'Feedback & bug report', 'মতামত ও বাগ রিপোর্ট'),
+    ('privacy', '/privacy', 'Privacy Policy', 'প্রাইভেসি পলিসি'),
+    ('terms', '/terms', 'Terms of Service', 'ব্যবহারের শর্তাবলি'),
+    ('transparency', '/transparency', 'Transparency report', 'ট্রান্সপারেন্সি রিপোর্ট'),
+    ('dmca', '/dmca', 'DMCA / Copyright', 'DMCA / কপিরাইট')
+  ] %}<a href="{{ href }}"{% if key == item %} aria-current="page"{% endif %}>{{ bn if info_bn else en }}</a>{% endfor %}
+</nav>

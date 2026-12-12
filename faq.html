@@ -2,15 +2,20 @@
 {% import "_macros.html" as m with context %}
 {% if lang == "bn" %}
 {% set faqs = [
+  ("পাবলিক লিংকেও HTTP 403 দেখালে কী করব?", "সোর্স সার্ভারের অনুরোধ প্রত্যাখ্যান করতে পারে, লগইন চাইতে পারে বা রেট লিমিট দিতে পারে। পুরো এরর দেখুন ও পরে চেষ্টা করুন। সমস্যা থাকলে public URL ও এরর পাঠান, credentials নয়। সব পাবলিক লিংক ডাউনলোডযোগ্য নয়।"),
+  ("Privacy controls কোথায়?", "ফুটারের Privacy controls থেকে ঐচ্ছিক হিস্ট্রি, কিউ পুনরুদ্ধার, ব্রাউজারের তথ্য এক্সপোর্ট ও মুছতে পারবেন। এতে সার্ভারে পাঠানো রিপোর্ট বা ডিভাইসে সেভ করা ফাইল মুছে যায় না।"),
+  ("থিম বা 4K wallpaper কীভাবে বদলাব?", "Palette বাটন বা settings থেকে Appearance খুলুন। ১০টি ক্যাটাগরিতে ৫০০টি original vector artwork আছে, stock photo নয়। কার্ড বেছে নিলেই প্রয়োগ হবে; ব্রাউজার পছন্দ মনে রাখবে।"),
+  ("Refresh হলে কিউ ফিরে পাব?", "কিউ পুনরুদ্ধার ডিফল্টভাবে চালু; Privacy controls থেকে বন্ধ করতে পারবেন। Browser storage বা server restart-এর কারণে recovery ব্যর্থ হতে পারে। Expired job নিজে retry করতে হয়। সব processing stage-এ pause পাওয়া যায় না।"),
+  ("বাগ রিপোর্টে কী দেব?", "Report a bug বা feedback পেজ ব্যবহার করুন। Public URL, পুরো error, format ও সমস্যার ধাপ লিখুন। Attached context দেখে ব্যক্তিগত তথ্য বাদ দিন। ইমেইলেও যোগাযোগ করতে পারেন; নির্দিষ্ট reply time-এর নিশ্চয়তা নেই।"),
   ("MediaGrab কি ফ্রি?", "হ্যাঁ, সম্পূর্ণ ফ্রি। কোনো অ্যাকাউন্ট বা সাইন-আপ লাগে না।"),
   ("কোন কোন প্ল্যাটফর্ম সমর্থিত?", "YouTube, Facebook, Instagram, X (Twitter) ও TikTok — এছাড়া yt-dlp-এর মাধ্যমে ১০০০+ সাইট। বিস্তারিত সমর্থিত প্ল্যাটফর্ম পেজে দেখুন।"),
   ("ছবি, ক্যারোসেল ও অ্যালবাম ডাউনলোড করা যায়?", "হ্যাঁ। Instagram পোস্ট ও ক্যারোসেল, TikTok ফটো মোড, X-এর ছবি এবং Facebook-এর পাবলিক পোস্ট ও অ্যালবামের ছবি অরিজিনাল কোয়ালিটিতে পাওয়া যায় — একটি করে বা ZIP হিসেবে।"),
   ("4K বা 8K কেন সব ভিডিওতে দেখায় না?", "কারণ আমরা শুধু সেই কোয়ালিটিই দেখাই যা মূল ভিডিওতে সত্যিই আছে। ভিডিওতে 4K না থাকলে আমরা আপস্কেল করে নকল 4K বানাই না। অনেক সময় YouTube সার্ভারকে সাময়িকভাবে সব কোয়ালিটি দেয় না — তখন সেটি জানানো হয়, এক মিনিট পর আবার চেষ্টা করুন।"),
   ("ডাউনলোড পজ ও রিজিউম করা যায়?", "হ্যাঁ। ডাউনলোড প্যানেল থেকে পজ করুন; ডাউনলোড হওয়া অংশ রাখা থাকে এবং রিজিউম করলে সেখান থেকেই আবার শুরু হয়।"),
   ("Facebook-এর কিছু ছবি কেন ‘লগইন লাগবে’ বলে?", "Facebook অনেক একক ছবির পেজ শুধু লগইন করা ব্যবহারকারীদের দেখায়। পাবলিক পোস্ট ও অ্যালবাম লগইন ছাড়াই কাজ করে। সার্ভার অ্যাডমিন চাইলে Facebook কুকি যোগ করতে পারেন।"),
-  ("YouTube ‘not a bot’ বা ‘refusing requests’ এরর দেখাচ্ছে কেন?", "YouTube মাঝে মাঝে ডেটা সেন্টারের সার্ভারকে সীমিত করে। কয়েক মিনিট পর আবার চেষ্টা করুন। সাইটের অ্যাডমিন নতুন YouTube কুকি বা প্রক্সি যোগ করে এটি স্থায়ীভাবে ঠিক করতে পারেন।"),
-  ("ফাইলগুলো কতক্ষণ সার্ভারে থাকে?", "শুধু ডাউনলোড সম্পূর্ণ করার জন্য যতক্ষণ প্রয়োজন — ডিফল্টভাবে ৩০ মিনিট, তারপর স্বয়ংক্রিয়ভাবে মুছে যায়।"),
-  ("আমার ডেটা কি সংরক্ষণ করা হয়?", "না। কোনো অ্যাকাউন্ট বা ট্র্যাকিং নেই। হিস্ট্রি ও সেটিংস শুধু আপনার ব্রাউজারে থাকে। বিস্তারিত প্রাইভেসি পলিসিতে।"),
+  ("YouTube ‘not a bot’ বা ‘refusing requests’ এরর দেখাচ্ছে কেন?", "YouTube মাঝে মাঝে ডেটা সেন্টারের সার্ভারকে সীমিত করে। কয়েক মিনিট পর আবার চেষ্টা করুন। সাইটের পরিচালক অনুমোদিত authentication ও network configuration পরীক্ষা করতে পারেন; স্থায়ী সমাধানের নিশ্চয়তা নেই।"),
+  ("ফাইলগুলো কতক্ষণ সার্ভারে থাকে?", "ফাইল অস্থায়ী। এই সার্ভারে %s মিনিট পর ফাইলের মেয়াদ শেষ হয়; তার আগেই নিজের ডিভাইসে সংরক্ষণ করুন।" % settings.file_ttl_minutes),
+  ("আমার ডেটা কি সংরক্ষণ করা হয়?", "সেটিংস, wallpaper ও ঐচ্ছিক হিস্ট্রি ব্রাউজারে থাকে। মিডিয়া সাময়িকভাবে সার্ভারে প্রসেস হয়, আর পাঠানো feedback রিপোর্ট পর্যালোচনার জন্য রাখা হয়। ব্রাউজারের নিয়ন্ত্রণ Privacy controls-এ এবং সার্ভারের রিটেনশন নীতিতে দেখুন।"),
   ("ভিডিও থেকে MP3 কীভাবে বানাব?", "লিংক দিয়ে অডিও ট্যাব থেকে MP3 বেছে নিন, অথবা নিজের ফাইলের জন্য মিডিয়া টুলস → অডিও এক্সট্র্যাক্টর ব্যবহার করুন।"),
   ("ফোনে অ্যাপের মতো ইনস্টল করা যায়?", "হ্যাঁ। Android-এ ব্রাউজার মেনু → Install app, iPhone-এ Share → Add to Home Screen। ইনস্টলের পর অন্য অ্যাপ থেকে সরাসরি MediaGrab-এ শেয়ার করা যায়।"),
   ("প্রাইভেট ভিডিও বা প্রাইভেট অ্যাকাউন্টের কনটেন্ট?", "না। MediaGrab প্রাইভেট অ্যাকাউন্ট, DRM বা পেওয়াল বাইপাস করে না।"),
@@ -18,15 +23,20 @@
 ] %}
 {% else %}
 {% set faqs = [
+  ("A public link fails with HTTP 403. What should I do?", "The source may be refusing the server, requiring login or limiting requests. Check the exact error and try again later. If it persists, report the public URL and error message; never include credentials. Not every public link is downloadable."),
+  ("Where are Privacy controls?", "Open the footer's Privacy controls button to choose optional history and queue recovery, export browser data or erase it. Local erasure does not delete reports already sent to the server or files saved to your device."),
+  ("How do I change themes or choose a 4K wallpaper?", "Open Appearance from the palette button or settings. The library contains 500 original vector artworks in ten categories, not stock photos. Select a card to apply; your browser remembers the choice."),
+  ("Will my queue survive a refresh?", "Queue recovery is enabled by default and can be turned off in Privacy controls. Browser storage or a server restart may prevent recovery; expired jobs need manual retry. Pause is available only in supported stages, not during all processing."),
+  ("How should I report a bug?", "Use Report a bug or the feedback page. Include the public URL, exact error, selected format and steps to reproduce. Review attached context and remove sensitive information. Email is another contact route; no fixed response time is promised."),
   ("Is MediaGrab free?", "Yes — completely free, with no account or sign-up."),
   ("Which platforms are supported?", "YouTube, Facebook, Instagram, X (Twitter) and TikTok, plus 1000+ other sites through yt-dlp. See the Supported Platforms page for details."),
   ("Can I download photos, carousels and albums?", "Yes. Instagram posts and carousels, TikTok photo mode, X photos, and photos from public Facebook posts and albums are available in original quality — one by one or as a ZIP."),
   ("Why don't I see 4K or 8K for every video?", "Because we only list qualities the original video really has. If a video doesn't exist in 4K, we don't upscale it into fake 4K. Sometimes YouTube temporarily withholds high qualities from our server — the page tells you when that happens; try again a minute later."),
   ("Can I pause and resume downloads?", "Yes. Pause from the downloads panel; data already downloaded is kept and resuming continues from there."),
   ("Why do some Facebook photos say “login required”?", "Facebook shows many single-photo pages only to logged-in users. Public posts and albums work without login. The server admin can add Facebook cookies to unlock the rest."),
-  ("Why does YouTube say “not a bot” or “refusing requests”?", "YouTube sometimes limits data-centre servers. Try again in a few minutes. The site admin can fix it permanently by adding fresh YouTube cookies or a proxy."),
-  ("How long are files kept on the server?", "Only as long as needed to finish your download — 30 minutes by default — then they're deleted automatically."),
-  ("Do you store my data?", "No. There are no accounts and no tracking. History and settings stay in your browser. See the Privacy Policy for details."),
+  ("Why does YouTube say “not a bot” or “refusing requests”?", "YouTube sometimes limits data-centre servers. Try again in a few minutes. The operator can review supported authentication and network configuration, but no permanent fix or access guarantee is promised."),
+  ("How long are files kept on the server?", "Files are temporary. This server is configured to expire them after %s minutes; save completed downloads to your device before expiry." % settings.file_ttl_minutes),
+  ("Do you store my data?", "Settings, wallpaper choices and optional history stay in your browser. Media requests use temporary server processing, and feedback reports are stored for review. Privacy controls cover browser choices; see the Privacy Policy for server retention."),
   ("How do I convert a video to MP3?", "Paste the link and choose MP3 in the Audio tab, or use Media Tools → Audio extractor for a file on your device."),
   ("Can I install MediaGrab like an app?", "Yes. On Android use the browser menu → Install app; on iPhone use Share → Add to Home Screen. After installing you can share links straight to MediaGrab from other apps."),
   ("Can I download private videos or private accounts?", "No. MediaGrab never bypasses private accounts, DRM or paywalls."),
@@ -39,6 +49,7 @@
 {% block main %}
 {{ m.page_hero("সাধারণ প্রশ্ন" if lang == "bn" else "Frequently asked questions", "কোয়ালিটি, ছবি, প্রাইভেসি ও সমস্যা সমাধান।" if lang == "bn" else "Quality, photos, privacy and troubleshooting.") }}
 <section class="container page-body"><div class="prose faq faq-page">
+  <div class="help-links"><p>{{ 'উত্তর খুঁজে না পেলে গাইড দেখুন বা সমস্যাটি জানান।' if lang == 'bn' else 'Cannot find your answer? Read the guide or tell us what went wrong.' }}</p><a class="chip-btn" href="/api-docs">{{ 'ডকুমেন্টেশন' if lang == 'bn' else 'Documentation' }}</a><a class="chip-btn" href="/contact">{{ 'যোগাযোগ' if lang == 'bn' else 'Contact' }}</a><a class="chip-btn" href="/feedback">{{ 'বাগ রিপোর্ট' if lang == 'bn' else 'Feedback & bug report' }}</a></div>
   {% for q, a in faqs %}<details{% if loop.first %} open{% endif %}><summary>{{ q }}</summary><div class="ans">{{ a }}</div></details>{% endfor %}
   {{ m.cta() }}
 </div></section>
