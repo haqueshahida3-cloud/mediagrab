@@ -27,7 +27,7 @@ let liked=new Set();try{liked=new Set(JSON.parse(localStorage.getItem('mg-reel-l
 const refreshStatus=$('[data-refresh-status]');
 $('[data-filter]').value=filter;
 const feed=$('[data-feed]'),status=$('[data-status]');
-function move(step){const cards=[...feed.children];if(!cards.length)return;const index=Math.round(feed.scrollTop/feed.clientHeight);const next=(index+step+cards.length)%cards.length;feed.scrollTo({top:next*feed.clientHeight,behavior:'smooth'});}
+function move(step){const cards=[...feed.children];if(!cards.length)return;const index=Math.round(feed.scrollTop/feed.clientHeight);const next=Math.max(0,Math.min(cards.length-1,index+step));if(step>0&&index===cards.length-1){refreshFeed();refreshStatus.textContent='End of available videos — checking for new content';return;}feed.scrollTo({top:next*feed.clientHeight,behavior:'smooth'});}
 $('[data-next]').onclick=()=>move(1);$('[data-prev]').onclick=()=>move(-1);
 function save(){try{localStorage.setItem(key,JSON.stringify(items.map(x=>x.url)))}catch{status.textContent='Storage unavailable; links are session only.'}}
 function render(){
@@ -49,7 +49,7 @@ function render(){
  const post=document.createElement('a');post.href=item.url;post.target='_blank';post.rel='noopener noreferrer';post.textContent='Write comment on original';
  const like=document.createElement('button');like.type='button';const syncLike=()=>{like.textContent=liked.has(item.embed)?'♥ Liked':'♡ Like';like.setAttribute('aria-pressed',String(liked.has(item.embed)))};syncLike();like.onclick=()=>{if(liked.has(item.embed))liked.delete(item.embed);else liked.add(item.embed);try{localStorage.setItem('mg-reel-likes',JSON.stringify([...liked]))}catch{}syncLike()};like.title='Personal MediaGrab like, not a platform like';
  const share=document.createElement('button');share.type='button';share.textContent='Share';share.onclick=async()=>{try{if(navigator.share)await navigator.share({url:item.url});else{await navigator.clipboard.writeText(item.url);share.textContent='Copied';setTimeout(()=>share.textContent='Share',1800)}}catch(e){if(e.name!=='AbortError')window.prompt('Copy video link',item.url)}};
- bar.append(label,profile,like,comment,post,share,link);if(items.some(x=>x.embed===item.embed))bar.append(remove);bar.append(next);card.append(frame,bar);feed.append(card);observer.observe(card);
+ const meta=document.createElement('div');meta.className='mg-reel-meta';meta.append(label,profile,link);const actions=document.createElement('div');actions.className='mg-reel-actions';actions.append(like,comment,share,post);bar.append(meta,actions);if(items.some(x=>x.embed===item.embed))bar.append(remove);bar.append(next);card.append(frame,bar);feed.append(card);observer.observe(card);
  }
 }
 $('[data-add]').addEventListener('submit',e=>{e.preventDefault();const input=$('[data-url]'),item=parse(input.value.trim());if(!item){status.textContent='Use a full public YouTube, Facebook, Instagram or TikTok video URL.';return}if(!items.some(x=>x.embed===item.embed)){if(items.length>=100){status.textContent='Maximum 100 saved videos.';return}items.push(item);save()}input.value='';filter=item.platform;$('[data-filter]').value=filter;render()});
