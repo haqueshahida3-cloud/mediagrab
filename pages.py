@@ -430,6 +430,12 @@ async def home(request: Request):
     return render(request, "index.html", "home")
 
 
+import asyncio
+
+_reels_youtube_cache = {"at": -1e12, "urls": []}
+_reels_youtube_lock = asyncio.Lock()
+
+
 @router.get("/api/reels/feed")
 async def reels_feed():
     # Operator-curated public URLs, shared by all visitors. No visitor tokens.
@@ -451,7 +457,30 @@ async def reels_feed():
             "https://www.instagram.com/reel/Dfc1mYxFevS/",
             "https://www.instagram.com/reel/Df0DoVpmTBI/",
         ]
-    return JSONResponse({"urls": urls, "configured": bool(urls)}, headers={"Cache-Control": "no-store"})
+    # Optional official YouTube Data API. Cache results to protect daily quota.
+    api_key = os.getenv("YOUTUBE_DATA_API_KEY", "").strip()
+    if api_key:
+        import httpx
+        now = time.monotonic()
+        if now - _reels_youtube_cache["at"] > 1800:
+            async with _reels_youtube_lock:
+                if time.monotonic() - _reels_youtube_cache["at"] > 1800:
+                    try:
+                        async with httpx.AsyncClient(timeout=8) as client:
+                            response = await client.get("https://www.googleapis.com/youtube/v3/videos", params={
+                                "part": "id,status", "chart": "mostPopular", "regionCode": "BD",
+                                "maxResults": 50, "key": api_key})
+                            response.raise_for_status()
+                            _reels_youtube_cache["urls"] = [
+                                "https://www.youtube.com/watch?v=" + x["id"]
+                                for x in response.json().get("items", [])
+                                if x.get("status", {}).get("embeddable") and re.fullmatch(r"[\\w-]{11}", x.get("id", ""))]
+                    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                        pass
+                    finally:
+                        _reels_youtube_cache["at"] = time.monotonic()
+        urls = list(dict.fromkeys(_reels_youtube_cache["urls"] + urls))
+    return JSONResponse({"urls": urls, "configured": bool(urls), "youtube_discovery": bool(api_key)}, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/reels")
