@@ -432,6 +432,11 @@ async def home(request: Request):
 
 import asyncio
 
+def _reels_short_duration(value):
+    match = re.fullmatch(r"PT(?:(\d+)M)?(?:(\d+)S)?", value)
+    return bool(match and 0 < int(match.group(1) or 0) * 60 + int(match.group(2) or 0) <= 180)
+
+
 _reels_youtube_cache = {"at": -1e12, "urls": []}
 _reels_youtube_lock = asyncio.Lock()
 
@@ -462,19 +467,28 @@ async def reels_feed():
     if api_key:
         import httpx
         now = time.monotonic()
-        if now - _reels_youtube_cache["at"] > 1800:
+        if now - _reels_youtube_cache["at"] > 7200:
             async with _reels_youtube_lock:
-                if time.monotonic() - _reels_youtube_cache["at"] > 1800:
+                if time.monotonic() - _reels_youtube_cache["at"] > 7200:
                     try:
                         async with httpx.AsyncClient(timeout=8) as client:
                             response = await client.get("https://www.googleapis.com/youtube/v3/videos", params={
-                                "part": "id,status", "chart": "mostPopular", "regionCode": "BD",
+                                "part": "id,status,contentDetails", "chart": "mostPopular", "regionCode": "BD",
                                 "maxResults": 50, "key": api_key})
                             response.raise_for_status()
+                            popular = response.json().get("items", [])
+                            search = await client.get("https://www.googleapis.com/youtube/v3/search", params={"part": "snippet", "type": "video", "videoDuration": "short", "videoEmbeddable": "true", "q": "#shorts", "order": "date", "regionCode": "BD", "maxResults": 50, "key": api_key})
+                            if search.is_success:
+                                ids = [x.get("id", {}).get("videoId", "") for x in search.json().get("items", [])]
+                                ids = [v for v in ids if re.fullmatch(r"[A-Za-z0-9_-]{11}", v)]
+                                if ids:
+                                    details = await client.get("https://www.googleapis.com/youtube/v3/videos", params={"part": "id,status,contentDetails", "id": ",".join(ids), "key": api_key})
+                                    if details.is_success:
+                                        popular = details.json().get("items", []) + popular
                             _reels_youtube_cache["urls"] = [
                                 "https://www.youtube.com/watch?v=" + x["id"]
-                                for x in response.json().get("items", [])
-                                if x.get("status", {}).get("embeddable") and re.fullmatch(r"[\\w-]{11}", x.get("id", ""))]
+                                for x in popular
+                                if x.get("status", {}).get("embeddable") and _reels_short_duration(x.get("contentDetails", {}).get("duration", "")) and re.fullmatch(r"[\\w-]{11}", x.get("id", ""))]
                     except (httpx.HTTPError, ValueError, KeyError, TypeError):
                         pass
                     finally:
