@@ -9,6 +9,7 @@
                   "Image downloader", "JPG / PNG / WebP image converter", "Video, audio and image metadata viewer"]
 }) }}</script>
 {% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/tools-polish.css?v={{ version }}-tools1">{% endblock %}
 {% block main %}
 <section class="container page-hero">
   <div class="crumbs"><a href="/app">{{ t.nav_home }}</a><span>/</span><span>{{ t.nav_tools }}</span></div>
@@ -17,43 +18,44 @@
 </section>
 
 <section class="container page-body" style="padding-top:8px">
-  <div class="tools-tabs" role="tablist">
-    <button type="button" role="tab" data-tool="audio"><i data-icon="music"></i><span data-i18n="tl.audio">{{ "অডিও এক্সট্র্যাক্টর" if bn else "Audio extractor" }}</span></button>
-    <button type="button" role="tab" data-tool="image"><i data-icon="convert"></i><span data-i18n="tl.image">{{ "ছবি কনভার্টার" if bn else "Image converter" }}</span></button>
-    <button type="button" role="tab" data-tool="frame"><i data-icon="camera"></i><span data-i18n="tl.frame">{{ "থাম্বনেইল ও ফ্রেম" if bn else "Thumbnails & frames" }}</span></button>
-    <button type="button" role="tab" data-tool="photos"><i data-icon="images"></i><span data-i18n="tl.photos">{{ "ছবি ডাউনলোডার" if bn else "Image downloader" }}</span></button>
-    <button type="button" role="tab" data-tool="meta"><i data-icon="info"></i><span data-i18n="tl.meta">{{ "মেটাডেটা ভিউয়ার" if bn else "Metadata viewer" }}</span></button>
+  <div class="tools-tabs" role="tablist" aria-label="{{ 'মিডিয়া টুল নির্বাচন' if bn else 'Choose a media tool' }}">
+    <button type="button" role="tab" id="toolTab-audio" aria-controls="toolPanel-audio" aria-selected="true" tabindex="0" data-tool="audio"><i data-icon="music"></i><span data-i18n="tl.audio">{{ "অডিও এক্সট্র্যাক্টর" if bn else "Audio extractor" }}</span></button>
+    <button type="button" role="tab" id="toolTab-image" aria-controls="toolPanel-image" aria-selected="false" tabindex="-1" data-tool="image"><i data-icon="convert"></i><span data-i18n="tl.image">{{ "ছবি কনভার্টার" if bn else "Image converter" }}</span></button>
+    <button type="button" role="tab" id="toolTab-frame" aria-controls="toolPanel-frame" aria-selected="false" tabindex="-1" data-tool="frame"><i data-icon="camera"></i><span data-i18n="tl.frame">{{ "থাম্বনেইল ও ফ্রেম" if bn else "Thumbnails & frames" }}</span></button>
+    <button type="button" role="tab" id="toolTab-photos" aria-controls="toolPanel-photos" aria-selected="false" tabindex="-1" data-tool="photos"><i data-icon="images"></i><span data-i18n="tl.photos">{{ "ছবি ডাউনলোডার" if bn else "Image downloader" }}</span></button>
+    <button type="button" role="tab" id="toolTab-meta" aria-controls="toolPanel-meta" aria-selected="false" tabindex="-1" data-tool="meta"><i data-icon="info"></i><span data-i18n="tl.meta">{{ "মেটাডেটা ভিউয়ার" if bn else "Metadata viewer" }}</span></button>
   </div>
 
-  <div class="tool-panel" data-panel-tool="audio">
+  <div class="tool-panel" id="toolPanel-audio" role="tabpanel" aria-labelledby="toolTab-audio" tabindex="0" data-panel-tool="audio">
     <div class="card tool-card">
       <h2><i data-icon="music"></i><span data-i18n="tl.audio">{{ "অডিও এক্সট্র্যাক্টর" if bn else "Audio extractor" }}</span></h2>
       <p data-i18n="tl.audioD">{{ "ভিডিওকে MP3, M4A, WAV, FLAC বা Opus-এ রূপান্তর করুন — লিংক থেকে বা ডিভাইসের ফাইল থেকে।" if bn else "Turn a video into MP3, M4A, WAV, FLAC or Opus — from a link or a file on your device." }}</p>
+      <div class="tool-processing-note"><i data-icon="info"></i><span>{{ "অডিও কনভার্সনের জন্য ফাইল সার্ভারে আপলোড হয়। ফাইল বাছাইয়ের আগে সাইজ ও মেয়াদ দেখুন।" if bn else "Audio conversion uploads files to the server. Check the size limit and expiry before choosing a file." }}</span></div>
       <div class="tool-ui" id="audioUi"></div>
     </div>
   </div>
-  <div class="tool-panel hidden" data-panel-tool="image">
+  <div class="tool-panel hidden" id="toolPanel-image" role="tabpanel" aria-labelledby="toolTab-image" tabindex="0" data-panel-tool="image">
     <div class="card tool-card">
       <h2><i data-icon="convert"></i><span data-i18n="tl.image">{{ "ছবি কনভার্টার" if bn else "Image converter" }}</span></h2>
       <p data-i18n="tl.imageD">{{ "ব্রাউজারেই JPG ⇄ PNG ⇄ WebP রূপান্তর, রিসাইজ ও কমপ্রেস করুন। কিছুই আপলোড হয় না।" if bn else "Convert JPG ⇄ PNG ⇄ WebP, resize and compress in your browser. Nothing is uploaded." }}</p>
       <div class="tool-ui" id="imageUi"></div>
     </div>
   </div>
-  <div class="tool-panel hidden" data-panel-tool="frame">
+  <div class="tool-panel hidden" id="toolPanel-frame" role="tabpanel" aria-labelledby="toolTab-frame" tabindex="0" data-panel-tool="frame">
     <div class="card tool-card">
       <h2><i data-icon="camera"></i><span data-i18n="tl.frame">{{ "থাম্বনেইল ও ফ্রেম" if bn else "Thumbnails & frames" }}</span></h2>
       <p data-i18n="tl.frameD">{{ "অনলাইন ভিডিওর সব সাইজের থাম্বনেইল নিন, অথবা নিজের ভিডিওর যেকোনো ফ্রেম ক্যাপচার করুন।" if bn else "Get every thumbnail size of an online video, or capture any frame of your own video." }}</p>
       <div class="tool-ui" id="frameUi"></div>
     </div>
   </div>
-  <div class="tool-panel hidden" data-panel-tool="photos">
+  <div class="tool-panel hidden" id="toolPanel-photos" role="tabpanel" aria-labelledby="toolTab-photos" tabindex="0" data-panel-tool="photos">
     <div class="card tool-card">
       <h2><i data-icon="images"></i><span data-i18n="tl.photos">{{ "ছবি ডাউনলোডার" if bn else "Image downloader" }}</span></h2>
       <p data-i18n="tl.photosD">{{ "Instagram, TikTok ফটো মোড, X ও Facebook থেকে ছবি, ক্যারোসেল ও অ্যালবাম অরিজিনাল কোয়ালিটিতে ডাউনলোড করুন।" if bn else "Download photos, carousels and albums from Instagram, TikTok photo mode, X and Facebook in original quality." }}</p>
       <div class="tool-ui" id="photosUi"></div>
     </div>
   </div>
-  <div class="tool-panel hidden" data-panel-tool="meta">
+  <div class="tool-panel hidden" id="toolPanel-meta" role="tabpanel" aria-labelledby="toolTab-meta" tabindex="0" data-panel-tool="meta">
     <div class="card tool-card">
       <h2><i data-icon="info"></i><span data-i18n="tl.meta">{{ "মেটাডেটা ভিউয়ার" if bn else "Metadata viewer" }}</span></h2>
       <p data-i18n="tl.metaD">{{ "রেজোলিউশন, কোডেক, বিটরেট, ফ্রেম রেট, ফাইল সাইজ, ট্যাগ ও ক্যামেরার EXIF তথ্য দেখুন।" if bn else "See resolution, codecs, bitrate, frame rate, file size, tags and camera EXIF data." }}</p>
@@ -62,4 +64,4 @@
   </div>
 </section>
 {% endblock %}
-{% block scripts %}<script type="module" src="/static/js/tools.js?v={{ version }}"></script>{% endblock %}
+{% block scripts %}<script type="module" src="/static/js/tools.js?v={{ version }}-tools1"></script>{% endblock %}
