@@ -1,0 +1,31 @@
+/* Settings-only refinement; does not alter queue/history layout or stored appearance. */
+#settingsPanel { min-width: 0; }
+#settingsPanel .settings { gap: 12px; }
+#settingsPanel .settings-intro { padding: 6px 2px 4px; }
+#settingsPanel .settings-intro h2 { margin: 0 0 8px; font-size: 1.35rem; line-height: 1.4; letter-spacing: -.02em; }
+#settingsPanel .settings-intro p { margin: 0; color: var(--text-2); font-size: .92rem; line-height: 1.7; }
+#settingsPanel .settings-jumps { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+#settingsPanel .settings-jumps a { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); font-size: .82rem; color: var(--text-2); }
+#settingsPanel .set-section { margin: 24px 2px 4px; padding-top: 14px; border-top: 1px solid var(--border); font-size: .82rem; line-height: 1.5; color: var(--text-2); scroll-margin-top: 16px; letter-spacing: .08em; }
+#settingsPanel .set-row { padding: 16px; gap: 16px; border-radius: 16px; background: color-mix(in srgb, var(--bg-elev) 92%, var(--surface-2)); align-items: center; }
+#settingsPanel .set-row .st { min-width: 0; }
+#settingsPanel .set-row .st b { font-size: 1rem; line-height: 1.5; margin-bottom: 4px; }
+#settingsPanel .set-row .st small { display: block; font-size: .86rem; line-height: 1.75; color: var(--text-2); }
+#settingsPanel .set-row :is(.switch, .select, .chip-btn) { flex-shrink: 0; }
+#settingsPanel .switch { min-height: 44px; display: inline-flex; align-items: center; }
+#settingsPanel .set-row :is(.select, .chip-btn) { min-height: 44px; height: auto; }
+#settingsPanel .set-sublabel { font-size: .8rem; line-height: 1.5; margin-top: 12px; color: var(--text-2); }
+#settingsPanel .fav-list { gap: 10px; }
+#settingsPanel .fav-list button { min-height: 44px; }
+#settingsPanel .settings-reset-note { margin: 0 2px; font-size: .86rem; color: var(--text-2); line-height: 1.8; }
+#settingsPanel #resetAll { min-height: 48px; white-space: normal; color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, var(--border)); }
+#settingsPanel .stats-mini { gap: 10px; }
+#settingsPanel .stats-mini small { font-size: .8rem; line-height: 1.5; }
+#settingsPanel :is(button, a, input, select):focus-visible { outline: 3px solid var(--a2); outline-offset: 4px; }
+#settingsPanel .switch:focus-within { outline: 3px solid var(--a2); outline-offset: 4px; border-radius: 999px; }
+@media (max-width: 380px) {
+  #settingsPanel .set-row { padding: 12px; gap: 10px; }
+  #settingsPanel .set-row .st b { font-size: .94rem; }
+  #settingsPanel .set-row .st small { font-size: .82rem; }
+  #settingsPanel .stats-mini { grid-template-columns: 1fr; }
+}

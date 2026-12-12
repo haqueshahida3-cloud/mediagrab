@@ -1,6 +1,10 @@
 // v2 UI strings (merged into STRINGS by core.js). English & Bangla.
 export const EXTRA = {
   en: {
+    'settings.clearRecords': 'Clear local download records', 'settings.title': 'Make MediaGrab yours', 'settings.intro': 'Preferences are saved in this browser on this device.', 'settings.sections': 'Settings sections',
+    'settings.resetNote': 'Clears download records, link history and download preferences in this browser. Saved device files, server jobs, appearance and privacy choices are not deleted.',
+    'settings.resetConfirm': 'Clear local download records, link history and download preferences? This cannot be undone. Server jobs and files already saved on your device will remain.',
+
     'dock.title': 'Your next download starts here', 'dock.sub': 'Paste a public media link to explore available formats.', 'dock.label': 'Link workspace',
     // chrome
     'hero.title': 'Download videos &amp; photos from<br>{p}', 'err.offline': 'You appear to be offline — check your connection.',
@@ -138,6 +142,10 @@ export const EXTRA = {
     'qc.guideT': 'Download Guide', 'qc.guideD': 'Learn how to download step by step', 'qc.guideBtn': 'View Guide',
   },
   bn: {
+    'settings.clearRecords': 'লোকাল ডাউনলোড রেকর্ড মুছুন', 'settings.title': 'নিজের মতো সাজান MediaGrab', 'settings.intro': 'পছন্দগুলো এই ডিভাইসের এই ব্রাউজারে সেভ হয়।', 'settings.sections': 'সেটিংসের বিভাগ',
+    'settings.resetNote': 'এই ব্রাউজারের ডাউনলোড রেকর্ড, লিংক হিস্ট্রি ও ডাউনলোড সেটিংস মুছবে। ডিভাইসে সেভ করা ফাইল, সার্ভারের কাজ, থিম ও প্রাইভেসি পছন্দ মুছবে না।',
+    'settings.resetConfirm': 'লোকাল ডাউনলোড রেকর্ড, লিংক হিস্ট্রি ও ডাউনলোড সেটিংস মুছবেন? এটি ফেরানো যাবে না। সার্ভারের কাজ ও ডিভাইসে সেভ করা ফাইল থাকবে।',
+
     'dock.title': 'আপনার পরের ডাউনলোড শুরু এখানেই', 'dock.sub': 'উপলব্ধ ফরম্যাট দেখতে একটি পাবলিক মিডিয়া লিংক দিন।', 'dock.label': 'লিংক ওয়ার্কস্পেস',
     'hero.title': '{p} থেকে ভিডিও ও ছবি<br>ডাউনলোড করুন', 'err.offline': 'আপনি অফলাইনে আছেন — ইন্টারনেট সংযোগ দেখুন।',
     'nav.downloader': 'ডাউনলোডার', 'nav.tools': 'মিডিয়া টুলস', 'nav.howto': 'ব্যবহারবিধি', 'nav.more': 'আরও',
