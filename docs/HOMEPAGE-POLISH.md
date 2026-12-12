@@ -13,3 +13,5 @@
 Validation: disposable reconstructed layout, 581 Python tests passed, 2 skipped; 218 theme checks; 7 catalog/privacy tests; appearance DOM interactions passed. Automated tests do not verify pixel layout or production deployment. Browser/device visual review is still required.
 
 Follow-up: give the downloader its own theme-aware surface, stack long status/title rows on mobile, keep two title lines visible, improve tool action alignment and keyboard focus, target the actual `.faq .ans` markup, and render the canvas at its displayed height. Shell/asset revisions are `home2`. Preview available from the reconstructed layout on port 8002; visual review remains pending.
+
+Hero follow-up: a left-aligned responsive heading, reserved rotating-platform row, shorter source-qualified bilingual description, quieter high-contrast capability chips, and a two-column mobile badge layout. Quality labels now say “Up to 8K” and “MP3 audio” rather than suggesting every source provides 8K or 320 kbps. Wallpaper and motion settings remain unchanged. Validation: 582 Python tests passed, 2 skipped; no browser screenshot comparison performed. Shell revision: `home3`.
