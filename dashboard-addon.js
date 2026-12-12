@@ -20,7 +20,7 @@
       active: 'Active downloads', activeD: 'Downloaded now', queue: 'In queue', queueD: 'Waiting to start',
       completed: 'Completed', completedD: 'Recently finished', failed: 'Failed', failedD: 'Needs attention',
       files: 'Total downloaded files', filesD: 'saved download records', bytes: 'Data downloaded', bytesD: 'Estimated from available records',
-      speed: 'Download speed', speedD: 'Live transfer rate', activity: 'Recent activity', activityD: 'Latest download events',
+      speed: 'Download speed', speedD: 'Live transfer rate', speedIdle: 'Start a download to see transfer speed.', activity: 'Recent activity', activityD: 'Latest download events',
       openHistory: 'Open history', noActivity: 'No activity yet', noActivityD: 'Paste a media link to start your first download.',
       noActive: 'No active downloads', noActiveD: 'Queued items will appear here.', downloads: 'Downloads',
       settings: 'Dashboard settings', settingsD: 'Customize cards, colors and optional sound feedback.',
@@ -33,6 +33,7 @@
       justNow: 'just now', mAgo: 'm ago', hAgo: 'h ago', dAgo: 'd ago', linkOpened: 'Link opened', downloaded: 'Downloaded', failedT: 'Failed', media: 'Media', activityW: 'Activity',
     },
     bn: {
+      speedIdle: 'ডাউনলোড শুরু হলে এখানে গতি দেখা যাবে।',
       eyebrow: 'ডাউনলোড ড্যাশবোর্ড', title: 'ডাউনলোড ড্যাশবোর্ড', sub: 'আপনার ডাউনলোড লাইভ ট্র্যাক করুন।',
       refresh: 'রিফ্রেশ', customize: 'কাস্টমাইজ', live: 'লাইভ',
       active: 'সক্রিয় ডাউনলোড', activeD: 'এখন চলছে', queue: 'সারিতে আছে', queueD: 'শুরুর অপেক্ষায়',
@@ -121,7 +122,7 @@
     <div><h2 id="mgdaTitle" data-l="title"></h2><p data-l="sub"></p></div>
     <div class="mgda-actions">
       <span class="mgda-live"><span></span><span data-l="live"></span></span>
-      <button class="mgda-btn mgda-icon-btn" id="mgdaRefresh" type="button" aria-label="Refresh">${ic('refresh')}<span class="hide-tiny" data-l="refresh"></span></button>
+      <button class="mgda-btn" id="mgdaRefresh" type="button" aria-label="Refresh">${ic('refresh')}<span data-l="refresh"></span></button>
       <button class="mgda-btn" id="mgdaCustomize" type="button">${ic('sliders')}<span data-l="customize"></span></button>
     </div>
   </div>
@@ -133,7 +134,7 @@
   <div class="mgda-panels">
     <article class="mgda-panel" data-panel="speed">
       <div class="mgda-panel-head"><div><b data-l="speed"></b><small data-l="speedD"></small></div><strong id="mgdaSpeed">—</strong></div>
-      <div class="mgda-chart"><canvas id="mgdaGraph" height="110" aria-label="Download speed graph" role="img"></canvas></div>
+      <div class="mgda-chart"><canvas id="mgdaGraph" height="110" aria-label="Download speed graph" role="img"></canvas><span class="mgda-chart-empty" id="mgdaGraphEmpty" data-l="speedIdle"></span></div>
     </article>
     <article class="mgda-panel" data-panel="activity">
       <div class="mgda-panel-head"><div><b data-l="activity"></b><small data-l="activityD"></small></div><button class="mgda-link" id="mgdaHistory" type="button" data-l="openHistory"></button></div>
@@ -223,13 +224,16 @@
   function renderGraph() {
     const c = $('#mgdaGraph'); if (!c) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = c.clientWidth || 320, h = 110;
+    const w = c.clientWidth || 320, h = c.clientHeight || 172;
     c.width = w * dpr; c.height = h * dpr;
-    const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    const ctx = c.getContext('2d'); if (!ctx) return; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
     const accent = getComputedStyle(document.documentElement).getPropertyValue('--mgda-accent').trim() || '#a855f7';
     // faint grid
     ctx.strokeStyle = 'rgba(148,120,160,.12)'; ctx.lineWidth = 1;
     for (let g = 1; g <= 3; g++) { const y = (h / 4) * g; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    const idle = !speedSamples.some(v => v > 0);
+    $('#mgdaGraphEmpty').hidden = !idle;
+    if (idle) return;
     const max = Math.max(...speedSamples, 1) * 1.15;
     const pts = speedSamples.map((v, i) => [i * (w / Math.max(1, speedSamples.length - 1)), h - 8 - (Math.min(1, v / max) * (h - 18))]);
     if (pts.length < 2) pts.unshift([0, h - 8]);
