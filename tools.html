@@ -9,7 +9,7 @@
                   "Image downloader", "JPG / PNG / WebP image converter", "Video, audio and image metadata viewer"]
 }) }}</script>
 {% endblock %}
-{% block head %}<link rel="stylesheet" href="/static/css/tools-polish.css?v={{ version }}-tools1">{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/tools-polish.css?v={{ version }}-drop1">{% endblock %}
 {% block main %}
 <section class="container page-hero">
   <div class="crumbs"><a href="/app">{{ t.nav_home }}</a><span>/</span><span>{{ t.nav_tools }}</span></div>
@@ -64,4 +64,5 @@
   </div>
 </section>
 {% endblock %}
-{% block scripts %}<script type="module" src="/static/js/tools.js?v={{ version }}-tools1"></script>{% endblock %}
+{% block overlays %}<div id="desktopFileDrop" class="desktop-file-drop hidden" aria-hidden="true"><div><i data-icon="upload"></i><b>{{ "নির্বাচিত টুলে ফাইল খুলতে এখানে ছাড়ুন" if bn else "Drop to open files in the selected tool" }}</b><span>{{ "শুধু ফাইল নির্বাচন হবে। আপলোড লাগে এমন কাজে আগে action বাটন চাপতে হবে। Esc দিয়ে বন্ধ করুন।" if bn else "Files are selected only. Server uploads require an action button. Press Esc to dismiss." }}</span></div></div>{% endblock %}
+{% block scripts %}<script type="module" src="/static/js/tools.js?v={{ version }}-drop1"></script>{% endblock %}
