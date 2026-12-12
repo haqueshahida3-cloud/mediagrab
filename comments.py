@@ -1116,7 +1116,7 @@ def fetch_tiktok(ref: dict, *, cursor: str | None = None, limit: int = 25, refre
                          features=_all_features(False))
         return _empty(ref, cap, cursor=cursor)
 
-    key = f"tiktok:{ref['id']}:{cursor or 'first'}"
+    key = f"tiktok:{ref['id']}:{cursor or 'first'}:{limit}"
     if not refresh and (hit := cache.get(key)):
         return hit
     body = {"video_id": ref["id"], "max_count": min(limit, 50)}
@@ -1243,7 +1243,7 @@ def fetch_twitter(ref: dict, *, cursor: str | None = None, limit: int = 25, refr
 
     params = {"query": f"conversation_id:{conversation} -is:retweet",
               "max_results": str(max(10, min(limit, 100))),
-              "tweet.fields": "created_at,public_metrics,author_id,conversation_id,in_reply_to_user_id",
+              "tweet.fields": "created_at,public_metrics,author_id,conversation_id,in_reply_to_user_id,referenced_tweets",
               "expansions": "author_id", "user.fields": "name,username,profile_image_url,verified"}
     if cursor:
         params["next_token"] = cursor
@@ -1261,6 +1261,10 @@ def fetch_twitter(ref: dict, *, cursor: str | None = None, limit: int = 25, refr
     for i in payload.get("data") or []:
         if str(i.get("id")) == str(ref["id"]):
             continue                       # recent search can echo the post itself
+        parent = next((str(t["id"]) for t in (i.get("referenced_tweets") or [])
+                       if t.get("type") == "replied_to" and t.get("id")), None)
+        if i.get("referenced_tweets") is not None and parent is None:
+            continue
         u = users.get(i.get("author_id")) or {}
         metrics = i.get("public_metrics") or {}
         comments.append({
@@ -1275,7 +1279,7 @@ def fetch_twitter(ref: dict, *, cursor: str | None = None, limit: int = 25, refr
             "replies": metrics.get("reply_count"),
             "verified": u.get("verified"),
             "permalink": f"https://x.com/{u['username']}/status/{i.get('id')}" if u.get("username") else None,
-            "parent_id": str(ref["id"]),
+            "parent_id": parent,
             "is_reply": True,
             "source": "platform",
             "platform": "twitter",
