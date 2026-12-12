@@ -356,6 +356,71 @@ const MT_ICON = { video: 'film', audio: 'music', photo: 'image', carousel: 'imag
 const mtBadge = (mt) => `<span class="mt-badge">${icon(MT_ICON[mt] || 'film')}${esc(t('mt.' + mt))}</span>`;
 
 /* ------------------------------------------------------------------ single video / audio view */
+// Use the selected post's canonical identifiers, including URLs resolved from short links.
+function resultEmbed(d) {
+  const id = String(d.id || '');
+  let page;
+  try { page = new URL(d.webpage_url); } catch { return ''; }
+  if (d.platform === 'youtube' && /^[\w-]{11}$/.test(id))
+    return 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&mute=1&playsinline=1';
+  if (d.platform === 'tiktok' && /^\d+$/.test(id))
+    return 'https://www.tiktok.com/player/v1/' + id + '?autoplay=1&muted=1';
+  if (d.platform === 'facebook' && /(^|\.)facebook\.com$/.test(page.hostname))
+    return 'https://www.facebook.com/plugins/video.php?autoplay=true&show_text=false&href=' + encodeURIComponent(page.href);
+  const post = page.pathname.match(/^\/(p|reel|tv)\/([\w-]+)(?:\/|$)/);
+  if (d.platform === 'instagram' && post && /(^|\.)instagram\.com$/.test(page.hostname))
+    return 'https://www.instagram.com/' + post[1] + '/' + post[2] + '/embed/';
+  const tweet = page.pathname.match(/\/status\/(\d+)/);
+  if (d.platform === 'twitter' && tweet)
+    return 'https://platform.twitter.com/embed/Tweet.html?id=' + tweet[1];
+  return '';
+}
+
+function attachResultPlayer(thumb, d) {
+  if (!thumb) return;
+  const embed = d.video.length ? resultEmbed(d) : '';
+  const source = d.video.length && d.preview_url;
+  const openOriginal = () => window.open(d.webpage_url, '_blank', 'noopener');
+  if (!embed && !source) {
+    thumb.addEventListener('click', openOriginal);
+    thumb.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openOriginal(); }
+    });
+    return;
+  }
+  thumb.removeAttribute('role');
+  thumb.removeAttribute('tabindex');
+  thumb.removeAttribute('aria-label');
+  const fallback = () => {
+    if (embed) {
+      const frame = document.createElement('iframe');
+      frame.title = d.title;
+      frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+      frame.allowFullscreen = true;
+      frame.src = embed;
+      thumb.replaceChildren(frame);
+    } else {
+      const link = document.createElement('a');
+      link.href = d.webpage_url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = t('rc.open');
+      thumb.replaceChildren(link);
+    }
+  };
+  if (!source) { fallback(); return; }
+  const player = document.createElement('video');
+  player.controls = true;
+  player.playsInline = true;
+  player.muted = true;
+  player.setAttribute('aria-label', d.title);
+  if (d.thumbnail) player.poster = d.thumbnail;
+  player.addEventListener('error', fallback, { once: true });
+  thumb.replaceChildren(player);
+  player.src = source;
+  player.play().catch(() => {}); // Native controls handle browsers requiring a tap.
+}
+
 function renderVideo(d, keepTab = false) {
   const prevTab = keepTab ? ($('.rc-tab.active')?.dataset.tab || 'video') : (d.video.length ? 'video' : 'audio');
   const prevAdv = keepTab ? readAdvancedRaw() : null;
@@ -660,17 +725,12 @@ function bindResult(d) {
   }
   $('#loadPlaylistBtn')?.addEventListener('click', () => fetchInfo(d.playlist_url, { playlist: true }));
   $('#shareBtn')?.addEventListener('click', () => navigator.share({ title: d.title, url: d.webpage_url }).catch(() => {}));
-  const th = $('#rcThumb');
-  const preview = () => {
-    if (d.platform === 'youtube' && d.id) openModal(d.title, `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(d.id)}?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`);
-    else window.open(d.webpage_url, '_blank', 'noopener');
-  };
+  attachResultPlayer($('#rcThumb'), d);
   $$('[data-dl]', root).forEach((b) => b.addEventListener('click', () => {
     $$('[data-qrow]', root).forEach((row) => row.classList.remove('is-dim', 'is-hit'));
     sheet?.querySelectorAll('[data-qrung]').forEach((c) => { const all = c.dataset.qrung === 'all'; c.classList.toggle('on', all); c.setAttribute('aria-pressed', String(all)); });
   }, { capture: true }));
-  th?.addEventListener('click', preview);
-  th?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); preview(); } });
+
   $$('[data-dl]', root).forEach((btn) => btn.addEventListener('click', () => onRowDownload(btn)));
   $$('[data-sub]', root).forEach((btn) => btn.addEventListener('click', () => downloadSubtitle(btn, d)));
   const adv = $('[data-panel="advanced"]', root);

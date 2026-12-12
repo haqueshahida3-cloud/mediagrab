@@ -67,3 +67,15 @@ def test_build_response_single_and_playlist():
 
     carousel_one = {"_type": "playlist", "entries": [dict(single)], "_mg_platform": "twitter"}
     assert build_response(carousel_one, "https://x.com/a/status/1")["type"] == "video"
+
+
+def test_result_preview_prefers_public_progressive_mp4():
+    from app.media import preview_video_url
+
+    source = "https://video.twimg.com/ext_tw_video/example.mp4"
+    playable = fmt("480p", 854, 480, acodec="aac", url=source + "?tag=12")
+    assert preview_video_url({"formats": [playable]}, "twitter") == playable["url"]
+    for change in ({"has_drm": True}, {"url": source + "?token=secret"},
+                   {"http_headers": {"Cookie": "private"}}, {"acodec": "none"},
+                   {"url": "https://video.twimg.com.example.org/clip.mp4"}):
+        assert preview_video_url({"formats": [{**playable, **change}]}, "twitter") is None

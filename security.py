@@ -50,6 +50,8 @@ def csp(https: bool) -> str:
         # plus whatever an enabled bot-protection provider needs.
         "frame-src " + " ".join(["'self'", "https://www.youtube-nocookie.com", "https://www.youtube.com",
                                  "https://drive.google.com", "https://docs.google.com",
+                                 "https://www.facebook.com", "https://www.instagram.com",
+                                 "https://www.tiktok.com", "https://platform.twitter.com",
                                  *extra.get("frame-src", [])]),
         f"frame-ancestors {'*' if settings.allow_framing else chr(39) + 'self' + chr(39)}",
     ]
