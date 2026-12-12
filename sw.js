@@ -1,7 +1,7 @@
 /* MediaGrab service worker — offline app shell, stale-while-revalidate assets. API calls always hit the network. */
 const V = '__VERSION__';
-const CACHE = `mg-${V}-motion2`;
-const SHELL = [`/static/js/transitions.js?v=${V}-motion2`, `/static/css/v5.css?v=${V}`, `/static/css/glass-511.css?v=${V}-motion2`, `/static/js/privacy.js?v=${V}`, '/app', '/tools', '/offline', `/static/css/style.css?v=${V}`, `/static/js/boot.js?v=${V}`, `/static/js/app.js?v=${V}`,
+const CACHE = `mg-${V}-appearance1`;
+const SHELL = [`/static/css/appearance.css?v=${V}-library1`, "/static/js/appearance-data.js", `/static/js/transitions.js?v=${V}-motion2`, `/static/css/v5.css?v=${V}`, `/static/css/glass-511.css?v=${V}-motion2`, `/static/js/privacy.js?v=${V}`, '/app', '/tools', '/offline', `/static/css/style.css?v=${V}`, `/static/js/boot.js?v=${V}`, `/static/js/app.js?v=${V}`,
   `/static/js/page.js?v=${V}`, `/static/js/tools.js?v=${V}`, '/static/js/core.js', '/static/js/i18n.js', '/static/js/i18n-v2.js',
   '/static/js/icons.js', '/static/js/zip.js', '/static/js/exif.js',
   '/static/js/i18n-langs.js', '/static/js/liquid.js', `/static/js/feedback.js?v=${V}`,
@@ -23,6 +23,11 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin')) return;
+
+  if (url.pathname.startsWith('/static/wallpapers/')) {
+    // Do not fill offline storage with 500 full-size artworks just by browsing.
+    return;
+  }
 
   if (req.mode === 'navigate') {  // pages: network first, then the cached copy, then the offline page
     e.respondWith(fetch(req).then((res) => {

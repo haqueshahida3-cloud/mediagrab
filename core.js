@@ -1,4 +1,5 @@
 // MediaGrab shared core: helpers, i18n, formatting, API, toasts, modal, theme engine, page chrome.
+import { NEW_THEMES, EXTRA_ACCENTS, SCENES, WALLPAPER_CATEGORIES, wallpaperById, wallpaperPage, APPEARANCE_STRINGS } from './appearance-data.js';
 import { STRINGS } from './i18n.js';
 import { EXTRA } from './i18n-v2.js';
 import { ALL_LANGS, SMALL, NEW_EN, NEW_BN, LANG_LIST, CORE_LANGS, assertLangParity } from './i18n-langs.js';
@@ -12,6 +13,7 @@ for (const l of Object.keys(STRINGS)) {
 for (const [l, pack] of Object.entries(ALL_LANGS)) if (!STRINGS[l]) STRINGS[l] = { ...STRINGS.en, ...pack, ...(SMALL[l] || {}) };
 Object.assign(STRINGS.en, NEW_EN);
 Object.assign(STRINGS.bn || (STRINGS.bn = {}), NEW_BN);
+for (const [language, strings] of Object.entries(APPEARANCE_STRINGS)) Object.assign(STRINGS[language], strings);
 for (const code of CORE_LANGS) if (!STRINGS[code]) STRINGS[code] = {};
 export { STRINGS, icon, brandIcon, hydrateIcons, PLATFORM_META, LANG_LIST, CORE_LANGS };
 
@@ -278,6 +280,8 @@ export function closeModal() {
   const m = $('#modal');
   if (!m) return;
   m.querySelectorAll('video,audio').forEach((v) => v.pause());
+  wallpaperSelectionToken++;
+  m.onkeydown = null;
   m.innerHTML = '';
   m.classList.add('hidden');
   modalKeyHandler = null;
@@ -285,14 +289,14 @@ export function closeModal() {
 export const modalOpen = () => !$('#modal')?.classList.contains('hidden');
 
 /* ------------------------------------------------------------------ theme engine */
-export const THEMES = ['system', 'light', 'dark', 'amoled', 'gray'];
+export const THEMES = ['system', 'light', 'dark', 'amoled', 'gray', ...NEW_THEMES];
 export const ACCENTS = {
   sunset: ['#a855f7', '#ff2d78', '#f43f5e'], ocean: ['#3b82f6', '#06b6d4', '#22d3ee'], emerald: ['#10b981', '#22c55e', '#84cc16'],
   rose: ['#f43f5e', '#ec4899', '#fb7185'], amber: ['#f59e0b', '#f97316', '#ef4444'], indigo: ['#6366f1', '#8b5cf6', '#a855f7'],
-  mono: ['#64748b', '#94a3b8', '#cbd5e1'],
+  mono: ['#64748b', '#94a3b8', '#cbd5e1'], ...EXTRA_ACCENTS,
 };
-export const BACKGROUNDS = ['aurora', 'mesh', 'grid', 'solid', 'image'];
-const THEME_COLORS = { light: '#f4f7ff', dark: '#050816', amoled: '#000000', gray: '#111626' };
+export const BACKGROUNDS = ['aurora', 'mesh', 'grid', 'solid', ...Object.keys(SCENES), 'wallpaper', 'image'];
+const THEME_COLORS = { light: '#f4f7ff', dark: '#050816', amoled: '#000000', gray: '#111626', midnight: '#071126', nord: '#242d3b', forest: '#071b17', plum: '#21102c', coffee: '#211711', abyss: '#031b26' };
 const media = window.matchMedia('(prefers-color-scheme: light)');
 
 export const themePref = () => store.raw('theme') || 'system';
@@ -385,7 +389,7 @@ export async function setBg(key) {
   if (!BACKGROUNDS.includes(key)) key = 'aurora';
   store.raw('bg', key);
   document.documentElement.dataset.bg = key;
-  if (key === 'image') await loadBgImage();
+  if (key === 'image' || key === 'wallpaper') await loadBgImage();
 }
 export const motionReduced = () => document.documentElement.dataset.motion === 'reduce';
 export function setMotion(reduce) {
@@ -407,8 +411,8 @@ async function idbOp(mode, fn) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction('kv', mode);
     const r = fn(tx.objectStore('kv'));
-    tx.oncomplete = () => resolve(r?.result);
-    tx.onerror = () => reject(tx.error);
+    tx.oncomplete = () => { db.close(); resolve(r?.result); };
+    tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
   });
 }
 let bgUrl = null;
@@ -423,7 +427,8 @@ async function ensureBgUrl() {
 export async function loadBgImage() {
   const el = $('#bgImage');
   if (!el) return;
-  const url = await ensureBgUrl();
+  const selected = wallpaperById(store.raw('wallpaper'));
+  const url = bgPref() === 'wallpaper' ? selected?.url : await ensureBgUrl();
   el.style.backgroundImage = url ? `url("${url}")` : '';
 }
 /** Paint the uploaded image into the "My image" background card preview (if any). */
@@ -435,20 +440,76 @@ export async function paintBgPreviews(root = document) {
 }
 export async function setBgImage(file) {
   if (!file || !file.type.startsWith('image/')) return;
-  // downscale big photos so the background stays light
+  // Preserve up to 4K while bounding decoded pixels and storage cost.
+  if (file.size > 32 * 1024 * 1024) { toast(ui.lang === 'bn' ? 'সর্বোচ্চ 32 MB ছবি বেছে নিন।' : 'Choose an image up to 32 MB.', 'err'); return; }
+  if (typeof createImageBitmap !== 'function') { toast('This browser cannot decode wallpaper uploads. Try the built-in library.', 'err'); return; }
   const bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) { toast('This image could not be decoded.', 'err'); return; }
   let blob = file;
-  if (bmp && (bmp.width > 2200 || file.size > 1.5e6)) {
-    const scale = Math.min(1, 2200 / bmp.width);
-    const c = document.createElement('canvas');
-    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85)) || file;
-  }
-  await idbOp('readwrite', (s) => s.put(blob, 'bgImage'));
+  try {
+    const scale = Math.min(1, 3840 / bmp.width, 3840 / bmp.height);
+    if (scale < 1 || file.size > 8e6) {
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(bmp.width * scale)); c.height = Math.max(1, Math.round(bmp.height * scale));
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      blob = await new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', .92));
+      if (!blob) throw new Error('Image encoding failed');
+    }
+    await idbOp('readwrite', (store) => store.put(blob, 'bgImage'));
+  } catch {
+    toast('Wallpaper could not be saved. Browser storage may be full or unavailable.', 'err'); return;
+  } finally { bmp.close?.(); }
   if (bgUrl) { URL.revokeObjectURL(bgUrl); bgUrl = null; }
   await setBg('image');
   toast(t('bg.imageSet'), 'ok');
+}
+
+let wallpaperSelectionToken = 0;
+export function openWallpaperPicker(category = 'all', page = 0) {
+  wallpaperSelectionToken++;
+  const bn = ui.lang === 'bn';
+  const data = wallpaperPage(category, page);
+  const active = store.raw('wallpaper');
+  openModal(bn ? '4K wallpaper লাইব্রেরি' : '4K wallpaper library', `
+    <div class="wallpaper-picker">
+      <p>${bn ? '৫০০টি original vector wallpaper। বেছে নিলেই প্রয়োগ হবে। Stock photo নয়; শুধু নির্বাচিত artwork ও বর্তমান পাতার preview load হবে।' : '500 original vector wallpapers, not stock photos. Select a card to apply instantly. Only this page of previews and the selected artwork load.'}</p>
+      <label>${bn ? 'ক্যাটাগরি' : 'Category'} <select class="select" id="wallpaperCategory"><option value="all">${bn ? 'সব' : 'All'} (500)</option>${WALLPAPER_CATEGORIES.map((name) => `<option value="${name}" ${category === name ? 'selected' : ''}>${name} (50)</option>`).join('')}</select></label>
+      <div class="wallpaper-grid">${data.items.map((w) => `<button type="button" class="wallpaper-card${w.id === active && bgPref() === 'wallpaper' ? ' on' : ''}" data-wallpaper-id="${w.id}" aria-pressed="${w.id === active && bgPref() === 'wallpaper'}"><img src="${w.url}" alt="" loading="lazy" decoding="async" width="240" height="135"><b>${w.title}</b><small>4K · 3840 × 2160</small></button>`).join('')}</div>
+      <p id="wallpaperStatus" role="status">${wallpaperById(active) && bgPref() === 'wallpaper' ? esc(wallpaperById(active).title) : ''}</p>
+      <div class="wallpaper-pager"><button type="button" class="chip-btn" id="wallpaperPrev" ${data.page === 0 ? 'disabled' : ''}>${bn ? 'আগের' : 'Previous'}</button><span>${data.page + 1} / ${data.pages} · ${data.total}</span><button type="button" class="chip-btn" id="wallpaperNext" ${data.page + 1 === data.pages ? 'disabled' : ''}>${bn ? 'পরের' : 'Next'}</button><button type="button" class="chip-btn" id="wallpaperDone">${bn ? 'শেষ' : 'Done'}</button></div>
+    </div>`, { wide: true });
+  $('#modal').onkeydown = (event) => {
+    if (!$('#wallpaperCategory')) return;
+    if (event.key === 'Escape') { event.preventDefault(); closeModal(); }
+    if (event.key === 'Tab') {
+      const focusable = $$('button:not(:disabled), select, [href]', $('#modal'));
+      const first = focusable[0], last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    }
+  };
+  $('#wallpaperCategory').onchange = (event) => openWallpaperPicker(event.target.value, 0);
+  $('#wallpaperPrev').onclick = () => openWallpaperPicker(category, data.page - 1);
+  $('#wallpaperNext').onclick = () => openWallpaperPicker(category, data.page + 1);
+  $('#wallpaperDone').onclick = () => { closeModal(); renderThemeMenu(); };
+  $$('[data-wallpaper-id]').forEach((button) => button.onclick = async () => {
+    const wallpaper = wallpaperById(button.dataset.wallpaperId);
+    if (!wallpaper) return;
+    // Decode before saving so a missing asset never replaces the current wallpaper.
+    const token = ++wallpaperSelectionToken;
+    button.disabled = true;
+    try {
+      const image = new Image(); image.src = wallpaper.url;
+      await image.decode();
+      if (token !== wallpaperSelectionToken || !$('#wallpaperStatus')) return;
+      store.raw('wallpaper', wallpaper.id);
+      await setBg('wallpaper');
+      $$('[data-wallpaper-id]').forEach((card) => { const on = card === button; card.classList.toggle('on', on); card.setAttribute('aria-pressed', String(on)); });
+      $('#wallpaperStatus').textContent = `${bn ? 'প্রয়োগ হয়েছে' : 'Applied'}: ${wallpaper.title}`;
+      document.dispatchEvent(new CustomEvent('mg:appearance'));
+    } catch { toast(bn ? 'Wallpaper load হয়নি। আবার চেষ্টা করুন।' : 'Wallpaper failed to load. Please try again.', 'err'); }
+    finally { button.disabled = false; }
+  });
 }
 
 const THEME_ICON = { system: 'monitor', light: 'sun', dark: 'moon', amoled: 'moon', gray: 'palette' };
@@ -494,7 +555,7 @@ export function bgCardsHTML(attr = 'data-bg-set') {
         <span class="tp-bg-preview tp-bg-${k}" data-bg-preview="${k}" aria-hidden="true">${k === 'image' ? icon('image') : ''}</span>
         <span class="tp-name">${esc(t('bg.' + k))}</span>
         <span class="tp-check" aria-hidden="true">${icon('check')}</span>
-      </button>`).join('') + `</div>`;
+      </button>`).join('') + `</div><button class="chip-btn wallpaper-open" type="button" data-wallpaper-open>${ui.lang === 'bn' ? '৫০০টি 4K wallpaper বেছে নিন' : 'Browse 500 original 4K wallpapers'}</button><p class="tp-bg-hint">${ui.lang === 'bn' ? 'অরিজিনাল ভেক্টর আর্ট · 3840 × 2160 · নিজের ছবিও দিতে পারবেন' : 'Original vector art · 3840 × 2160 · or upload your own image'}</p>`;
 }
 
 export function liveStripHTML() {
@@ -565,12 +626,14 @@ export function bindThemeMenu() {
   });
   menu.addEventListener('click', async (e) => {
     e.stopPropagation();
+    if (e.target.closest('[data-wallpaper-open]')) { close(); openWallpaperPicker(); return; }
     const th = e.target.closest('[data-theme-set]');
     const ac = e.target.closest('[data-accent]');
     const bg = e.target.closest('[data-bg-set]');
     if (th) setTheme(th.dataset.themeSet);
     if (ac) { setAccent(ac.dataset.accent); renderThemeMenu(); }
     if (bg) {
+      if (bg.dataset.bgSet === 'wallpaper') { close(); openWallpaperPicker(); return; }
       if (bg.dataset.bgSet === 'image') { $('#bgFile').click(); return; }
       await setBg(bg.dataset.bgSet); renderThemeMenu();
     }
@@ -580,7 +643,10 @@ export function bindThemeMenu() {
   menu.addEventListener('change', async (e) => {
     if (e.target.id === 'bgFile' && e.target.files[0]) { await setBgImage(e.target.files[0]); renderThemeMenu(); }
   });
-  document.addEventListener('click', close);
+  document.addEventListener('click', (event) => {
+    if (event.target.closest?.('[data-wallpaper-open]')) { close(); openWallpaperPicker(); return; }
+    close();
+  });
 }
 
 /* ------------------------------------------------------------------ language picker */
@@ -689,7 +755,7 @@ export function initChrome({ spa = false, onKey } = {}) {
   hydrateIcons();
   bindThemeMenu();
   renderThemeMenu();
-  if (bgPref() === 'image') loadBgImage();
+  if (bgPref() === 'image' || bgPref() === 'wallpaper') loadBgImage();
 
   bindLangMenu();
   renderLangMenu();

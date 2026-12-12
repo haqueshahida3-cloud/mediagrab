@@ -1,0 +1,195 @@
+/* Extended appearance library; all surfaces use existing semantic theme tokens. */
+[data-theme="midnight"] {
+  --bg: #071126;
+  --bg-elev: #101e3b;
+  --bg-elev-2: #172b4a;
+  --surface: color-mix(in srgb, #101e3b 65%, transparent);
+  --surface-2: color-mix(in srgb, #172b4a 75%, transparent);
+  --surface-3: #172b4a;
+  --border: rgba(148, 178, 255, .16);
+  --border-strong: rgba(168, 198, 255, .30);
+  --text: #e7f0ff;
+  --text-2: #bdd0ef;
+  --muted: #97aaca;
+  --input-bg: color-mix(in srgb, #071126 90%, transparent);
+  --panel: color-mix(in srgb, #101e3b 88%, transparent);
+  --x: #e7f0ff;
+  --shadow: 0 26px 64px -26px rgba(2, 6, 23, .85);
+  --shadow-sm: 0 12px 30px -14px rgba(2, 6, 23, .72);
+  --glow: 0 0 0 1px color-mix(in srgb, var(--a3) 55%, transparent), 0 0 0 5px color-mix(in srgb, var(--a2) 16%, transparent), 0 22px 54px -20px color-mix(in srgb, var(--a2) 45%, rgba(2, 6, 23, .9));
+  --sheen: rgba(255, 255, 255, .15);
+  --edge: rgba(160, 224, 255, .34);
+  color-scheme: dark;
+}
+.tp-thumb-midnight { background: #101e3b; }
+.tp-thumb-midnight .tp-thumb-line { background: #97aaca; }
+[data-theme="nord"] {
+  --bg: #242d3b;
+  --bg-elev: #2e3a4b;
+  --bg-elev-2: #3b4a60;
+  --surface: color-mix(in srgb, #2e3a4b 65%, transparent);
+  --surface-2: color-mix(in srgb, #3b4a60 75%, transparent);
+  --surface-3: #3b4a60;
+  --border: rgba(148, 178, 255, .16);
+  --border-strong: rgba(168, 198, 255, .30);
+  --text: #eceff4;
+  --text-2: #d4dfec;
+  --muted: #aebfd3;
+  --input-bg: color-mix(in srgb, #242d3b 90%, transparent);
+  --panel: color-mix(in srgb, #2e3a4b 88%, transparent);
+  --x: #eceff4;
+  --shadow: 0 26px 64px -26px rgba(2, 6, 23, .85);
+  --shadow-sm: 0 12px 30px -14px rgba(2, 6, 23, .72);
+  --glow: 0 0 0 1px color-mix(in srgb, var(--a3) 55%, transparent), 0 0 0 5px color-mix(in srgb, var(--a2) 16%, transparent), 0 22px 54px -20px color-mix(in srgb, var(--a2) 45%, rgba(2, 6, 23, .9));
+  --sheen: rgba(255, 255, 255, .15);
+  --edge: rgba(160, 224, 255, .34);
+  color-scheme: dark;
+}
+.tp-thumb-nord { background: #2e3a4b; }
+.tp-thumb-nord .tp-thumb-line { background: #aebfd3; }
+[data-theme="forest"] {
+  --bg: #071b17;
+  --bg-elev: #102c26;
+  --bg-elev-2: #193b30;
+  --surface: color-mix(in srgb, #102c26 65%, transparent);
+  --surface-2: color-mix(in srgb, #193b30 75%, transparent);
+  --surface-3: #193b30;
+  --border: rgba(148, 178, 255, .16);
+  --border-strong: rgba(168, 198, 255, .30);
+  --text: #e5fff1;
+  --text-2: #c0dfd0;
+  --muted: #90b7a4;
+  --input-bg: color-mix(in srgb, #071b17 90%, transparent);
+  --panel: color-mix(in srgb, #102c26 88%, transparent);
+  --x: #e5fff1;
+  --shadow: 0 26px 64px -26px rgba(2, 6, 23, .85);
+  --shadow-sm: 0 12px 30px -14px rgba(2, 6, 23, .72);
+  --glow: 0 0 0 1px color-mix(in srgb, var(--a3) 55%, transparent), 0 0 0 5px color-mix(in srgb, var(--a2) 16%, transparent), 0 22px 54px -20px color-mix(in srgb, var(--a2) 45%, rgba(2, 6, 23, .9));
+  --sheen: rgba(255, 255, 255, .15);
+  --edge: rgba(160, 224, 255, .34);
+  color-scheme: dark;
+}
+.tp-thumb-forest { background: #102c26; }
+.tp-thumb-forest .tp-thumb-line { background: #90b7a4; }
+[data-theme="plum"] {
+  --bg: #21102c;
+  --bg-elev: #321b42;
+  --bg-elev-2: #432657;
+  --surface: color-mix(in srgb, #321b42 65%, transparent);
+  --surface-2: color-mix(in srgb, #432657 75%, transparent);
+  --surface-3: #432657;
+  --border: rgba(148, 178, 255, .16);
+  --border-strong: rgba(168, 198, 255, .30);
+  --text: #fff0ff;
+  --text-2: #e5c9ef;
+  --muted: #bfa1cc;
+  --input-bg: color-mix(in srgb, #21102c 90%, transparent);
+  --panel: color-mix(in srgb, #321b42 88%, transparent);
+  --x: #fff0ff;
+  --shadow: 0 26px 64px -26px rgba(2, 6, 23, .85);
+  --shadow-sm: 0 12px 30px -14px rgba(2, 6, 23, .72);
+  --glow: 0 0 0 1px color-mix(in srgb, var(--a3) 55%, transparent), 0 0 0 5px color-mix(in srgb, var(--a2) 16%, transparent), 0 22px 54px -20px color-mix(in srgb, var(--a2) 45%, rgba(2, 6, 23, .9));
+  --sheen: rgba(255, 255, 255, .15);
+  --edge: rgba(160, 224, 255, .34);
+  color-scheme: dark;
+}
+.tp-thumb-plum { background: #321b42; }
+.tp-thumb-plum .tp-thumb-line { background: #bfa1cc; }
+[data-theme="coffee"] {
+  --bg: #211711;
+  --bg-elev: #33251c;
+  --bg-elev-2: #49372b;
+  --surface: color-mix(in srgb, #33251c 65%, transparent);
+  --surface-2: color-mix(in srgb, #49372b 75%, transparent);
+  --surface-3: #49372b;
+  --border: rgba(148, 178, 255, .16);
+  --border-strong: rgba(168, 198, 255, .30);
+  --text: #fff5e9;
+  --text-2: #e5d0b7;
+  --muted: #bea88f;
+  --input-bg: color-mix(in srgb, #211711 90%, transparent);
+  --panel: color-mix(in srgb, #33251c 88%, transparent);
+  --x: #fff5e9;
+  --shadow: 0 26px 64px -26px rgba(2, 6, 23, .85);
+  --shadow-sm: 0 12px 30px -14px rgba(2, 6, 23, .72);
+  --glow: 0 0 0 1px color-mix(in srgb, var(--a3) 55%, transparent), 0 0 0 5px color-mix(in srgb, var(--a2) 16%, transparent), 0 22px 54px -20px color-mix(in srgb, var(--a2) 45%, rgba(2, 6, 23, .9));
+  --sheen: rgba(255, 255, 255, .15);
+  --edge: rgba(160, 224, 255, .34);
+  color-scheme: dark;
+}
+.tp-thumb-coffee { background: #33251c; }
+.tp-thumb-coffee .tp-thumb-line { background: #bea88f; }
+[data-theme="abyss"] {
+  --bg: #031b26;
+  --bg-elev: #0b2c3c;
+  --bg-elev-2: #124055;
+  --surface: color-mix(in srgb, #0b2c3c 65%, transparent);
+  --surface-2: color-mix(in srgb, #124055 75%, transparent);
+  --surface-3: #124055;
+  --border: rgba(148, 178, 255, .16);
+  --border-strong: rgba(168, 198, 255, .30);
+  --text: #e0f8ff;
+  --text-2: #b7dce8;
+  --muted: #88b4c6;
+  --input-bg: color-mix(in srgb, #031b26 90%, transparent);
+  --panel: color-mix(in srgb, #0b2c3c 88%, transparent);
+  --x: #e0f8ff;
+  --shadow: 0 26px 64px -26px rgba(2, 6, 23, .85);
+  --shadow-sm: 0 12px 30px -14px rgba(2, 6, 23, .72);
+  --glow: 0 0 0 1px color-mix(in srgb, var(--a3) 55%, transparent), 0 0 0 5px color-mix(in srgb, var(--a2) 16%, transparent), 0 22px 54px -20px color-mix(in srgb, var(--a2) 45%, rgba(2, 6, 23, .9));
+  --sheen: rgba(255, 255, 255, .15);
+  --edge: rgba(160, 224, 255, .34);
+  color-scheme: dark;
+}
+.tp-thumb-abyss { background: #0b2c3c; }
+.tp-thumb-abyss .tp-thumb-line { background: #88b4c6; }
+[data-bg="dunes"] .bg-fx, .tp-bg-dunes { background: radial-gradient(ellipse at 20% 90%, #b4530966, transparent 65%), linear-gradient(145deg, #1c1917, #78350f); }
+[data-bg="dunes"] :is(.blob, .grid-overlay, #bgParticles) { display: none; }
+[data-bg="nebula"] .bg-fx, .tp-bg-nebula { background: radial-gradient(ellipse at 25% 25%, #a855f777, transparent 55%), radial-gradient(ellipse at 80% 70%, #06b6d477, transparent 60%), #090e28; }
+[data-bg="nebula"] :is(.blob, .grid-overlay, #bgParticles) { display: none; }
+[data-bg="sunset"] .bg-fx, .tp-bg-sunset { background: radial-gradient(ellipse at 50% 70%, #fb923c88, transparent 50%), linear-gradient(160deg, #312e81, #831843 60%, #451a03); }
+[data-bg="sunset"] :is(.blob, .grid-overlay, #bgParticles) { display: none; }
+[data-bg="cosmos"] .bg-fx, .tp-bg-cosmos { background: radial-gradient(ellipse at 80% 10%, #4338ca88, transparent 45%), radial-gradient(ellipse at 20% 90%, #be185d55, transparent 50%), #020617; }
+[data-bg="cosmos"] :is(.blob, .grid-overlay, #bgParticles) { display: none; }
+[data-bg="lagoon"] .bg-fx, .tp-bg-lagoon { background: radial-gradient(ellipse at 15% 25%, #2dd4bf66, transparent 55%), linear-gradient(145deg, #082f49, #042f2e); }
+[data-bg="lagoon"] :is(.blob, .grid-overlay, #bgParticles) { display: none; }
+[data-bg="woodland"] .bg-fx, .tp-bg-woodland { background: radial-gradient(ellipse at 50% 0%, #84cc1644, transparent 65%), linear-gradient(140deg, #052e16, #14291c, #0b1510); }
+[data-bg="woodland"] :is(.blob, .grid-overlay, #bgParticles) { display: none; }
+[data-bg="frost"] .bg-fx, .tp-bg-frost { background: radial-gradient(ellipse at 25% 35%, #bae6fd88, transparent 50%), linear-gradient(145deg, #334155, #164e63); }
+[data-bg="frost"] :is(.blob, .grid-overlay, #bgParticles) { display: none; }
+[data-bg="lava"] .bg-fx, .tp-bg-lava { background: radial-gradient(ellipse at 30% 80%, #ef444488, transparent 50%), linear-gradient(120deg, #1c1017, #7c2d12); }
+[data-bg="lava"] :is(.blob, .grid-overlay, #bgParticles) { display: none; }
+[data-bg="waves"] .bg-fx, .tp-bg-waves { background: repeating-radial-gradient(ellipse at 0% 100%, #0ea5e922 0 25px, transparent 26px 60px), #081c36; }
+[data-bg="waves"] :is(.blob, .grid-overlay, #bgParticles) { display: none; }
+[data-bg="circuit"] .bg-fx, .tp-bg-circuit { background: repeating-linear-gradient(0deg, #14b8a622 0 1px, transparent 1px 48px), repeating-linear-gradient(90deg, #14b8a622 0 1px, transparent 1px 48px), #071e26; }
+[data-bg="circuit"] :is(.blob, .grid-overlay, #bgParticles) { display: none; }
+[data-bg="mosaic"] .bg-fx, .tp-bg-mosaic { background: repeating-conic-gradient(from 45deg, #312e8144 0% 25%, #0c1838 0% 50%) 0 0 / 100px 100px; }
+[data-bg="mosaic"] :is(.blob, .grid-overlay, #bgParticles) { display: none; }
+[data-bg="silk"] .bg-fx, .tp-bg-silk { background: linear-gradient(125deg, #312e81, #701a75 35%, #164e63 65%, #172554); }
+[data-bg="silk"] :is(.blob, .grid-overlay, #bgParticles) { display: none; }
+
+[data-bg="wallpaper"] .bg-image { display: block; background-size: cover; background-position: center; }
+[data-bg="wallpaper"] :is(.blob, .grid-overlay, #bgParticles) { display: none; }
+[data-bg="wallpaper"] .bg-image::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 38%, transparent); }
+[data-bg="image"] .bg-image::after { background: color-mix(in srgb, var(--bg) 38%, transparent); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.tp-bg-wallpaper { background: url('/static/wallpapers/prism-001.svg') center / cover; }
+.wallpaper-open { width: 100%; margin-top: 12px; justify-content: center; white-space: normal; }
+.wallpaper-picker { width: 100%; padding: 18px; color: var(--text); background: var(--bg-elev); }
+.wallpaper-picker > p { font-size: .88rem; line-height: 1.6; color: var(--text-2); margin-bottom: 14px; }
+.wallpaper-picker select { margin: 8px 0 18px; }
+.wallpaper-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
+.wallpaper-card { border: 2px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--surface-2); color: var(--text); text-align: start; }
+.wallpaper-card img { display: block; width: 100%; height: auto; aspect-ratio: 16/9; object-fit: cover; }
+.wallpaper-card b, .wallpaper-card small { display: block; margin: 8px 10px; }
+.wallpaper-card small { font-size: .68rem; color: var(--text-2); }
+.wallpaper-card.on { border-color: var(--a3); box-shadow: 0 0 0 2px color-mix(in srgb,var(--a3) 30%,transparent); }
+.wallpaper-card:disabled { cursor: wait; opacity: .65; }
+.wallpaper-pager { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 18px; }
+.tp-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.tp-name { overflow-wrap: anywhere; }
+@media (max-width:640px) { .wallpaper-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; } .wallpaper-picker { padding: 10px; } }
+@media (prefers-reduced-transparency: reduce) { [data-bg="wallpaper"] .bg-image::after, [data-bg="image"] .bg-image::after { background: var(--bg); } }
+
+/* Keep headings readable when a dark scene is paired with the light theme. */
+[data-theme="light"]:is([data-bg="dunes"], [data-bg="nebula"], [data-bg="sunset"], [data-bg="cosmos"], [data-bg="lagoon"], [data-bg="woodland"], [data-bg="frost"], [data-bg="lava"], [data-bg="waves"], [data-bg="circuit"], [data-bg="mosaic"], [data-bg="silk"]) .bg-fx::after { content: ""; position: absolute; inset: 0; background: #eff4ff; opacity: .86; mix-blend-mode: normal; pointer-events: none; }
+[data-theme="light"][data-bg="wallpaper"] .bg-image::after, [data-theme="light"][data-bg="image"] .bg-image::after { background: #eff4ffba; }

@@ -19,7 +19,7 @@
     if (lang && document.cookie.indexOf('mg_lang=') === -1) {
       document.cookie = 'mg_lang=' + lang + ';path=/;max-age=31536000;samesite=lax';
     }
-    var colors = { light: '#f4f7ff', dark: '#050816', amoled: '#000000', gray: '#111626' };
+    var colors = { light: '#f4f7ff', dark: '#050816', amoled: '#000000', gray: '#111626', midnight: '#071126', nord: '#242d3b', forest: '#071b17', plum: '#21102c', coffee: '#211711', abyss: '#031b26' };
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', colors[eff] || '#050816');
   } catch (e) { /* storage blocked */ }

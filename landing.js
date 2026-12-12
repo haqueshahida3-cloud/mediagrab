@@ -103,7 +103,7 @@ applyLang();
 ui.lang = lang;
 renderThemeMenu();
 bindThemeMenu();
-if (bgPref() === 'image') loadBgImage();
+if ((bgPref() === 'image' || bgPref() === 'wallpaper')) loadBgImage();
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { endThemePreview(); document.getElementById('themeMenu')?.classList.add('hidden'); }
 });
