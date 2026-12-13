@@ -1116,7 +1116,7 @@ def fetch_tiktok(ref: dict, *, cursor: str | None = None, limit: int = 25, refre
                          features=_all_features(False))
         return _empty(ref, cap, cursor=cursor)
 
-    key = f"tiktok:{ref['id']}:{cursor or 'first'}"
+    key = f"tiktok:{ref['id']}:{cursor or 'first'}:{limit}"
     if not refresh and (hit := cache.get(key)):
         return hit
     body = {"video_id": ref["id"], "max_count": min(limit, 50)}
@@ -1243,7 +1243,7 @@ def fetch_twitter(ref: dict, *, cursor: str | None = None, limit: int = 25, refr
 
     params = {"query": f"conversation_id:{conversation} -is:retweet",
               "max_results": str(max(10, min(limit, 100))),
-              "tweet.fields": "created_at,public_metrics,author_id,conversation_id,in_reply_to_user_id",
+              "tweet.fields": "created_at,public_metrics,author_id,conversation_id,in_reply_to_user_id,referenced_tweets",
               "expansions": "author_id", "user.fields": "name,username,profile_image_url,verified"}
     if cursor:
         params["next_token"] = cursor
@@ -1261,6 +1261,10 @@ def fetch_twitter(ref: dict, *, cursor: str | None = None, limit: int = 25, refr
     for i in payload.get("data") or []:
         if str(i.get("id")) == str(ref["id"]):
             continue                       # recent search can echo the post itself
+        parent = next((str(t["id"]) for t in (i.get("referenced_tweets") or [])
+                       if t.get("type") == "replied_to" and t.get("id")), None)
+        if i.get("referenced_tweets") is not None and parent is None:
+            continue
         u = users.get(i.get("author_id")) or {}
         metrics = i.get("public_metrics") or {}
         comments.append({
@@ -1275,7 +1279,7 @@ def fetch_twitter(ref: dict, *, cursor: str | None = None, limit: int = 25, refr
             "replies": metrics.get("reply_count"),
             "verified": u.get("verified"),
             "permalink": f"https://x.com/{u['username']}/status/{i.get('id')}" if u.get("username") else None,
-            "parent_id": str(ref["id"]),
+            "parent_id": parent,
             "is_reply": True,
             "source": "platform",
             "platform": "twitter",
@@ -1406,9 +1410,16 @@ def fetch_comment_replies(url: str, comment_id: str, *, limit: int = 25, refresh
     base = {"platform": platform, "parent_id": comment_id, "replies": [], "retrieved": 0}
 
     if platform == "twitter":
-        return {**base, "ok": False, "status": "unsupported",
-                "reason": ("X returns replies as a flat list, so they are already included in the main view "
-                           "and cannot be grouped under one comment by the API.")}
+        if not x_token():
+            return {**base, "ok": False, "status": "needs_credentials",
+                    "reason": "X replies require X_BEARER_TOKEN."}
+        page = fetch_twitter(ref, limit=100, refresh=refresh)
+        items = [item for item in page.get("comments", [])
+                 if str(item.get("parent_id")) == str(comment_id)]
+        return {**base, "ok": True, "replies": items[:limit],
+                "retrieved": len(items[:limit]),
+                "has_more": bool(page.get("next_cursor")) or len(items) > limit,
+                "notice": "Only matching replies in the retrieved recent-search page are shown."}
     if platform == "tiktok":
         return {**base, "ok": False, "status": "unsupported",
                 "reason": ("The TikTok Research API does not expose per-comment reply lists, only the reply "

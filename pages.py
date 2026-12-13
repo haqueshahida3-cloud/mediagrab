@@ -378,50 +378,12 @@ def _page(key: str, template: str | None = None):
     return handler
 
 
-# "/" is the 3D landing page; the downloader itself lives at "/app".
-APP_PARAMS = {"url", "text", "title", "open", "source", "lang"}  # old share links / bookmarklets / PWA launches
-
-
-def tutorial_snippet(request: Request, lang: str) -> str:
-    """Render _tutorials.html standalone (the landing page is a static file, not a Jinja template)."""
-    data = _tutorial_data(lang)
-    if not data["enabled"]:
-        return ""
-    return env.get_template("_tutorials.html").render(
-        request=request, lang=lang, show_tutorials=True, tutorials=data, version=settings.version,
-        t=CHROME.get(lang, CHROME["en"]), base=base_url(request), settings=settings,
-    )
-
-
+# The main downloader is the only public homepage; preserve legacy share URLs.
 @router.get("/")
-async def landing_page(request: Request):
-    if APP_PARAMS & set(request.query_params):  # e.g. /?url=… from the Android share sheet or a bookmarklet
-        qs = request.url.query
-        return RedirectResponse("/app" + (f"?{qs}" if qs else ""), status_code=302)
-    page = STATIC / "landing" / "index.html"
-    if not page.is_file():  # landing files missing: keep the site usable by showing the downloader
-        return render(request, "index.html", "home")
-    try:
-        html = page.read_text(encoding="utf-8")
-    except OSError:
-        return FileResponse(page, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
-    # Add the same tutorial section above the landing footer, with the shared CSS + player. The landing
-    # file stays a plain static page: this only splices in three small pieces, and skips itself if the
-    # markers or the content are missing.
-    footer = '<footer class="l-footer">'
-    if 'id="tutorials"' not in html and footer in html:
-        snippet = tutorial_snippet(request, lang_of(request))
-        if snippet:
-            html = html.replace("</head>", f'  <link rel="stylesheet" href="/static/css/tutorials.css?v={settings.version}">\n</head>', 1)
-            html = html.replace('class="landing-guide" href="/how-to-use"', 'class="landing-guide" href="#tutorials"', 1)
-            html = html.replace(footer, snippet + "\n  " + footer, 1)
-            html = html.replace("</body>", f'  <script type="module" src="/static/js/tutorials.js?v={settings.version}"></script>\n</body>', 1)
-    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
-
-
 @router.get("/landing")
-async def landing_alias():
-    return RedirectResponse("/", status_code=301)
+async def redirect_to_app(request: Request):
+    qs = request.url.query
+    return RedirectResponse("/app" + (f"?{qs}" if qs else ""), status_code=302)
 
 
 @router.get("/app")

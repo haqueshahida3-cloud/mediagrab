@@ -22,7 +22,7 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
   const tr = (en, bangla) => bn ? bangla : en;
   const controller = new AbortController();
   const options = { signal: controller.signal };
-  let observer, removalObserver, video, frame, visible = false, started = false, gone = false;
+  let observer, removalObserver, previewTimer, video, frame, visible = false, started = false, gone = false;
   let userPaused = false, lifecyclePausing = false;
   let auto = !reduced() && !navigator.connection?.saveData;
   const automaticEmbed = ['youtube', 'tiktok'].includes(media.platform);
@@ -76,11 +76,18 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
       video = document.createElement('video'); video.controls = true; video.muted = true; video.defaultMuted = true;
       video.playsInline = true; video.preload = 'metadata'; video.setAttribute('aria-label', media.title || 'Video preview');
       if (media.thumbnail) video.poster = media.thumbnail;
-      video.addEventListener('error', () => {
+      const useFallback = () => {
+        clearTimeout(previewTimer);
         video?.pause(); video?.removeAttribute('src'); video?.load();
         source = ''; video = null; started = false;
-        if (embed) embedPlayer(true); else status.textContent = tr('Preview unavailable. Use Open original; downloading is separate.', 'প্রিভিউ পাওয়া যাচ্ছে না। মূল পোস্ট খুলুন; ডাউনলোড আলাদা।');
-      }, { once: true, ...options });
+        if (embed) {
+          if (!document.hidden && visible && (auto || manual)) embedPlayer(manual);
+          else status.textContent = tr('Preview unavailable. Press Play to try the platform player.', 'প্রিভিউ পাওয়া যাচ্ছে না। প্ল্যাটফর্ম player চালাতে Play চাপুন।');
+        } else status.textContent = tr('Preview unavailable. Use Open original; downloading is separate.', 'প্রিভিউ পাওয়া যাচ্ছে না। মূল পোস্ট খুলুন; ডাউনলোড আলাদা।');
+      };
+      video.addEventListener('error', useFallback, { once: true, ...options });
+      video.addEventListener('loadeddata', () => clearTimeout(previewTimer), { once: true, ...options });
+      previewTimer = setTimeout(() => { if (!gone && video && video.readyState < 2) useFallback(); }, 15000);
       video.addEventListener('pause', () => { if (!lifecyclePausing) userPaused = true; lifecyclePausing = false; }, options);
       video.addEventListener('play', () => { userPaused = false; }, options);
       video.src = source; stage.replaceChildren(video); started = true;
@@ -103,6 +110,6 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
   } else { visible = true; /* No viewport observer: require an explicit Play rather than loading offscreen. */ }
   removalObserver = new MutationObserver(() => { if (!thumb.isConnected) destroy(); });
   removalObserver.observe(document.body, { childList: true, subtree: true });
-  function destroy() { gone = true; removalObserver?.disconnect(); controller.abort(); observer?.disconnect(); video?.pause(); video?.removeAttribute('src'); video?.load(); frame?.remove(); }
+  function destroy() { gone = true; clearTimeout(previewTimer); removalObserver?.disconnect(); controller.abort(); observer?.disconnect(); video?.pause(); video?.removeAttribute('src'); video?.load(); frame?.remove(); }
   cleanup = destroy;
 }

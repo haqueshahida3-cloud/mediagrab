@@ -123,7 +123,7 @@ def test_instagram_replies_use_the_replies_edge(monkeypatch):
     assert "/ig1/replies" in seen["url"]
 
 
-@pytest.mark.parametrize("platform,expected", [("twitter", "unsupported"), ("tiktok", "unsupported")])
+@pytest.mark.parametrize("platform,expected", [("tiktok", "unsupported")])
 def test_replies_that_a_platform_cannot_serve_are_explained(platform, expected, monkeypatch):
     """X returns a flat list and TikTok has no per-comment edge — say so instead of showing nothing."""
     if platform == "tiktok":
@@ -442,3 +442,15 @@ def test_the_result_panel_keeps_the_platform_comment_count(client):
     assert "commentStat" not in app and "viewerButton" not in app and "galleryComments" not in app
     assert "d.comment_count != null && stat('message', fmtCompact(d.comment_count))" in app
     assert "comments-viewer" not in app, "app.js must not import a module that no longer exists"
+
+
+def test_x_reply_records_filter_recent_search_page(monkeypatch):
+    monkeypatch.setenv("X_BEARER_TOKEN", "x")
+    monkeypatch.setattr(comments, "fetch_twitter", lambda *a, **kw: {
+        "comments": [{"id": "r1", "parent_id": "1"}, {"id": "r2", "parent_id": "2"}],
+        "next_cursor": "next-page",
+    })
+    out = comments.fetch_comment_replies(URIS["twitter"], "1")
+    assert out["ok"] is True
+    assert out["replies"] == [{"id": "r1", "parent_id": "1"}]
+    assert out["retrieved"] == 1 and out["has_more"] is True

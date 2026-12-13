@@ -95,10 +95,10 @@ def test_section_is_above_the_footer_on_every_public_page(client):
             assert 'id="tutorialsTitle"' in html and "mg-tut-grid" in html
 
 
-def test_landing_page_gets_the_same_section_above_its_footer(client):
+def test_home_redirect_keeps_tutorials_above_downloader_footer(client):
     html = client.get("/").text
     assert 'id="tutorials"' in html
-    assert html.index('id="tutorials"') < html.index('<footer class="l-footer">')
+    assert html.index('id="tutorials"') < html.index('<footer class="footer">')
     assert "/static/css/tutorials.css" in html and "/static/js/tutorials.js" in html
     assert html.count('class="mg-tut-card mg-tut-featured"') == 1
     assert html.count('class="mg-tut-card"') == 4
