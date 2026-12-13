@@ -10,6 +10,8 @@ import shutil
 import sys
 
 MANIFEST = {
+ "_workspace_guide.html": "templates/_workspace_guide.html",
+ "menu-guide.css": "static/css/menu-guide.css",
  "workspace-design.css": "static/css/workspace-design.css",
  "safe_fetch.py": "app/safe_fetch.py",
  "inline-preview.js": "static/js/inline-preview.js",
