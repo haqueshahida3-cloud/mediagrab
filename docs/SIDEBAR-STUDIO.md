@@ -1,0 +1,7 @@
+# Sidebar Motion Studio polish
+
+The existing sidebar disclosure is now grouped into motion/effects and desktop layout fieldsets, with an explanatory browser-local storage note. Balanced, Calm and Vivid presets update only the base motion/glass/glow/magnet settings; they do not reset wallpaper, theme or advanced navigation settings. Preset buttons show pressed state. Base controls and preset state synchronize across desktop/mobile menus, and range controls display percentage/pixel values with accessible aria-valuetext.
+
+The visual layer uses current theme tokens, frosted surfaces with opaque fallbacks, larger touch targets, clearer focus and a full-width reset action after the advanced controls. Reduced-motion preferences remain authoritative and display an explanatory notice. Low-effects mode and reduced-transparency preferences disable the added blur. The existing reset-all behavior (including page reload) is retained. Group introduction/preset/reduced-motion copy has EN/BN initial-language variants; existing advanced English controls are not fully localized by this change.
+
+No new network calls or image assets. Guest downloading, media controls, security logic and Audio Balance removal are unchanged. jsdom tests exercise presets, shared base-control state, range output, persistence, reduced-motion notice and reset placement. Python tests check asset/control wiring. These tests are not a screenshot or real-device visual review.
