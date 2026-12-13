@@ -159,7 +159,7 @@ buildStudio(nav,true);buildStudio(mobile,false);
   input.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();results.querySelector('a')?.focus();}});
   results.addEventListener('keydown',e=>{if(!['ArrowDown','ArrowUp'].includes(e.key))return;e.preventDefault();const next=e.key==='ArrowDown'?document.activeElement.nextElementSibling:document.activeElement.previousElementSibling;next?.focus();});
   function open(){if(dialog.open)return;input.value='';render();dialog.showModal();input.focus();}
-  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!e.isComposing){e.preventDefault();open();}});
+  document.addEventListener('keydown',e=>{if(!document.getElementById('globalSearchBtn')&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!e.isComposing){e.preventDefault();open();}});
   for(const host of [nav,mobile].filter(Boolean)){
     const launch=control('button','Quick navigation');launch.type='button';launch.className='prism-launch';launch.textContent='Quick navigation · Ctrl K';launch.onclick=open;host.prepend(launch);
     const studio=host.querySelector('.prism-studio');if(!studio)continue;
@@ -171,4 +171,43 @@ buildStudio(nav,true);buildStudio(mobile,false);
     }
   }
   document.addEventListener('visibilitychange',()=>root.classList.toggle('prism-background',document.hidden));
+})();
+
+/* Prism 8: optional quick-access dock and detachable navigation panel. */
+(() => {
+  if (!nav) return;
+  const routes = [...nav.querySelectorAll('.side-links a[href]')].filter(a=>!a.hasAttribute('data-open-drawer'));
+  const dock=document.createElement('nav');dock.className='prism-dock';dock.setAttribute('aria-label','Quick access dock');dock.hidden=true;
+  const targets=['/app','/app#dashboard','/tools?tool=image','/tools?tool=frame','/tools?tool=audio'];
+  for(const path of targets){
+    const original=routes.find(a=>a.getAttribute('href')===path);if(!original)continue;
+    const a=original.cloneNode(true);a.removeAttribute('id');a.removeAttribute('class');a.removeAttribute('aria-current');a.className='prism-dock-link';
+    if(location.pathname+location.search+location.hash===path)a.setAttribute('aria-current','page');
+    dock.append(a);
+  }
+  const launch=control('button','Open quick navigation');launch.type='button';launch.textContent='More';launch.onclick=()=>nav.querySelector('.prism-launch')?.click();dock.append(launch);
+  document.body.append(dock);
+  const sync=()=>{
+    const mode=['off','dock','island'].includes(prefs.dock)?prefs.dock:'off';
+    root.dataset.prismDock=mode;dock.hidden=mode==='off';
+    root.dataset.prismSurface=['standard','refraction','holographic'].includes(prefs.surface)?prefs.surface:'standard';
+    root.dataset.prismDetached=String(!!prefs.detached);
+  };
+  sync();
+  for(const host of [nav,mobile].filter(Boolean)){
+    const studio=host.querySelector('.prism-studio');if(!studio)continue;
+    for(const [label,key,values] of [['Quick access dock','dock',['off','dock','island']],['Glass surface','surface',['standard','refraction','holographic']]]){
+      const row=document.createElement('label');row.textContent=label;const select=control('select',label);
+      for(const value of values){const option=document.createElement('option');option.value=value;option.textContent=value;select.append(option);}
+      select.value=values.includes(prefs[key])?prefs[key]:values[0];
+      select.addEventListener('change',()=>{prefs[key]=select.value;applyNav();sync();document.querySelectorAll('.prism-studio select').forEach(el=>{if(el.getAttribute('aria-label')===label)el.value=select.value;});});
+      row.append(select);studio.append(row);
+    }
+    if(host===nav){
+      const row=document.createElement('label');row.textContent='Floating detached style';const toggle=control('input','Floating detached style');toggle.type='checkbox';toggle.checked=!!prefs.detached;
+      toggle.onchange=()=>{prefs.detached=toggle.checked;applyNav();sync();};row.append(toggle);studio.append(row);
+    }
+  }
+  const lowPower=()=>root.classList.toggle('prism-constrained',navigator.connection?.saveData===true||(navigator.deviceMemory>0&&navigator.deviceMemory<=2));
+  navigator.connection?.addEventListener?.('change',lowPower);lowPower();
 })();
