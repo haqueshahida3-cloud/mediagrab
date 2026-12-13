@@ -65,9 +65,23 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
   const zoomReset = button('zoom-reset', 'Reset zoom · 100%', 'জুম রিসেট · 100%');
   const zoomIn = button('zoom-in', 'Zoom in +', 'বড় করুন +');
   let zoom = 1;
+  const makeSelect = (name, text, values) => {
+    const label = document.createElement('label'); label.append(document.createTextNode(text));
+    const select = document.createElement('select'); select.dataset.action = name;
+    for (const [value, text] of values) { const option = document.createElement('option'); option.value = value; option.textContent = text; select.append(option); }
+    label.append(select); toolbar.append(label); return select;
+  };
+  const fit = makeSelect('fit', tr('Video size', 'ভিডিওর আকার'), [['contain', tr('Fit', 'ফিট')], ['cover', tr('Fill', 'ভরাট')], ['none', tr('Original size', 'মূল আকার')]]);
+  const speed = makeSelect('speed', tr('Playback speed', 'চালানোর গতি'), Array.from({length:12}, (_, i) => { const n = (i+1)/4; return [String(n), n + '×']; })); speed.value = '1';
+  fit.addEventListener('change', () => { if (video) video.style.objectFit = fit.value; }, options);
+  speed.addEventListener('change', () => {
+    if (!video) return;
+    try { video.playbackRate = Number(speed.value); } catch { speed.value = String(video.playbackRate); status.textContent = tr('This browser does not support that playback speed.', 'এই গতি ব্রাউজারে সমর্থিত নয়।'); }
+  }, options);
   const inPip = () => video && (document.pictureInPictureElement === video || video.webkitPresentationMode === 'picture-in-picture');
   function updateControls() {
     const native = !!video && !inPip();
+    fit.disabled = !native; speed.disabled = !video;
     pip.disabled = !video || !(document.pictureInPictureEnabled && video.requestPictureInPicture || video.webkitSupportsPresentationMode?.('picture-in-picture'));
     pip.title = pip.disabled ? tr('PiP requires a supported native video. For embeds, use the platform player controls.', 'PiP-এর জন্য সমর্থিত native video দরকার। Embed-এর নিজস্ব controls ব্যবহার করুন।') : '';
     pip.textContent = inPip() ? tr('Exit PiP', 'PiP বন্ধ করুন') : tr('Picture-in-Picture', 'পিকচার-ইন-পিকচার');
@@ -121,6 +135,7 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
     if (!source) { if (!started && (manual || automaticEmbed)) embedPlayer(manual); return; }
     if (!video) {
       video = document.createElement('video'); video.controls = true; video.muted = true; video.defaultMuted = true;
+      video.style.objectFit = fit.value; video.playbackRate = Number(speed.value);
       video.playsInline = true; video.preload = 'metadata'; video.setAttribute('aria-label', media.title || 'Video preview');
       if (media.thumbnail) video.poster = media.thumbnail;
       const useFallback = () => {
@@ -137,6 +152,7 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
       previewTimer = setTimeout(() => { if (!gone && video && video.readyState < 2) useFallback(); }, 15000);
       video.addEventListener('pause', () => { if (!lifecyclePausing) userPaused = true; lifecyclePausing = false; }, options);
       video.addEventListener('play', () => { userPaused = false; }, options);
+      video.addEventListener('ratechange', () => { speed.value = String(video.playbackRate); }, options);
       for (const event of ['enterpictureinpicture', 'leavepictureinpicture', 'webkitpresentationmodechanged', 'loadedmetadata']) video.addEventListener(event, () => {
         updateControls();
         if (!inPip() && (!visible || document.hidden)) pause();
@@ -163,4 +179,23 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
   removalObserver.observe(document.body, { childList: true, subtree: true });
   function destroy() { gone = true; if (document.pictureInPictureElement && document.pictureInPictureElement === video) document.exitPictureInPicture?.().catch(() => {}); if (video?.webkitPresentationMode === 'picture-in-picture') { try { video.webkitSetPresentationMode('inline'); } catch {} } clearTimeout(previewTimer); removalObserver?.disconnect(); controller.abort(); observer?.disconnect(); video?.pause(); video?.removeAttribute('src'); video?.load(); frame?.remove(); }
   cleanup = destroy;
+}
+
+// The modal shell stays mounted across previous/next navigation.
+export function attachPhotoFullscreen(modal, button, status) {
+  const bn = document.documentElement.lang === 'bn';
+  const update = () => { button.textContent = document.fullscreenElement === modal ? (bn ? 'ফুলস্ক্রিন বন্ধ করুন' : 'Exit fullscreen') : (bn ? 'ফুলস্ক্রিন ছবি' : 'Fullscreen viewer'); };
+  button.disabled = !modal.requestFullscreen || document.fullscreenEnabled === false;
+  const controller = new AbortController();
+  button.addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement === modal) await document.exitFullscreen();
+      else await modal.requestFullscreen();
+      update();
+    } catch { status.textContent = bn ? 'ব্রাউজার ফুলস্ক্রিন চালু করতে পারেনি।' : 'Fullscreen is unavailable or blocked by your browser.'; }
+  }, {signal:controller.signal});
+  document.addEventListener('fullscreenchange', update, {signal:controller.signal});
+  const observer = new MutationObserver(() => { if (!button.isConnected) { controller.abort(); observer.disconnect(); } });
+  observer.observe(modal, {childList:true, subtree:true});
+  update();
 }

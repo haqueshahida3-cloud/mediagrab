@@ -13,3 +13,12 @@ def test_inline_preview_asset_and_lifecycle_wiring():
         assert 'player requested' in player
         assert 'Autoplay was blocked' in player
         assert 'navigator.connection?.saveData' in player
+
+
+def test_photo_fullscreen_wiring():
+    with TestClient(app) as client:
+        js = client.get('/static/js/app.js').text
+        assert 'attachPhotoFullscreen' in js
+        assert 'id="lbFullscreen"' in js
+        core = client.get('/static/js/core.js').text
+        assert 'document.fullscreenElement === m' in core
