@@ -1263,7 +1263,11 @@ function updateBadge() {
   const b = $('#queueBadge');
   b.textContent = localDigits(n > 99 ? '99+' : n);
   b.classList.toggle('show', n > 0);
-  $('#queueBtn').classList.toggle('pulse', active > 0);
+  const queue = $('#queueBtn');
+  queue.classList.toggle('pulse', active > 0);
+  queue.dataset.state = active ? 'active' : ready ? 'ready' : 'idle';
+  const description = ui.lang === 'bn' ? `ডাউনলোডগুলো · ${localDigits(active)}টি চলমান · ${localDigits(ready)}টি সেভের জন্য প্রস্তুত` : `Downloads · ${active} active · ${ready} ready to save`;
+  queue.setAttribute('aria-label', description); queue.title = description;
   const dq = $('#dqCount');
   dq.textContent = localDigits(state.jobs.size + state.pending.length);
   dq.classList.toggle('hidden', state.jobs.size + state.pending.length === 0);
@@ -1278,12 +1282,14 @@ function openDrawer(tab = 'queue') {
   switchDrawerTab(tab);
   $('#drawer').classList.add('open');
   $('#drawer').setAttribute('aria-hidden', 'false');
+  $('#queueBtn')?.setAttribute('aria-expanded', 'true');
   $('#backdrop').classList.add('show');
 }
 function closeDrawer() {
   endThemePreview();
   $('#drawer').classList.remove('open');
   $('#drawer').setAttribute('aria-hidden', 'true');
+  $('#queueBtn')?.setAttribute('aria-expanded', 'false');
   $('#backdrop').classList.remove('show');
 }
 const drawerOpen = () => $('#drawer').classList.contains('open');

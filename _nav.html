@@ -103,10 +103,10 @@
       <div class="menu-pop theme-pop lang-pop hidden" id="langMenu" role="listbox" aria-label="Language"></div>
     </div>
     <div class="nav-more" id="themeWrap">
-      <button id="themeBtn" class="icon-btn" type="button" aria-label="{{ 'থিম ও চেহারা' if lang == 'bn' else 'Appearance and theme' }}" aria-controls="themeMenu" aria-haspopup="true" aria-expanded="false"><i data-icon="palette" id="themeIcon"></i></button>
+      <button id="themeBtn" class="icon-btn" type="button" aria-label="{{ 'থিম ও চেহারা' if lang == 'bn' else 'Appearance and theme' }}" aria-controls="themeMenu" aria-haspopup="true" aria-expanded="false" title="{{ 'থিম ও চেহারা' if lang == 'bn' else 'Appearance and theme' }}"><i data-icon="palette" id="themeIcon"></i></button>
       <div class="menu-pop theme-pop hidden" id="themeMenu" role="group"></div>
     </div>
-    {% if key == "home" %}<button id="queueBtn" class="icon-btn queue-btn" type="button" aria-label="{{ 'ডাউনলোডগুলো' if lang == 'bn' else 'Downloads' }}" title="{{ 'ডাউনলোডগুলো' if lang == 'bn' else 'Downloads' }}"><i data-icon="download"></i><span class="badge" id="queueBadge">0</span></button>{% endif %}
+    {% if key == "home" %}<button id="queueBtn" class="icon-btn queue-btn" type="button" aria-controls="drawer" aria-expanded="false" aria-label="{{ 'ডাউনলোডগুলো' if lang == 'bn' else 'Downloads' }}" title="{{ 'ডাউনলোডগুলো' if lang == 'bn' else 'Downloads' }}"><i data-icon="download"></i><span class="badge" id="queueBadge">0</span></button>{% endif %}
   </div>
 </header>
 
