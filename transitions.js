@@ -129,3 +129,46 @@ function buildStudio(host, desktop) {
   }
 }
 buildStudio(nav,true);buildStudio(mobile,false);
+
+/* Prism 7: local navigation history, keyboard launcher and visual presets. */
+(() => {
+  if (!nav || typeof HTMLDialogElement === 'undefined') return;
+  const entries = [...nav.querySelectorAll('a[href]')].filter(a => {
+    try { const u = new URL(a.href); return u.origin === location.origin && /^https?:$/.test(u.protocol); } catch { return false; }
+  }).map(a => ({href:a.href, label:a.textContent.trim() || a.getAttribute('aria-label') || a.title || ''})).filter(a=>a.label);
+  const unique = [...new Map(entries.map(a=>[a.href,a])).values()];
+  let history = {};
+  try { history = JSON.parse(localStorage.getItem('mg.prism.history') || '{}') || {}; } catch {}
+  if (typeof history !== 'object' || Array.isArray(history)) history = {};
+  const current = unique.find(a=>new URL(a.href).pathname===location.pathname);
+  if(current){const old=history[current.href]||{};history[current.href]={count:(Number(old.count)||0)+1,at:Date.now()};}
+  try {localStorage.setItem('mg.prism.history',JSON.stringify(Object.fromEntries(Object.entries(history).sort((a,b)=>b[1].at-a[1].at).slice(0,60))));} catch {}
+  const dialog=document.createElement('dialog');dialog.className='prism-command';
+  const heading=document.createElement('h2');heading.textContent='Quick navigation';dialog.append(heading);
+  const input=control('input','Search pages');input.type='search';input.placeholder='Search pages…';dialog.append(input);
+  const results=document.createElement('div');results.className='prism-command-results';dialog.append(results);
+  const close=control('button','Close quick navigation');close.type='button';close.textContent='Close';close.onclick=()=>dialog.close();dialog.append(close);
+  document.body.append(dialog);
+  function render(){
+    const q=input.value.trim().toLowerCase();results.replaceChildren();
+    const items=unique.filter(a=>a.label.toLowerCase().includes(q)).sort((a,b)=>(history[b.href]?.count||0)-(history[a.href]?.count||0)).slice(0,20);
+    for(const item of items){const a=document.createElement('a');a.href=item.href;a.textContent=item.label;results.append(a);}
+    if(!items.length)results.textContent='No matching pages';
+  }
+  input.addEventListener('input',render);
+  input.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();results.querySelector('a')?.focus();}});
+  results.addEventListener('keydown',e=>{if(!['ArrowDown','ArrowUp'].includes(e.key))return;e.preventDefault();const next=e.key==='ArrowDown'?document.activeElement.nextElementSibling:document.activeElement.previousElementSibling;next?.focus();});
+  function open(){if(dialog.open)return;input.value='';render();dialog.showModal();input.focus();}
+  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!e.isComposing){e.preventDefault();open();}});
+  for(const host of [nav,mobile].filter(Boolean)){
+    const launch=control('button','Quick navigation');launch.type='button';launch.className='prism-launch';launch.textContent='Quick navigation · Ctrl K';launch.onclick=open;host.prepend(launch);
+    const studio=host.querySelector('.prism-studio');if(!studio)continue;
+    for(const [label,key,values] of [['Visual theme','visual',['classic','aurora','ocean','violet']],['Effects quality','quality',['low','medium','high']],['Layout','layout',['classic','floating']]]){
+      const row=document.createElement('label');row.textContent=label;const select=control('select',label);
+      for(const v of values){const option=document.createElement('option');option.value=v;option.textContent=v;select.append(option);}
+      select.value=values.includes(prefs[key])?prefs[key]:values[0];root.dataset['prism'+key[0].toUpperCase()+key.slice(1)]=select.value;
+      select.onchange=()=>{prefs[key]=select.value;root.dataset['prism'+key[0].toUpperCase()+key.slice(1)]=select.value;applyNav();};row.append(select);studio.append(row);
+    }
+  }
+  document.addEventListener('visibilitychange',()=>root.classList.toggle('prism-background',document.hidden));
+})();
