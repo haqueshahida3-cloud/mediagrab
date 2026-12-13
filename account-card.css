@@ -22,3 +22,27 @@
 @media (min-width: 720px) {
   .acc-actions { flex: 0 1 auto; margin-left: auto; }
 }
+
+/* Creator v2: profile identity is separate from the current post's engagement. */
+.acc-card.creator-card { display: grid; gap: 16px; padding: 20px; background: color-mix(in srgb, var(--bg-elev) 95%, var(--surface-2)); border-radius: 20px; margin-block: 12px; min-width: 0; }
+.creator-head { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; min-width: 0; }
+.creator-card .acc-avatar { width: 58px; height: 58px; flex-basis: 58px; border: 2px solid var(--border-strong); }
+.creator-card .acc-info { flex: 1 1 120px; }
+.creator-card .acc-name { font-size: 1.08rem; line-height: 1.6; }
+.creator-card .acc-name > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+.creator-kicker { display: block; font-size: .72rem; color: var(--text-2); line-height: 1.6; margin-bottom: 3px; }
+.creator-card .acc-sub { font-size: .9rem; }
+.creator-card .creator-profile { min-height: 44px; height: auto; padding: 10px 14px; white-space: normal; }
+.creator-metrics { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
+.creator-metrics > div { flex: 1 1 90px; display: flex; flex-direction: column-reverse; justify-content: end; gap: 6px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
+.creator-metrics dt { color: var(--text-2); font-size: .8rem; line-height: 1.6; }
+.creator-metrics dd { margin: 0; font-size: 1.3rem; line-height: 1.4; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.creator-post { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border); }
+.creator-post > b { font-size: .8rem; line-height: 1.7; color: var(--text-2); }
+.creator-caption summary { min-height: 44px; cursor: pointer; font-size: .9rem; line-height: 1.6; padding-block: 10px; }
+.creator-caption p { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); font-size: .95rem; line-height: 1.8; max-height: 260px; overflow: auto; }
+.creator-card .acc-actions { margin: 0; gap: 8px; }
+.creator-card .acc-actions .chip-btn { min-height: 44px; height: auto; padding-block: 10px; white-space: normal; }
+.creator-note { font-size: .78rem; line-height: 1.8; color: var(--text-2); }
+.creator-card :is(button,a,summary):focus-visible { outline: 3px solid var(--a2); outline-offset: 3px; }
+@media(max-width: 420px) { .acc-card.creator-card { padding: 16px; } .creator-profile { width: 100%; justify-content: center; } }
