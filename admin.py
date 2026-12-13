@@ -20,7 +20,7 @@ from .monitor import monitor
 from .ratelimit import limiter
 from .security import is_https
 from .utils import sign, verify
-from .ytdl import gallery_cache, has_cookies, info_cache
+from .ytdl import gallery_cache, has_cookies, info_cache, youtube_diagnostics
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 COOKIE = "mg_admin"
@@ -145,6 +145,7 @@ async def overview(request: Request):
                        "limits": {"info": settings.rate_limit_info, "download": settings.rate_limit_download,
                                   "tools": settings.rate_limit_tools}},
         "cookies": {p: has_cookies(p) for p in PLATFORMS},
+        "youtube": youtube_diagnostics(),
         "comments": comment_provider_status(),
         "notices": snap["notices"],
         "errors": snap["errors"][:100],

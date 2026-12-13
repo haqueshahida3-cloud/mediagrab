@@ -34,6 +34,7 @@ from .ytdl import (
     is_youtube_retryable,
     private_cookies,
     youtube_attempts,
+    canonical_youtube_url,
 )
 
 MB = 1024 * 1024
@@ -668,7 +669,7 @@ class JobManager:
                         # second extraction (the raw dict carries the resolved URLs it needs).
                         ydl.process_ie_result(cached, download=True)
                     else:
-                        target = job.url
+                        target = canonical_youtube_url(job.url) if job.platform == "youtube" else job.url
                         if job.platform == "reddit":
                             from .native_photos import resolve_reddit_url
                             target = resolve_reddit_url(target)

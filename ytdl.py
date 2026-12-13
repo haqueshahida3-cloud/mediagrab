@@ -10,6 +10,8 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator, NamedTuple
+from urllib.parse import parse_qs, urlencode, urlparse
+from importlib.metadata import PackageNotFoundError, version
 
 import yt_dlp
 from yt_dlp.extractor.instagram import InstagramIE
@@ -82,12 +84,12 @@ YT_RETRY_MARKERS = BOT_MARKERS + (
 
 _ERROR_RULES: list[tuple[tuple[str, ...], str, str]] = [
     (BOT_MARKERS, "bot_check",
-     "YouTube is temporarily asking this server to prove it's not a bot. Please try again in a minute "
-     "(server admin: add fresh YouTube cookies to fix this permanently)."),
+     "YouTube is asking this server to verify the request. "
+     "The server may need updated challenge support, fresh authorized cookies or a working network route; waiting alone may not fix it."),
     (("failed to extract any player response", "player responses are invalid", "ip is likely being blocked"),
      "yt_blocked",
-     "YouTube is refusing requests from this server right now. Please try again in a few minutes "
-     "(server admin: refresh the YouTube cookies or configure a proxy — see the admin dashboard)."),
+     "YouTube did not return a usable player response to this server. This can be caused by an outdated extractor, "
+     "missing JavaScript challenge support, expired cookies or the server network. Open the original video or retry after the server configuration is checked."),
     (("status code 10231",), "tiktok_region",
      "TikTok did not make this post available to the server (10231). A public link can still be region-restricted. Check that the post is available in the server region."),
     (("no supported javascript runtime", "javascript challenge", "signature extraction failed", "nsig extraction failed", "unable to extract signature"), "yt_runtime",
@@ -229,6 +231,41 @@ def private_cookies(platform: str, workdir: Path | None = None, enabled: bool = 
     finally:
         if tmp:
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+def canonical_youtube_url(url: str, playlist: bool = False) -> str:
+    """Remove share redirects/tracking only for recognized YouTube video URLs."""
+    try:
+        parsed = urlparse(url)
+        if parsed.scheme not in ('http', 'https') or parsed.username or parsed.password:
+            return url
+        host = (parsed.hostname or '').lower()
+        query = parse_qs(parsed.query)
+        video_id = None
+        if host in ('youtu.be', 'www.youtu.be'):
+            video_id = parsed.path.strip('/')
+        elif host in ('youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com'):
+            if parsed.path == '/watch': video_id = query.get('v', [''])[0]
+            else:
+                match = re.fullmatch(r'/(?:shorts|embed|live)/([\w-]{11})/?', parsed.path)
+                if match: video_id = match[1]
+        if not video_id or not re.fullmatch(r'[A-Za-z0-9_-]{11}', video_id):
+            return url
+        params = {'v': video_id}
+        if playlist and query.get('list'): params['list'] = query['list'][0]
+        return 'https://www.youtube.com/watch?' + urlencode(params)
+    except ValueError:
+        return url
+
+
+def youtube_diagnostics() -> dict:
+    try: ejs = version('yt-dlp-ejs')
+    except PackageNotFoundError: ejs = None
+    runtimes = [rt for rt in settings.js_runtimes if shutil.which(rt)]
+    return {'extractor_version': yt_dlp.version.__version__, 'challenge_package_version': ejs,
+            'available_runtimes': runtimes, 'challenge_dependencies_present': bool(ejs and runtimes),
+            'cookies_present': has_cookies('youtube'), 'proxy_configured': bool(settings.proxy),
+            'note': 'Presence checks only; these do not prove runtime compatibility, cookie validity or YouTube access.'}
 
 
 def base_opts(platform: str, logger: CollectLogger, youtube_clients: list[str] | None = None) -> dict:
@@ -442,13 +479,8 @@ def extract_info(url: str, playlist: bool = False) -> dict:
 
 def _extract_info(url: str, playlist: bool = False) -> dict:
     platform = detect_platform(url)
-    if platform == "youtube" and not playlist:
-        from urllib.parse import urlparse, parse_qs
-        parsed = urlparse(url)
-        host = (parsed.hostname or "").lower()
-        video_id = parsed.path.strip("/") if host == "youtu.be" else (parse_qs(parsed.query).get("v") or [""])[0] if host in {"youtube.com", "www.youtube.com", "m.youtube.com"} and parsed.path == "/watch" else ""
-        if re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
-            url = "https://www.youtube.com/watch?v=" + video_id
+    if platform == "youtube":
+        url = canonical_youtube_url(url, playlist)
     use_ig = platform == "instagram" and MGInstagramIE.suitable(url)
     last_error, details = "", []
     network_retry_done = extra_done = False
@@ -463,6 +495,8 @@ def _extract_info(url: str, playlist: bool = False) -> dict:
         with private_cookies(platform, enabled=att.cookies) as cookiefile:
             opts = base_opts(platform, logger, att.clients)
             opts.update({
+                "retries": 1,
+                "extractor_retries": 1,
                 "skip_download": True,
                 "noplaylist": not playlist,
                 "extract_flat": "in_playlist",
@@ -487,10 +521,12 @@ def _extract_info(url: str, playlist: bool = False) -> dict:
             except Exception as e:  # extractor crash
                 last_error, details = f"{type(e).__name__}: {e}", logger.details()
         _note_cookie_health(platform, logger)
-        if info and platform == "youtube" and info.get("_type") != "playlist" and not any(f.get("url") and (f.get("vcodec") not in (None, "none") or f.get("acodec") not in (None, "none")) for f in (info.get("formats") or [])):
-            last_error = "No video formats found"
-            details = logger.details()
-            info = None
+        if platform == 'youtube' and info and info.get('_type') not in ('playlist', 'multi_video'):
+            playable = [f for f in info.get('formats', []) if f.get('url') and f.get('ext') != 'mhtml' and f.get('format_note') != 'storyboard']
+            if not playable and not info.get('url'):
+                info = None
+                last_error = 'No video formats found; failed to extract any player response'
+                details = logger.details()
         if info:
             info["_mg_platform"] = platform
             info["_mg_clients"] = att.clients
