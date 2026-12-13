@@ -7,6 +7,7 @@ import {
   accentKey, setAccent, bgPref, setBg, setBgImage, motionReduced, setMotion, saveUrl, PLATFORM_META,
   themeCardsHTML, accentPickerHTML, bgCardsHTML, liveStripHTML, bindAccentCustom, bindThemePreview, paintBgPreviews, endThemePreview,
 } from './core.js';
+import { creatorCard } from './creator-card.js';
 import { qualityLabel } from './quality-label.js';
 import { springTo, resetSpring, progressReadout } from './liquid.js';
 
@@ -427,9 +428,9 @@ function renderVideo(d, keepTab = false) {
   const first = d.video[0];
   const portrait = first && first.width && first.height && first.height > first.width;
   const stats = [
-    d.view_count != null && stat('eye', t('meta.views', { n: fmtCompact(d.view_count) })),
-    d.like_count != null && stat('heart', fmtCompact(d.like_count)),
-    d.comment_count != null && stat('message', fmtCompact(d.comment_count)),
+    !d.account && d.view_count != null && stat('eye', t('meta.views', { n: fmtCompact(d.view_count) })),
+    !d.account && d.like_count != null && stat('heart', fmtCompact(d.like_count)),
+    !d.account && d.comment_count != null && stat('message', fmtCompact(d.comment_count)),
     d.upload_date && stat('calendar', fmtDate(d.upload_date)),
   ].filter(Boolean).join('');
   const tabs = [
@@ -454,7 +455,7 @@ function renderVideo(d, keepTab = false) {
       <div class="rc-meta">
         <div class="rc-kickers">${mtBadge(d.media_type || 'video')}${d.max_badge && d.video.length ? `<span class="q-badge q-${esc(d.max_badge)}">${esc(d.max_badge)}</span>` : ''}</div>
         <h2 class="rc-title">${esc(d.title)}</h2>
-        ${d.account ? accountHtml(d.account) : d.uploader ? `<div class="rc-uploader"><span class="avatar">${esc(initial(d.uploader))}</span><span>${esc(d.uploader)}</span>${d.verified ? `<span class="verified" title="Verified">${icon('verified')}</span>` : ''}</div>` : ''}
+        ${d.account ? accountHtml(d.account, d) : d.uploader ? `<div class="rc-uploader"><span class="avatar">${esc(initial(d.uploader))}</span><span>${esc(d.uploader)}</span>${d.verified ? `<span class="verified" title="Verified">${icon('verified')}</span>` : ''}</div>` : ''}
         ${stats ? `<div class="rc-stats">${stats}</div>` : ''}
         ${d.description ? `<p class="rc-desc" id="rcDesc" title="${esc(t('rc.more'))}">${esc(d.description)}</p>` : ''}
         ${d.is_live ? `<div class="notice">${icon('alert')}<div>${esc(t('rc.live'))}</div></div>` : ''}
@@ -831,30 +832,15 @@ const captionBtn = (d) => { const c = captionOf(d); return c ? `<button class="c
 /* ------------------------------------------------------------------ account (author) of the post */
 const compactNum = (n) => (ui.lang === 'bn' ? fmtNum(n) : new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n));
 
-function accountHtml(a) {
-  if (!a || !(a.name || a.handle)) return '';
-  const handle = a.handle ? `@${a.handle}` : '';
-  const fol = a.followers != null ? t(a.kind === 'subscribers' ? 'acc.subscribers' : 'acc.followers', { n: compactNum(a.followers) }) : '';
-  const sub = [handle, fol].filter(Boolean).map(esc).join(' · ');
-  return `<div class="acc-card" role="group" aria-label="${esc(t('acc.title'))}">
-    <span class="acc-avatar" aria-hidden="true"><b>${esc(initial(a.name || a.handle))}</b>${a.avatar ? `<img class="acc-img" src="${esc(a.avatar)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</span>
-    <div class="acc-info">
-      <div class="acc-name"><span>${esc(a.name || handle)}</span>${a.verified ? `<span class="verified" title="${esc(t('acc.verified'))}">${icon('verified')}</span>` : ''}</div>
-      ${sub ? `<div class="acc-sub">${sub}</div>` : ''}
-    </div>
-    <div class="acc-actions">
-      ${a.url ? `<a class="chip-btn" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${icon('external')}${esc(t('acc.open'))}</a>` : ''}
-      ${a.handle ? `<button class="chip-btn" type="button" data-copy="@${esc(a.handle)}">${icon('copy')}${esc(t('acc.copyHandle'))}</button>` : ''}
-      ${a.url ? `<button class="chip-btn" type="button" data-copy="${esc(a.url)}">${icon('link')}${esc(t('acc.copyLink'))}</button>` : ''}
-    </div>
-  </div>`;
+function accountHtml(a, media = {}) {
+  return creatorCard(a, media, { esc, t, icon, compactNum });
 }
 // a broken avatar image simply disappears and the initial letter underneath stays
 document.addEventListener('error', (e) => { if (e.target?.classList?.contains('acc-img')) e.target.remove(); }, true);
 (() => { // styles for the account card load on demand (no change to the page template needed)
   if (document.getElementById('accountCss')) return;
   const l = document.createElement('link');
-  l.id = 'accountCss'; l.rel = 'stylesheet'; l.href = '/static/css/account-card.css';
+  l.id = 'accountCss'; l.rel = 'stylesheet'; l.href = '/static/css/account-card.css?v=creator1';
   document.head.appendChild(l);
 })();
 
@@ -877,7 +863,7 @@ function renderGallery(d, keep = false) {
         <div class="rc-kickers">${mtBadge(d.media_type)}<span class="pl-kicker pf-${esc(d.platform)}">${brandIcon(d.platform)}${esc(pname(d.platform))}</span></div>
         <h2>${esc(d.title)}</h2>
         <div class="g-sub">${sub}</div>
-        ${d.account ? accountHtml(d.account) : ''}
+        ${d.account ? accountHtml(d.account, d) : ''}
         ${captionOf(d) ? `<div class="rc-links" style="margin-top:10px">${captionBtn(d)}</div>` : ''}
       </div>
     </div>

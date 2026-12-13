@@ -76,7 +76,7 @@ def _int(value: object) -> int | None:
 
 
 def make(platform: str, *, name: object = None, handle: object = None, url: object = None, avatar: object = None,
-         verified: object = False, followers: object = None, kind: str = "followers") -> dict | None:
+         verified: object = False, followers: object = None, following: object = None, kind: str = "followers") -> dict | None:
     """Normalise raw values into one account record (None when there is nothing useful to show)."""
     h = _clean(handle, 61).lstrip("@")
     h = h if _HANDLE.match(h) else ""
@@ -91,7 +91,7 @@ def make(platform: str, *, name: object = None, handle: object = None, url: obje
         link = PROFILE_URL[platform].format(h=quote(h, safe="@._-"))
     img = str(avatar).strip() if avatar and _https_host(avatar) else None
     return {"platform": platform, "name": nm or h, "handle": h or None, "url": link, "avatar": img,
-            "verified": bool(verified), "followers": _int(followers), "kind": "subscribers" if kind == "subscribers" else "followers"}
+            "verified": bool(verified), "followers": _int(followers), "following": _int(following), "kind": "subscribers" if kind == "subscribers" else "followers"}
 
 
 def public(acc: dict | None) -> dict | None:
@@ -126,5 +126,6 @@ def from_ytdlp(info: dict, platform: str) -> dict | None:
         url = f"https://www.facebook.com/{uid}"
     followers = info.get("channel_follower_count") if info.get("channel_follower_count") is not None else info.get("uploader_follower_count")
     return make(platform, name=name or None, handle=handle, url=url,
+                avatar=info.get("uploader_avatar") or info.get("channel_thumbnail"),
                 verified=info.get("channel_is_verified") or info.get("uploader_verified"),
-                followers=followers, kind="subscribers" if platform == "youtube" else "followers")
+                followers=followers, following=info.get("uploader_following_count"), kind="subscribers" if platform == "youtube" else "followers")

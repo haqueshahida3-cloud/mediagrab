@@ -1,6 +1,8 @@
 // v2 UI strings (merged into STRINGS by core.js). English & Bangla.
 export const EXTRA = {
   en: {
+    'creator.title': 'Post creator', 'creator.followers': 'Followers', 'creator.subscribers': 'Subscribers', 'creator.following': 'Following', 'creator.likes': 'Likes', 'creator.comments': 'Comments', 'creator.views': 'Views', 'creator.thisPost': 'This post · not account-wide totals', 'creator.caption': 'Post caption & hashtags', 'creator.sourceNote': 'Only available source-provided details are shown. Counts may be incomplete or change.',
+
     'nav.searchShort': 'Search pages & tools',
     'qs.title': 'Choose your video quality', 'qs.onlyReal': 'Only source-provided formats. Tap a quality to highlight matching downloads.', 'qs.other': 'Other', 'qs.all': 'All formats',
 
@@ -147,6 +149,8 @@ export const EXTRA = {
     'qc.guideT': 'Download Guide', 'qc.guideD': 'Learn how to download step by step', 'qc.guideBtn': 'View Guide',
   },
   bn: {
+    'creator.title': 'পোস্টের নির্মাতা', 'creator.followers': 'ফলোয়ার', 'creator.subscribers': 'সাবস্ক্রাইবার', 'creator.following': 'ফলো করছেন', 'creator.likes': 'লাইক', 'creator.comments': 'কমেন্ট', 'creator.views': 'ভিউ', 'creator.thisPost': 'এই পোস্টের তথ্য · অ্যাকাউন্টের মোট নয়', 'creator.caption': 'পোস্টের ক্যাপশন ও হ্যাশট্যাগ', 'creator.sourceNote': 'শুধু উৎস থেকে পাওয়া তথ্য দেখানো হয়। সংখ্যা অসম্পূর্ণ হতে পারে বা বদলাতে পারে।',
+
     'nav.searchShort': 'পেজ ও টুল খুঁজুন',
     'qs.title': 'ভিডিওর কোয়ালিটি বেছে নিন', 'qs.onlyReal': 'শুধু উৎসে থাকা ফরম্যাট। কোয়ালিটিতে চাপলে মিলে যাওয়া ডাউনলোডগুলো হাইলাইট হবে।', 'qs.other': 'অন্যান্য', 'qs.all': 'সব ফরম্যাট',
 
