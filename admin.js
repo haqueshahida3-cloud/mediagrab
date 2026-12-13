@@ -2,7 +2,7 @@
 import { $, $$, esc, api, toast, icon, initChrome, fmtBytes, fmtSpeed, fmtDur, timeAgo, hydrateIcons } from './core.js';
 
 const H = { 'X-Requested-With': 'MediaGrab' };
-let timer = null, auto = true;
+let timer = null, auto = true, probeBusy = false, probeResult = '';
 
 const pill = (ok, yes = 'OK', no = 'Missing', warn = false) => `<span class="pill ${ok ? 'ok' : warn ? 'warn' : 'bad'}">${esc(ok ? yes : no)}</span>`;
 const pct = (used, total) => (total ? Math.round((used / total) * 100) : 0);
@@ -77,6 +77,13 @@ function render(d) {
         <div class="panel"><h3>${icon('server')}Versions</h3><dl class="kv">
           <dt>yt-dlp</dt><dd>${esc(d.versions.yt_dlp)}</dd><dt>gallery-dl</dt><dd>${esc(d.versions.gallery_dl || '—')}</dd>
           <dt>FFmpeg</dt><dd>${esc(d.versions.ffmpeg || '—')}</dd><dt>Deno</dt><dd>${esc(d.versions.deno || '—')}</dd></dl></div>
+        <div class="panel"><h3>${icon('film')}YouTube server check</h3>
+          <dl class="kv"><dt>Challenge package</dt><dd>${esc(d.youtube?.challenge_package_version || 'Missing')}</dd><dt>Runtime found</dt><dd>${esc((d.youtube?.available_runtimes || []).join(', ') || 'None')}</dd><dt>Proxy configured</dt><dd>${d.youtube?.proxy_configured ? 'Yes (not connectivity-tested)' : 'No'}</dd></dl>
+          <p class="muted">Test metadata from this server, not your browser. Presence checks do not prove runtime compatibility or cookie validity. No file download is tested.</p>
+          <form id="ytProbeForm"><label class="field">YouTube video ID (11 characters)<input class="input" id="ytProbeId" value="cFnLRjJ-mlI" pattern="[A-Za-z0-9_-]{11}" maxlength="11" required></label><button type="submit" class="chip-btn" id="ytProbeBtn">Run server check</button></form>
+          <pre id="ytProbeResult" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(probeResult)}</pre>
+          <p class="muted">One check per minute. If this deployment still fails, inspect the authenticated error log and the runtime, cookie and authorized egress configuration. Never paste cookies or proxy credentials here.</p>
+        </div>
         <div class="panel"><h3>${icon('grid')}Platforms</h3>${plats.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Platform</th><th>Info ✓/✕</th><th>Video ✓/✕</th><th>Photos ✓/✕</th></tr></thead><tbody>
           ${plats.map(([p, c]) => `<tr><td>${esc(p)}</td><td>${esc(c['info.ok'] || 0)} / ${esc(c['info.fail'] || 0)}</td><td>${esc(c['download.ok'] || 0)} / ${esc(c['download.fail'] || 0)}</td><td>${esc(c['gallery.ok'] || 0)} / ${esc(c['gallery.fail'] || 0)}</td></tr>`).join('')}
           </tbody></table></div>` : '<p class="muted">No requests yet.</p>'}</div>
@@ -99,6 +106,17 @@ function render(d) {
       </div>
     </div>`;
   hydrateIcons($('#adminApp'));
+  $('#ytProbeForm').onsubmit = async e => {
+    e.preventDefault(); if (probeBusy) return;
+    probeBusy = true; clearInterval(timer);
+    const button = $('#ytProbeBtn'), output = $('#ytProbeResult');
+    button.disabled = true; output.textContent = 'Checking this server…';
+    try {
+      const result = await api('/api/admin/youtube/probe', {method:'POST',headers:H,body:{video_id:$('#ytProbeId').value.trim()}});
+      probeResult = JSON.stringify(result, null, 2);
+    } catch (err) { probeResult = err.message; }
+    finally { probeBusy = false; button.disabled = false; output.textContent = probeResult; schedule(); }
+  };
   $('#refBtn').onclick = load;
   $('#autoRef').onchange = (e) => { auto = e.target.checked; schedule(); };
   $('#logout').onclick = async () => { await api('/api/admin/logout', { method: 'POST', headers: H }).catch(() => {}); renderLogin(); };
@@ -113,6 +131,7 @@ function render(d) {
 function schedule() { clearInterval(timer); if (auto) timer = setInterval(() => { if (!document.hidden) load(true); }, 5000); }
 
 async function load(quiet = false) {
+  if (probeBusy) return;
   try {
     const d = await api('/api/admin/overview');
     render(d);

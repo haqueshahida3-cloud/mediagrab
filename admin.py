@@ -20,7 +20,8 @@ from .monitor import monitor
 from .ratelimit import limiter
 from .security import is_https
 from .utils import sign, verify
-from .ytdl import gallery_cache, has_cookies, info_cache, youtube_diagnostics
+from .ytdl import gallery_cache, has_cookies, info_cache, youtube_diagnostics, extract_info, MediaError, max_video_height
+from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 COOKIE = "mg_admin"
@@ -181,3 +182,28 @@ async def clear_cache(request: Request):
         with cache._lock:  # noqa: SLF001
             cache._data.clear()  # noqa: SLF001
     return {"ok": True}
+
+
+class YouTubeProbeBody(BaseModel):
+    video_id: str = Field(..., pattern=r"^[A-Za-z0-9_-]{11}$")
+
+
+@router.post("/youtube/probe")
+async def youtube_probe(body: YouTubeProbeBody, request: Request):
+    """Admin-only metadata probe on this deployment; never fetch an arbitrary URL or download a file."""
+    require_admin(request)
+    limiter.enforce('admin-youtube-probe:global', 1, 60)
+    diagnostics = youtube_diagnostics()
+    if not diagnostics['challenge_dependencies_present']:
+        return {"ok": False, "code": "yt_runtime", "stage": "preflight", "diagnostics": diagnostics,
+                "message": "Install the yt-dlp default extra (challenge package) and a supported Deno/Node runtime, then rebuild/restart this deployment."}
+    try:
+        info = await run_in_threadpool(extract_info, 'https://www.youtube.com/watch?v=' + body.video_id)
+    except MediaError as exc:
+        return {"ok": False, "code": exc.code, "stage": "extraction", "message": exc.message,
+                "diagnostics": diagnostics}
+    formats = [f for f in info.get('formats', []) if f.get('url') and f.get('ext') != 'mhtml']
+    return {"ok": bool(formats), "code": "ok" if formats else "no_formats", "stage": "extraction",
+            "format_count": len(formats), "max_video_height": max_video_height(info),
+            "diagnostics": diagnostics,
+            "message": "Metadata probe only. A successful result does not verify downloading the media bytes."}
