@@ -35,6 +35,7 @@ from .media import AUDIO_PRESETS, build_any, nice_title
 from .monitor import monitor
 from .ratelimit import limiter
 from .security import security_middleware
+from .safe_fetch import fetch_image, ImageUnavailable
 from .tools import CONVERT_TARGETS, delete_upload, get_upload, probe_upload, save_upload
 from .utils import (
     PLATFORM_HOSTS,
@@ -43,7 +44,6 @@ from .utils import (
     InvalidURL,
     content_disposition,
     detect_platform,
-    is_public_http_url,
     normalize_title,
     parse_timestamp,
     sign,
@@ -52,16 +52,10 @@ from .utils import (
 )
 from .ytdl import MediaError, gallery_cache, has_cookies, info_cache
 
-BROWSER_UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/141.0.0.0 Safari/537.36"
-)
 THUMB_REFERERS = {"cdninstagram.com": "https://www.instagram.com/", "fbcdn.net": "https://www.facebook.com/",
                   "tiktokcdn.com": "https://www.tiktok.com/", "tiktokcdn-us.com": "https://www.tiktok.com/",
                   "twimg.com": "https://x.com/"}
 PREVIEW_WIDTHS = {240, 360, 480, 720, 1080}
-
-http_client: httpx.AsyncClient | None = None
 
 
 async def _janitor() -> None:
@@ -76,14 +70,6 @@ async def _janitor() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    global http_client
-    http_client = httpx.AsyncClient(
-        timeout=httpx.Timeout(20.0, connect=10.0),
-        follow_redirects=True,
-        headers={"User-Agent": BROWSER_UA},
-        proxy=settings.proxy or None,
-        limits=httpx.Limits(max_connections=40, max_keepalive_connections=10),
-    )
     await run_in_threadpool(manager.cleanup)
     task = asyncio.create_task(_janitor())
     keep_awake = asyncio.create_task(keep_awake_loop())
@@ -92,7 +78,6 @@ async def lifespan(_: FastAPI):
     finally:
         task.cancel()
         keep_awake.cancel()
-        await http_client.aclose()
         manager.shutdown()
 
 
@@ -756,24 +741,20 @@ async def thumbnail_proxy(u: str = Query(..., max_length=4096), s: str = Query(.
     """Signed same-origin image proxy (previews are resized when `w` is given)."""
     if not verify(u, s):
         raise HTTPException(403, "Invalid signature")
-    if not await run_in_threadpool(is_public_http_url, u):
-        raise HTTPException(403, "Address not allowed")
-    assert http_client is not None
     host = (urlparse(u).hostname or "").lower()
-    referer = next((ref for dom, ref in THUMB_REFERERS.items() if host.endswith(dom)), None)
+    referer = next((ref for dom, ref in THUMB_REFERERS.items() if host == dom or host.endswith('.' + dom)), None)
     try:
-        r = await http_client.get(u, headers={"Referer": referer} if referer else None)
-    except httpx.HTTPError:
-        raise HTTPException(502, "Could not fetch image") from None
-    ctype = (r.headers.get("content-type") or "image/jpeg").split(";")[0].strip()
-    if r.status_code != 200 or not ctype.startswith("image/") or len(r.content) > 25 * 1024 * 1024:
-        raise HTTPException(502, "Image unavailable")
-    content = r.content
+        content, ctype = await fetch_image(u, referer=referer)
+    except InvalidURL:
+        raise HTTPException(403, "Image address is not allowed") from None
+    except (httpx.HTTPError, ImageUnavailable, TimeoutError):
+        raise HTTPException(502, "Image preview unavailable. You can still try the original post.") from None
     if w in PREVIEW_WIDTHS and not dl:
         resized = await run_in_threadpool(_resize, content, w)
         if resized:
             content, ctype = resized
-    headers = {"Cache-Control": "public, max-age=86400"}
+    headers = {"Cache-Control": "public, max-age=86400", "Content-Security-Policy": "default-src 'none'; sandbox",
+               "X-Content-Type-Options": "nosniff"}
     if dl:
         ext = {"image/jpeg": ".jpg", "image/webp": ".webp", "image/png": ".png", "image/gif": ".gif",
                "image/avif": ".avif", "image/heic": ".heic"}.get(ctype, mimetypes.guess_extension(ctype) or ".jpg")

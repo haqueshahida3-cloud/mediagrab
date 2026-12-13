@@ -21,6 +21,16 @@ export { STRINGS, icon, brandIcon, hydrateIcons, PLATFORM_META, LANG_LIST, CORE_
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Escaping HTML is not URL validation: reject executable schemes and browser-normalized backslashes.
+export function safeMediaUrl(value) {
+  if (typeof value !== 'string' || !value || /[\\\x00-\x20\x7f]/.test(value)) return '';
+  if (value.startsWith('/') && !value.startsWith('//')) return value;
+  try {
+    const u = new URL(value);
+    return ['https:', 'http:'].includes(u.protocol) && !u.username && !u.password ? u.href : '';
+  } catch { return ''; }
+}
+
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const truncate = (s, n) => (String(s || '').length > n ? String(s).slice(0, n - 1) + '…' : String(s || ''));
 
@@ -752,7 +762,14 @@ function setupPWA() {
 export function initChrome({ spa = false, onKey } = {}) {
   ui.spa = spa;
   // broken remote thumbnails just disappear (CSP forbids inline onerror handlers)
-  document.addEventListener('error', (e) => { if (e.target?.tagName === 'IMG' && e.target.hasAttribute('data-fallback')) e.target.remove(); }, true);
+  document.addEventListener('error', (e) => { if (e.target?.tagName === 'IMG' && e.target.hasAttribute('data-fallback')) {
+    const image = e.target;
+    if (image.closest('#result .g-media, #result .rc-thumb, #result .ti')) {
+      const fallback = document.createElement('span'); fallback.className = 'media-preview-fallback';
+      fallback.textContent = ui.lang === 'bn' ? 'ছবির প্রিভিউ পাওয়া যায়নি। মূল পোস্ট বা ডাউনলোড চেষ্টা করুন।' : 'Image preview unavailable. Try the original post or download.';
+      image.replaceWith(fallback);
+    } else image.remove();
+  } }, true);
   hydrateIcons();
   bindThemeMenu();
   renderThemeMenu();

@@ -10,6 +10,7 @@ import shutil
 import sys
 
 MANIFEST = {
+ "safe_fetch.py": "app/safe_fetch.py",
  "inline-preview.js": "static/js/inline-preview.js",
  "creator-card.js": "static/js/creator-card.js",
  "docs-polish.css": "static/css/docs-polish.css",

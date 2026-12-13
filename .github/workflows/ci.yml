@@ -118,3 +118,4 @@ jobs:
           npm test --prefix tests/appearance
           node tests/appearance/docs.mjs
           node tests/appearance/inline-preview.mjs
+          node tests/appearance/url-safety.mjs

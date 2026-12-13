@@ -66,3 +66,8 @@
 #result .ip-stage.ip-zoomed:active { cursor: grabbing; }
 #result .ip-stage:focus-visible { outline: 2px solid var(--a2); outline-offset: -3px; }
 #result .ip-toolbar button[aria-pressed="true"] { border-color: var(--a2); }
+
+/* Clear, quiet fallback text instead of a collapsed or broken media tile. */
+#result .media-preview-fallback { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 120px; height: 100%; padding: 20px; text-align: center; line-height: 1.7; font-size: .85rem; color: var(--text-2); background: var(--bg-elev); }
+#result :is(.chip-btn,.ip-toolbar button,.ip-toolbar select):focus-visible { outline: 2px solid var(--a2); outline-offset: 3px; }
+#result .ip-toolbar :is(button,select):disabled { cursor: not-allowed; }

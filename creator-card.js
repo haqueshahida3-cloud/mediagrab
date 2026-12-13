@@ -2,7 +2,7 @@
 export function creatorCard(account, media, { esc, t, icon, compactNum }) {
   if (!account || !(account.name || account.handle)) return '';
   const safe = value => {
-    if (!value) return '';
+    if (typeof value !== 'string' || !value || /[\\\x00-\x20\x7f]/.test(value)) return '';
     if (String(value).startsWith('/') && !String(value).startsWith('//')) return String(value);
     try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password ? url.href : ''; } catch { return ''; }
   };
