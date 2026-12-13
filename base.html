@@ -57,7 +57,7 @@
   <link rel="stylesheet" href="/static/css/menu-guide.css?v={{ version }}-menuguide1">
   {% if key == "home" %}<link rel="stylesheet" href="/static/css/workspace-design.css?v={{ version }}-menuguide1">{% endif %}
   <link rel="stylesheet" href="/static/css/studio-polish.css?v={{ version }}-studio1">
-  {% if key == "community-guidelines" %}<link rel="stylesheet" href="/static/css/community-guidelines.css?v={{ version }}-community1">{% endif %}
+  {% if key in ["community-guidelines", "intellectual-property"] %}<link rel="stylesheet" href="/static/css/community-guidelines.css?v={{ version }}-community1">{% endif %}
   {% block head %}{% endblock %}
   <style>
     html[data-theme] body .side-nav, html[data-theme] body .mm-sheet {
@@ -86,7 +86,7 @@
   <div class="bg-fx" aria-hidden="true"><div class="bg-image" id="bgImage"></div><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><div class="grid-overlay"></div><canvas id="bgParticles"></canvas></div>
   {% include "_nav.html" %}
   <main id="main">
-    {% if key in ['community-guidelines', 'about', 'contact', 'api-docs', 'faq', 'feedback', 'privacy', 'terms', 'transparency', 'dmca', 'how-to-use'] %}{% include "_information_nav.html" %}{% endif %}
+    {% if key in ['intellectual-property', 'community-guidelines', 'about', 'contact', 'api-docs', 'faq', 'feedback', 'privacy', 'terms', 'transparency', 'dmca', 'how-to-use'] %}{% include "_information_nav.html" %}{% endif %}
     {% block main %}{% endblock %}</main>
   {# Video tutorials — content from content/tutorials.json; sits above the footer on every page #}
   {% include "_tutorials.html" %}
