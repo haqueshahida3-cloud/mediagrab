@@ -95,10 +95,10 @@ class Settings:
         self.trust_proxy: bool = _env_bool("TRUST_PROXY", True)
 
         # YouTube: clients tried first, then fallbacks (";" separates attempts)
-        self.youtube_clients: list[str] = _env_list("YOUTUBE_CLIENTS", "default,web_embedded")
+        self.youtube_clients: list[str] = _env_list("YOUTUBE_CLIENTS", "default")
         self.youtube_fallback_clients: list[list[str]] = [
             [c.strip() for c in group.split(",") if c.strip()]
-            for group in os.getenv("YOUTUBE_FALLBACK_CLIENTS", "web_embedded,tv;mweb").split(";")
+            for group in os.getenv("YOUTUBE_FALLBACK_CLIENTS", "web_safari;web_embedded;tv;mweb").split(";")
             if group.strip()
         ]
 

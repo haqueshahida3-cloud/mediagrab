@@ -103,7 +103,7 @@ export const EXTRA = {
     'h.expired': 'expired', 'h.recentEmpty': 'Finished downloads appear here.', 'h.clearRecent': 'Clear downloads list',
     // tips for new error codes
     'tip.quality_unavailable': 'Pick one of the listed qualities — they are exactly what the source offers right now.',
-    'tip.yt_blocked': 'This is on YouTube\'s side. Waiting a few minutes usually helps.',
+    'tip.yt_blocked': 'Retry once, or open the original video. Repeated failures need a server configuration check; waiting is not guaranteed to help.',
     'tip.ffmpeg_failed': 'Try another quality or format (MP4 with H.264 is the most compatible).',
     'tip.incomplete': 'The connection dropped. Retry — partial data is reused where possible.',
     'tip.disk_full': 'The server is busy. Please try again in a few minutes.',
@@ -249,7 +249,7 @@ export const EXTRA = {
     'h.recent': 'সম্প্রতি ডাউনলোড করা', 'h.links': 'সম্প্রতি খোলা লিংক', 'h.again': 'আবার ডাউনলোড', 'h.saveAgain': 'আবার সেভ',
     'h.expired': 'মেয়াদ শেষ', 'h.recentEmpty': 'শেষ হওয়া ডাউনলোড এখানে দেখাবে।', 'h.clearRecent': 'ডাউনলোড তালিকা মুছুন',
     'tip.quality_unavailable': 'তালিকার যেকোনো কোয়ালিটি বেছে নিন — সোর্স এই মুহূর্তে ঠিক সেগুলোই দিচ্ছে।',
-    'tip.yt_blocked': 'সমস্যাটি YouTube-এর দিকে। কয়েক মিনিট অপেক্ষা করলে সাধারণত ঠিক হয়।',
+    'tip.yt_blocked': 'একবার আবার চেষ্টা করুন বা মূল ভিডিও খুলুন। বারবার ব্যর্থ হলে সার্ভারের কনফিগারেশন পরীক্ষা দরকার; শুধু অপেক্ষা করলে সমাধান নাও হতে পারে।',
     'tip.ffmpeg_failed': 'অন্য কোয়ালিটি বা ফরম্যাট চেষ্টা করুন (H.264 সহ MP4 সবচেয়ে বেশি ডিভাইসে চলে)।',
     'tip.incomplete': 'সংযোগ বিচ্ছিন্ন হয়েছিল। আবার চেষ্টা করুন — সম্ভব হলে আগের অংশ ব্যবহার হবে।',
     'tip.disk_full': 'সার্ভার এখন ব্যস্ত। কয়েক মিনিট পর আবার চেষ্টা করুন।',
