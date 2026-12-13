@@ -1,0 +1,15 @@
+{# One shared, keyboard-accessible disclosure in desktop and mobile navigation. #}
+<details class="workspace-menu">
+  <summary><i data-icon="layers" aria-hidden="true"></i><span data-i18n="workspace.title">{{ 'লিংক থেকে আপনার সংগ্রহে।' if lang == 'bn' else 'From link to library.' }}</span><span class="workspace-menu-chevron" aria-hidden="true">⌄</span></summary>
+        <aside class="workspace-guide menu-workspace-card" aria-labelledby="{{ workspace_guide_id }}">
+          <div class="workspace-guide-top"><span class="workspace-monogram" aria-hidden="true"><i data-icon="layers"></i></span><span class="workspace-eyebrow" data-i18n="workspace.eyebrow">YOUR MEDIA, YOUR WAY</span></div>
+          <h2 id="{{ workspace_guide_id }}" data-i18n="workspace.title">From link to library.</h2>
+          <p class="workspace-intro" data-i18n="workspace.intro">A simple workspace for the media you have permission to save.</p>
+          <ol class="workspace-steps">
+            <li><span class="workspace-step-number" aria-hidden="true">01</span><div><b data-i18n="workspace.step1">Bring a link</b><p data-i18n="workspace.step1sub">Copy a public post or video URL.</p></div></li>
+            <li><span class="workspace-step-number" aria-hidden="true">02</span><div><b data-i18n="workspace.step2">Make it yours</b><p data-i18n="workspace.step2sub">Choose an available format and quality.</p></div></li>
+            <li><span class="workspace-step-number" aria-hidden="true">03</span><div><b data-i18n="workspace.step3">Save when ready</b><p data-i18n="workspace.step3sub">Follow progress, then save to your device.</p></div></li>
+          </ol>
+          <a class="workspace-guide-link" href="/how-to-use"><span data-i18n="workspace.guide">Read the quick guide</span><i data-icon="arrow-right"></i></a>
+        </aside>
+</details>
