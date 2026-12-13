@@ -412,14 +412,23 @@ function attachResultPlayer(thumb, d) {
   if (!source) { fallback(); return; }
   const player = document.createElement('video');
   player.controls = true;
+  player.autoplay = true;
+  player.preload = 'auto';
   player.playsInline = true;
+  player.defaultMuted = true;
   player.muted = true;
+  player.setAttribute('playsinline', '');
+  player.setAttribute('muted', '');
   player.setAttribute('aria-label', d.title);
   if (d.thumbnail) player.poster = d.thumbnail;
   player.addEventListener('error', fallback, { once: true });
   thumb.replaceChildren(player);
   player.src = source;
-  player.play().catch(() => {}); // Native controls handle browsers requiring a tap.
+  const tryAutoplay = () => {
+    if (player.isConnected && player.paused) player.play().catch(() => {});
+  };
+  player.addEventListener('canplay', tryAutoplay, { once: true });
+  tryAutoplay(); // Native controls remain available if autoplay is blocked.
 }
 
 function renderVideo(d, keepTab = false) {
