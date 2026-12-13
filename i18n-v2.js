@@ -1,6 +1,17 @@
 // v2 UI strings (merged into STRINGS by core.js). English & Bangla.
 export const EXTRA = {
   en: {
+    "workspace.eyebrow": "YOUR MEDIA, YOUR WAY",
+    "workspace.title": "From link to library.",
+    "workspace.intro": "A simple workspace for the media you have permission to save.",
+    "workspace.step1": "Bring a link",
+    "workspace.step1sub": "Copy a public post or video URL.",
+    "workspace.step2": "Make it yours",
+    "workspace.step2sub": "Choose an available format and quality.",
+    "workspace.step3": "Save when ready",
+    "workspace.step3sub": "Follow progress, then save to your device.",
+    "workspace.guide": "Read the quick guide",
+    "workspace.start": "START WITH A LINK",
     'creator.title': 'Post creator', 'creator.followers': 'Followers', 'creator.subscribers': 'Subscribers', 'creator.following': 'Following', 'creator.likes': 'Likes', 'creator.comments': 'Comments', 'creator.views': 'Views', 'creator.thisPost': 'This post · not account-wide totals', 'creator.caption': 'Post caption & hashtags', 'creator.sourceNote': 'Only available source-provided details are shown. Counts may be incomplete or change.',
 
     'nav.searchShort': 'Search pages & tools',
@@ -149,6 +160,17 @@ export const EXTRA = {
     'qc.guideT': 'Download Guide', 'qc.guideD': 'Learn how to download step by step', 'qc.guideBtn': 'View Guide',
   },
   bn: {
+    "workspace.eyebrow": "আপনার মিডিয়া, আপনার মতো",
+    "workspace.title": "লিংক থেকে আপনার সংগ্রহে।",
+    "workspace.intro": "যে মিডিয়া সংরক্ষণের অনুমতি আছে, তার জন্য সহজ একটি ওয়ার্কস্পেস।",
+    "workspace.step1": "লিংক নিয়ে আসুন",
+    "workspace.step1sub": "পাবলিক পোস্ট বা ভিডিওর URL কপি করুন।",
+    "workspace.step2": "পছন্দমতো বেছে নিন",
+    "workspace.step2sub": "উপলব্ধ ফরম্যাট ও কোয়ালিটি নির্বাচন করুন।",
+    "workspace.step3": "প্রস্তুত হলে সেভ করুন",
+    "workspace.step3sub": "অগ্রগতি দেখুন, তারপর ডিভাইসে সেভ করুন।",
+    "workspace.guide": "সহজ নির্দেশিকা পড়ুন",
+    "workspace.start": "একটি লিংক দিয়ে শুরু করুন",
     'creator.title': 'পোস্টের নির্মাতা', 'creator.followers': 'ফলোয়ার', 'creator.subscribers': 'সাবস্ক্রাইবার', 'creator.following': 'ফলো করছেন', 'creator.likes': 'লাইক', 'creator.comments': 'কমেন্ট', 'creator.views': 'ভিউ', 'creator.thisPost': 'এই পোস্টের তথ্য · অ্যাকাউন্টের মোট নয়', 'creator.caption': 'পোস্টের ক্যাপশন ও হ্যাশট্যাগ', 'creator.sourceNote': 'শুধু উৎস থেকে পাওয়া তথ্য দেখানো হয়। সংখ্যা অসম্পূর্ণ হতে পারে বা বদলাতে পারে।',
 
     'nav.searchShort': 'পেজ ও টুল খুঁজুন',

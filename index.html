@@ -45,26 +45,23 @@
           </div>
         </div>
 
-        <div class="hero-visual" aria-hidden="true">
-          <div class="hv-orbit hv-orbit-a"></div>
-          <div class="hv-orbit hv-orbit-b"></div>
-          <div class="glass-pedestal">
-            <div class="gp-ring"></div>
-            <div class="gp-core"><i data-icon="download"></i></div>
-            <div class="gp-base"></div>
-          </div>
-          <div class="hv-tile hv-tile-tt pf-tiktok"><i data-brand="tiktok"></i></div>
-          <div class="hv-tile hv-tile-fb pf-facebook"><i data-brand="facebook"></i></div>
-          <div class="hv-tile hv-tile-ig pf-instagram"><i data-brand="instagram"></i></div>
-          <div class="hv-tile hv-tile-x pf-twitter"><i data-brand="twitter"></i></div>
-          <div class="hv-tile hv-tile-yt pf-youtube"><i data-brand="youtube"></i></div>
-        </div>
+        <aside class="workspace-guide" aria-labelledby="workspaceGuideTitle">
+          <div class="workspace-guide-top"><span class="workspace-monogram" aria-hidden="true"><i data-icon="layers"></i></span><span class="workspace-eyebrow" data-i18n="workspace.eyebrow">YOUR MEDIA, YOUR WAY</span></div>
+          <h2 id="workspaceGuideTitle" data-i18n="workspace.title">From link to library.</h2>
+          <p class="workspace-intro" data-i18n="workspace.intro">A simple workspace for the media you have permission to save.</p>
+          <ol class="workspace-steps">
+            <li><span class="workspace-step-number" aria-hidden="true">01</span><div><b data-i18n="workspace.step1">Bring a link</b><p data-i18n="workspace.step1sub">Copy a public post or video URL.</p></div></li>
+            <li><span class="workspace-step-number" aria-hidden="true">02</span><div><b data-i18n="workspace.step2">Make it yours</b><p data-i18n="workspace.step2sub">Choose an available format and quality.</p></div></li>
+            <li><span class="workspace-step-number" aria-hidden="true">03</span><div><b data-i18n="workspace.step3">Save when ready</b><p data-i18n="workspace.step3sub">Follow progress, then save to your device.</p></div></li>
+          </ol>
+          <a class="workspace-guide-link" href="/how-to-use"><span data-i18n="workspace.guide">Read the quick guide</span><i data-icon="arrow-right"></i></a>
+        </aside>
       </div>
 
-      <!-- Glass Downloader Command Dock -->
+      <!-- Primary link workspace; existing form IDs preserve downloader behavior. -->
       <div class="hero-dock" role="region" aria-labelledby="dockTitle">
         <div class="dock-heading">
-          <div><h2 id="dockTitle" data-i18n="dock.title">Your next download starts here</h2><p data-i18n="dock.sub">Paste a public media link to explore available formats.</p></div>
+          <div><span class="workspace-eyebrow" data-i18n="workspace.start">START WITH A LINK</span><h2 id="dockTitle" data-i18n="dock.title">Your next download starts here</h2><p data-i18n="dock.sub">Paste a public media link to explore available formats.</p></div>
           <span class="dock-label"><i data-icon="link"></i><span data-i18n="dock.label">Link workspace</span></span>
         </div>
         <div class="mode-tabs" role="tablist" aria-label="Download mode">
@@ -289,4 +286,4 @@
   <div id="dropOverlay" class="drop-overlay hidden"><div><i data-icon="download"></i><span data-i18n="drop.text">Drop the link to download</span></div></div>
 {% endblock %}
 
-{% block scripts %}<script type="module" src="/static/js/app.js?v={{ version }}-secure6"></script>{% endblock %}
+{% block scripts %}<script type="module" src="/static/js/app.js?v={{ version }}-workspace1"></script>{% endblock %}

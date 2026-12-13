@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const strings=readFileSync(new URL('../../i18n-v2.js',import.meta.url),'utf8');
+const {EXTRA}=await import('data:text/javascript;base64,'+Buffer.from(strings).toString('base64'));
+const template=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
+const keys=[...template.matchAll(/data-i18n="(workspace\.[^"]+)"/g)].map(m=>m[1]);
+assert.equal(keys.length,11);
+for(const key of keys)for(const lang of ['en','bn'])assert.ok(EXTRA[lang][key],`${lang}: ${key}`);
+const css=readFileSync(new URL('../../workspace-design.css',import.meta.url),'utf8');
+assert.ok(!css.includes('url('),'No image/font network requests added');
+assert.ok(!css.includes('!important'),'Do not force a theme over user preferences');
+assert.ok(css.includes('focus-visible'));
+assert.ok(css.includes('prefers-reduced-motion'));
+console.log('Workspace localization, no added image requests, theme and accessibility contracts passed');
