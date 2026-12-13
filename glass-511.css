@@ -223,11 +223,3 @@ html[data-bg=wallpaper] .prism-workspace{background-image:linear-gradient(145deg
 html.prism-constrained .prism-workspace,html[data-prism-quality=low] .prism-workspace{backdrop-filter:none!important;box-shadow:none}
 @media(prefers-reduced-motion:reduce){.prism-workspace *{animation:none!important;transition:none!important}}
 @media(max-width:480px){.prism-workspace{right:8px;top:72px}}
-
-/* Prism 10: profile controls and adaptive motion safety. */
-.prism-profiles{display:grid;gap:7px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
-.prism-profiles[open]>:not(summary){margin-top:7px}
-.prism-profiles select,.prism-profiles button{max-width:100%;width:100%;white-space:normal}
-.prism-profile-status{font-size:.75rem;line-height:1.5;color:var(--text-2);overflow-wrap:anywhere}
-html.prism-adaptive-low :is(.side-nav,.mm-sheet,.prism-dock,.prism-workspace){backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
-html.prism-adaptive-low :is(.side-nav,.mm-sheet,.prism-dock,.prism-workspace) *{animation:none!important;transition:none!important}
