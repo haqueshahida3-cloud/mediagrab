@@ -54,6 +54,7 @@
   <link rel="stylesheet" href="/static/css/settings-polish.css?v={{ version }}-settings1">
   <link rel="stylesheet" href="/static/css/result-polish.css?v={{ version }}-secure6">
   <link rel="stylesheet" href="/static/css/header-polish.css?v={{ version }}-header1">
+  {% if key == "home" %}<link rel="stylesheet" href="/static/css/workspace-design.css?v={{ version }}-workspace1">{% endif %}
   {% block head %}{% endblock %}
   <style>
     html[data-theme] body .side-nav, html[data-theme] body .mm-sheet {

@@ -119,3 +119,4 @@ jobs:
           node tests/appearance/docs.mjs
           node tests/appearance/inline-preview.mjs
           node tests/appearance/url-safety.mjs
+          node tests/appearance/workspace.mjs
