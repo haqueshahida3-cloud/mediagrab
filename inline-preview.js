@@ -55,7 +55,54 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
   status.textContent = source || automaticEmbed ? idle() : tr('This platform controls embedded playback; tap Play. Autoplay may not be available.', 'এই প্ল্যাটফর্ম embedded playback নিয়ন্ত্রণ করে; Play চাপুন। অটোপ্লে নাও চলতে পারে।');
   toolbar.append(play, label); if (original) toolbar.append(original);
   thumb.replaceChildren(stage, toolbar, status);
+  const button = (name, en, bnText) => {
+    const el = document.createElement('button'); el.type = 'button'; el.dataset.action = name;
+    el.textContent = tr(en, bnText); toolbar.append(el); return el;
+  };
+  const fullscreen = button('fullscreen', 'Fullscreen', 'ফুলস্ক্রিন');
+  const pip = button('pip', 'Picture-in-Picture', 'পিকচার-ইন-পিকচার');
+  const zoomOut = button('zoom-out', 'Zoom out −', 'ছোট করুন −');
+  const zoomReset = button('zoom-reset', 'Reset zoom · 100%', 'জুম রিসেট · 100%');
+  const zoomIn = button('zoom-in', 'Zoom in +', 'বড় করুন +');
+  let zoom = 1;
+  const inPip = () => video && (document.pictureInPictureElement === video || video.webkitPresentationMode === 'picture-in-picture');
+  function updateControls() {
+    const native = !!video && !inPip();
+    pip.disabled = !video || !(document.pictureInPictureEnabled && video.requestPictureInPicture || video.webkitSupportsPresentationMode?.('picture-in-picture'));
+    pip.title = pip.disabled ? tr('PiP requires a supported native video. For embeds, use the platform player controls.', 'PiP-এর জন্য সমর্থিত native video দরকার। Embed-এর নিজস্ব controls ব্যবহার করুন।') : '';
+    pip.textContent = inPip() ? tr('Exit PiP', 'PiP বন্ধ করুন') : tr('Picture-in-Picture', 'পিকচার-ইন-পিকচার');
+    zoomOut.disabled = !native || zoom <= 1;
+    zoomIn.disabled = !native || zoom >= 3;
+    zoomReset.disabled = !native || zoom === 1;
+    zoomReset.textContent = tr('Reset zoom', 'জুম রিসেট') + ' · ' + Math.round(zoom * 100) + '%';
+    if (video) video.style.transform = `scale(${inPip() ? 1 : zoom})`;
+    fullscreen.disabled = !(thumb.requestFullscreen && document.fullscreenEnabled !== false || video?.webkitEnterFullscreen);
+    fullscreen.textContent = document.fullscreenElement === thumb ? tr('Exit fullscreen', 'ফুলস্ক্রিন বন্ধ করুন') : tr('Fullscreen', 'ফুলস্ক্রিন');
+  }
+  for (const [el, value] of [[zoomIn, .25], [zoomOut, -.25], [zoomReset, 0]]) {
+    el.addEventListener('click', () => { zoom = value ? Math.max(1, Math.min(3, zoom + value)) : 1; updateControls(); }, options);
+  }
+  fullscreen.addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement === thumb) await document.exitFullscreen();
+      else if (thumb.requestFullscreen) await thumb.requestFullscreen();
+      else video?.webkitEnterFullscreen();
+    } catch { status.textContent = tr('Fullscreen is unavailable or was blocked by your browser.', 'ফুলস্ক্রিন পাওয়া যাচ্ছে না বা ব্রাউজার আটকেছে।'); }
+    if (!gone) updateControls();
+  }, options);
+  pip.addEventListener('click', async () => {
+    try {
+      if (document.pictureInPictureElement === video) await document.exitPictureInPicture();
+      else if (video?.requestPictureInPicture && document.pictureInPictureEnabled) await video.requestPictureInPicture();
+      else if (video?.webkitSetPresentationMode) video.webkitSetPresentationMode(inPip() ? 'inline' : 'picture-in-picture');
+    } catch { status.textContent = tr('PiP is unavailable. Start the video first, or use a supported browser.', 'PiP পাওয়া যাচ্ছে না। আগে ভিডিও চালান অথবা সমর্থিত ব্রাউজার ব্যবহার করুন।'); }
+    if (!gone) updateControls();
+  }, options);
+  document.addEventListener('fullscreenchange', updateControls, options);
+  updateControls();
+
   function pause() {
+    if (inPip()) return;
     if (video && !video.paused) { lifecyclePausing = true; video.pause(); }
     if (frame) { frame.remove(); frame = null; started = false; status.textContent = tr('Preview paused. Press Play to reload the platform player.', 'প্রিভিউ থেমেছে। প্ল্যাটফর্মের player আবার খুলতে Play চাপুন।'); }
   }
@@ -65,7 +112,7 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
     frame = document.createElement('iframe'); frame.src = url; frame.title = media.title || tr('Video preview', 'ভিডিও প্রিভিউ');
     frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; frame.allowFullscreen = true;
     frame.referrerPolicy = 'strict-origin-when-cross-origin';
-    stage.replaceChildren(frame); started = true;
+    stage.replaceChildren(frame); started = true; updateControls();
     status.textContent = tr('Platform player requested. Playback, login and availability are controlled by the platform. Open original if it does not load.', 'প্ল্যাটফর্ম player অনুরোধ করা হয়েছে। চালানো, লগইন ও প্রাপ্যতা প্ল্যাটফর্ম নিয়ন্ত্রণ করে। না চললে মূল পোস্ট খুলুন।');
   }
   async function start(manual = false) {
@@ -79,7 +126,7 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
       const useFallback = () => {
         clearTimeout(previewTimer);
         video?.pause(); video?.removeAttribute('src'); video?.load();
-        source = ''; video = null; started = false;
+        source = ''; video = null; started = false; zoom = 1; updateControls();
         if (embed) {
           if (!document.hidden && visible && (auto || manual)) embedPlayer(manual);
           else status.textContent = tr('Preview unavailable. Press Play to try the platform player.', 'প্রিভিউ পাওয়া যাচ্ছে না। প্ল্যাটফর্ম player চালাতে Play চাপুন।');
@@ -90,14 +137,18 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
       previewTimer = setTimeout(() => { if (!gone && video && video.readyState < 2) useFallback(); }, 15000);
       video.addEventListener('pause', () => { if (!lifecyclePausing) userPaused = true; lifecyclePausing = false; }, options);
       video.addEventListener('play', () => { userPaused = false; }, options);
-      video.src = source; stage.replaceChildren(video); started = true;
+      for (const event of ['enterpictureinpicture', 'leavepictureinpicture', 'webkitpresentationmodechanged', 'loadedmetadata']) video.addEventListener(event, () => {
+        updateControls();
+        if (!inPip() && (!visible || document.hidden)) pause();
+      }, options);
+      video.src = source; stage.replaceChildren(video); started = true; updateControls();
     }
     if (!manual && !video.muted) return;
     try {
       const current = video;
       await current.play();
       if (gone || video !== current) return;
-      if (!visible || document.hidden) { video.pause(); return; }
+      if ((!visible || document.hidden) && !inPip()) { video.pause(); return; }
       status.textContent = tr('Inline preview · use player controls for sound, fullscreen or picture-in-picture.', 'ইনলাইন প্রিভিউ · শব্দ, ফুলস্ক্রিন বা picture-in-picture-এর জন্য player controls ব্যবহার করুন।');
     } catch { if (!gone && source) status.textContent = tr('Autoplay was blocked. Press Play or use the player controls.', 'অটোপ্লে আটকানো হয়েছে। Play বা player controls ব্যবহার করুন।'); }
   }
@@ -110,6 +161,6 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
   } else { visible = true; /* No viewport observer: require an explicit Play rather than loading offscreen. */ }
   removalObserver = new MutationObserver(() => { if (!thumb.isConnected) destroy(); });
   removalObserver.observe(document.body, { childList: true, subtree: true });
-  function destroy() { gone = true; clearTimeout(previewTimer); removalObserver?.disconnect(); controller.abort(); observer?.disconnect(); video?.pause(); video?.removeAttribute('src'); video?.load(); frame?.remove(); }
+  function destroy() { gone = true; if (document.pictureInPictureElement && document.pictureInPictureElement === video) document.exitPictureInPicture?.().catch(() => {}); if (video?.webkitPresentationMode === 'picture-in-picture') { try { video.webkitSetPresentationMode('inline'); } catch {} } clearTimeout(previewTimer); removalObserver?.disconnect(); controller.abort(); observer?.disconnect(); video?.pause(); video?.removeAttribute('src'); video?.load(); frame?.remove(); }
   cleanup = destroy;
 }
