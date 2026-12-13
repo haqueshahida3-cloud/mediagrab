@@ -64,7 +64,34 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
   const zoomOut = button('zoom-out', 'Zoom out −', 'ছোট করুন −');
   const zoomReset = button('zoom-reset', 'Reset zoom · 100%', 'জুম রিসেট · 100%');
   const zoomIn = button('zoom-in', 'Zoom in +', 'বড় করুন +');
-  let zoom = 1;
+  let zoom = 1, panX = 50, panY = 50, drag, pipBusy = false;
+  const zoomLabel = document.createElement('label'); zoomLabel.textContent = tr('Zoom', 'জুম');
+  const zoomSlider = document.createElement('input'); zoomSlider.type = 'range'; zoomSlider.min = '1'; zoomSlider.max = '3'; zoomSlider.step = '.05'; zoomSlider.value = '1'; zoomSlider.dataset.action = 'zoom-slider'; zoomSlider.setAttribute('aria-label', tr('Video zoom', 'ভিডিও জুম'));
+  zoomLabel.append(zoomSlider); toolbar.append(zoomLabel);
+  const zoomHelp = document.createElement('small'); zoomHelp.className = 'ip-zoom-help'; zoomHelp.textContent = tr('Zoom crops the video. Drag to pan; focus preview and use +/−, arrows, or 0 to reset. Reset to restore native controls.', 'জুমে ভিডিওর অংশ কাটা যায়। টেনে সরান; প্রিভিউতে ফোকাস করে +/−, তীর বা 0 দিয়ে রিসেট করুন। মূল controls পেতে জুম রিসেট করুন।'); toolbar.append(zoomHelp);
+  stage.tabIndex = 0; stage.setAttribute('aria-label', tr('Video preview zoom and pan', 'ভিডিও প্রিভিউ জুম ও প্যান'));
+  function setZoom(value) { zoom = Math.round(Math.max(1, Math.min(3, value)) * 100) / 100; if (zoom === 1) panX = panY = 50; updateControls(); }
+  zoomSlider.addEventListener('input', () => setZoom(Number(zoomSlider.value)), options);
+  stage.addEventListener('keydown', e => {
+    if (e.target !== stage || !video || inPip() || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (['+', '=', '-', '0'].includes(e.key)) { e.preventDefault(); setZoom(e.key === '0' ? 1 : zoom + (e.key === '-' ? -.25 : .25)); }
+    else if (zoom > 1 && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)) {
+      e.preventDefault(); panX = Math.max(0, Math.min(100, panX + (e.key === 'ArrowLeft' ? -5 : e.key === 'ArrowRight' ? 5 : 0))); panY = Math.max(0, Math.min(100, panY + (e.key === 'ArrowUp' ? -5 : e.key === 'ArrowDown' ? 5 : 0))); updateControls();
+    }
+  }, options);
+  stage.addEventListener('pointerdown', e => {
+    if (!video || inPip() || zoom <= 1 || e.button !== 0) return;
+    const rect = stage.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    e.preventDefault(); drag = {id:e.pointerId, x:e.clientX, y:e.clientY, panX, panY, width:rect.width, height:rect.height}; stage.setPointerCapture?.(e.pointerId); stage.focus();
+  }, options);
+  stage.addEventListener('pointermove', e => {
+    if (!drag || drag.id !== e.pointerId) return;
+    panX = Math.max(0, Math.min(100, drag.panX - (e.clientX-drag.x) / (drag.width * (zoom-1)) * 100));
+    panY = Math.max(0, Math.min(100, drag.panY - (e.clientY-drag.y) / (drag.height * (zoom-1)) * 100)); updateControls();
+  }, options);
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) stage.addEventListener(event, () => { drag = null; }, options);
+
   const makeSelect = (name, text, values) => {
     const label = document.createElement('label'); label.append(document.createTextNode(text));
     const select = document.createElement('select'); select.dataset.action = name;
@@ -82,19 +109,23 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
   function updateControls() {
     const native = !!video && !inPip();
     fit.disabled = !native; speed.disabled = !video;
-    pip.disabled = !video || !(document.pictureInPictureEnabled && video.requestPictureInPicture || video.webkitSupportsPresentationMode?.('picture-in-picture'));
-    pip.title = pip.disabled ? tr('PiP requires a supported native video. For embeds, use the platform player controls.', 'PiP-এর জন্য সমর্থিত native video দরকার। Embed-এর নিজস্ব controls ব্যবহার করুন।') : '';
+    const pipCapable = video && (document.pictureInPictureEnabled && video.requestPictureInPicture || video.webkitSupportsPresentationMode?.('picture-in-picture'));
+    pip.disabled = pipBusy || !video || (!inPip() && (!pipCapable || video.readyState < 1 || video.disablePictureInPicture));
+    pip.setAttribute('aria-pressed', String(!!inPip())); pip.setAttribute('aria-busy', String(pipBusy));
+    pip.title = pipBusy ? tr('Waiting for browser…', 'ব্রাউজারের জন্য অপেক্ষা…') : video && video.readyState < 1 ? tr('Wait for the video to load before opening PiP.', 'PiP খোলার আগে ভিডিও লোড হওয়া পর্যন্ত অপেক্ষা করুন।') : pip.disabled ? tr('PiP requires a supported native video. For embeds, use the platform player controls.', 'PiP-এর জন্য সমর্থিত native video দরকার। Embed-এর নিজস্ব controls ব্যবহার করুন।') : '';
     pip.textContent = inPip() ? tr('Exit PiP', 'PiP বন্ধ করুন') : tr('Picture-in-Picture', 'পিকচার-ইন-পিকচার');
     zoomOut.disabled = !native || zoom <= 1;
     zoomIn.disabled = !native || zoom >= 3;
     zoomReset.disabled = !native || zoom === 1;
     zoomReset.textContent = tr('Reset zoom', 'জুম রিসেট') + ' · ' + Math.round(zoom * 100) + '%';
-    if (video) video.style.transform = `scale(${inPip() ? 1 : zoom})`;
+    zoomSlider.disabled = !native; zoomSlider.value = String(zoom); zoomSlider.setAttribute('aria-valuetext', Math.round(zoom * 100) + '%');
+    stage.classList.toggle('ip-zoomed', native && zoom > 1);
+    if (video) { video.style.transform = `scale(${inPip() ? 1 : zoom})`; video.style.transformOrigin = `${panX}% ${panY}%`; }
     fullscreen.disabled = !(thumb.requestFullscreen && document.fullscreenEnabled !== false || video?.webkitEnterFullscreen);
     fullscreen.textContent = document.fullscreenElement === thumb ? tr('Exit fullscreen', 'ফুলস্ক্রিন বন্ধ করুন') : tr('Fullscreen', 'ফুলস্ক্রিন');
   }
   for (const [el, value] of [[zoomIn, .25], [zoomOut, -.25], [zoomReset, 0]]) {
-    el.addEventListener('click', () => { zoom = value ? Math.max(1, Math.min(3, zoom + value)) : 1; updateControls(); }, options);
+    el.addEventListener('click', () => { setZoom(value ? zoom + value : 1); }, options);
   }
   fullscreen.addEventListener('click', async () => {
     try {
@@ -105,12 +136,28 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
     if (!gone) updateControls();
   }, options);
   pip.addEventListener('click', async () => {
+    if (pipBusy || !video) return;
+    const target = video;
+    pipBusy = true; updateControls();
     try {
-      if (document.pictureInPictureElement === video) await document.exitPictureInPicture();
-      else if (video?.requestPictureInPicture && document.pictureInPictureEnabled) await video.requestPictureInPicture();
-      else if (video?.webkitSetPresentationMode) video.webkitSetPresentationMode(inPip() ? 'inline' : 'picture-in-picture');
-    } catch { status.textContent = tr('PiP is unavailable. Start the video first, or use a supported browser.', 'PiP পাওয়া যাচ্ছে না। আগে ভিডিও চালান অথবা সমর্থিত ব্রাউজার ব্যবহার করুন।'); }
-    if (!gone) updateControls();
+      if (document.pictureInPictureElement === target) await document.exitPictureInPicture();
+      else if (target.webkitPresentationMode === 'picture-in-picture') target.webkitSetPresentationMode('inline');
+      else {
+        if (target.readyState < 1) throw new Error('not-ready');
+        if (document.fullscreenElement === thumb) await document.exitFullscreen();
+        if (gone || video !== target) return;
+        if (target.requestPictureInPicture && document.pictureInPictureEnabled) await target.requestPictureInPicture();
+        else if (target.webkitSupportsPresentationMode?.('picture-in-picture')) target.webkitSetPresentationMode('picture-in-picture');
+        else throw new Error('unsupported');
+        // A result may have been replaced while the browser permission request was pending.
+        if (gone || video !== target) {
+          if (document.pictureInPictureElement === target) await document.exitPictureInPicture();
+          else if (target.webkitPresentationMode === 'picture-in-picture') target.webkitSetPresentationMode('inline');
+          return;
+        }
+      }
+    } catch { if (!gone) status.textContent = tr('PiP could not open. Wait for video loading, then try again; your browser or platform may block PiP.', 'PiP খোলা যায়নি। ভিডিও লোড হলে আবার চেষ্টা করুন; ব্রাউজার বা প্ল্যাটফর্ম PiP আটকাতে পারে।'); }
+    finally { pipBusy = false; if (!gone) updateControls(); }
   }, options);
   document.addEventListener('fullscreenchange', updateControls, options);
   updateControls();
@@ -154,7 +201,9 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
       video.addEventListener('play', () => { userPaused = false; }, options);
       video.addEventListener('ratechange', () => { speed.value = String(video.playbackRate); }, options);
       for (const event of ['enterpictureinpicture', 'leavepictureinpicture', 'webkitpresentationmodechanged', 'loadedmetadata']) video.addEventListener(event, () => {
+        if (gone) return;
         updateControls();
+        if (inPip()) status.textContent = tr('Picture-in-Picture is active. Zoom is preserved for when you return.', 'Picture-in-Picture চালু আছে। ফিরে এলে আগের জুম থাকবে।');
         if (!inPip() && (!visible || document.hidden)) pause();
       }, options);
       video.src = source; stage.replaceChildren(video); started = true; updateControls();

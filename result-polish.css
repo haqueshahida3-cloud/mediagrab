@@ -59,3 +59,10 @@
 #modal:fullscreen .modal-box { width: 100%; max-width: none; max-height: 100%; }
 #modal:fullscreen .lightbox > img { width: 100%; max-height: calc(100dvh - 190px); object-fit: contain; }
 #modal:fullscreen .lb-nav { flex-wrap: wrap; }
+
+#result .ip-toolbar input[data-action="zoom-slider"] { width: 130px; min-height: 44px; }
+#result .ip-zoom-help { flex-basis: 100%; color: var(--text-2); font-size: .78rem; line-height: 1.6; }
+#result .ip-stage.ip-zoomed { cursor: grab; touch-action: none; }
+#result .ip-stage.ip-zoomed:active { cursor: grabbing; }
+#result .ip-stage:focus-visible { outline: 2px solid var(--a2); outline-offset: -3px; }
+#result .ip-toolbar button[aria-pressed="true"] { border-color: var(--a2); }
