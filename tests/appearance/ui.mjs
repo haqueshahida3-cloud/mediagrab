@@ -40,11 +40,20 @@ assert.ok(document.querySelector('[data-wallpaper-id="prism-451"]'));
 click('#wallpaperNext'); click('#wallpaperNext');
 assert.equal(document.querySelectorAll('[data-wallpaper-id]').length, 10);
 assert.equal(document.querySelector('#wallpaperNext').disabled, true);
+// New subject categories remain paged and apply/persist like the original library.
+category.value = 'Animals'; category.dispatchEvent(new Event('change', { bubbles: true }));
+click('[data-wallpaper-id="scene-001"]'); await settle();
+assert.equal(localStorage.getItem('mg.wallpaper'), 'scene-001');
+assert.equal(document.querySelectorAll('[data-wallpaper-id]').length, 20);
+await core.loadBgImage();
+assert.ok(document.querySelector('#bgImage').style.backgroundImage.includes('scene-001.svg'));
+category.value = 'Eclipse'; category.dispatchEvent(new Event('change', { bubbles: true }));
+click('#wallpaperNext'); click('#wallpaperNext');
 // A failed download/decode cannot overwrite the current wallpaper.
 globalThis.Image = class { async decode() { throw new Error('network'); } };
 click('[data-wallpaper-id="prism-500"]');
 await settle();
-assert.equal(localStorage.getItem('mg.wallpaper'), 'prism-001');
+assert.equal(localStorage.getItem('mg.wallpaper'), 'scene-001');
 assert.equal(document.querySelector('[data-wallpaper-id="prism-500"]').disabled, false);
 // Escape closes the library even on the lightweight landing (without initChrome).
 document.querySelector('#modal').dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -54,7 +63,7 @@ let decoded = false;
 globalThis.createImageBitmap = async () => { decoded = true; return { width: 3840, height: 2160 }; };
 await core.setBgImage({ type: 'image/jpeg', size: 33 * 1024 * 1024 });
 assert.equal(decoded, false);
-assert.equal(localStorage.getItem('mg.wallpaper'), 'prism-001');
+assert.equal(localStorage.getItem('mg.wallpaper'), 'scene-001');
 // Inline footer Privacy controls must not inject a clipped floating duplicate.
 const privacyButton = document.createElement('button');
 privacyButton.type = 'button'; privacyButton.setAttribute('data-privacy-open', '');

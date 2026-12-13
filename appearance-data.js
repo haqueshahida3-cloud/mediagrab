@@ -23,11 +23,16 @@ export const SCENES = {
   mosaic: 'repeating-conic-gradient(from 45deg, #312e8144 0% 25%, #0c1838 0% 50%) 0 0 / 100px 100px',
   silk: 'linear-gradient(125deg, #312e81, #701a75 35%, #164e63 65%, #172554)',
 };
-export const WALLPAPER_CATEGORIES = ['Aurora', 'Dunes', 'Orbit', 'Peaks', 'Waves', 'Prism', 'Bloom', 'Grid', 'Ribbons', 'Eclipse'];
-export const WALLPAPERS = Object.freeze(Array.from({ length: 500 }, (_, i) => {
-  const number = String(i + 1).padStart(3, '0');
+const ABSTRACT_CATEGORIES = ['Aurora', 'Dunes', 'Orbit', 'Peaks', 'Waves', 'Prism', 'Bloom', 'Grid', 'Ribbons', 'Eclipse'];
+export const SUBJECT_CATEGORIES = ['Animals', 'Food', 'Birds', 'Trees', 'People', 'Bridges', 'Cars', 'Rivers', 'Mountains', 'Gardens'];
+export const WALLPAPER_CATEGORIES = [...ABSTRACT_CATEGORIES, ...SUBJECT_CATEGORIES];
+export const WALLPAPERS = Object.freeze(Array.from({ length: 1000 }, (_, i) => {
+  const subject = i >= 500;
+  const local = subject ? i - 500 : i;
+  const prefix = subject ? "scene" : "prism";
+  const number = String(local + 1).padStart(3, '0');
   const category = WALLPAPER_CATEGORIES[Math.floor(i / 50)];
-  return Object.freeze({ id: `prism-${number}`, category, title: `${category} ${String(i % 50 + 1).padStart(2, '0')}`, width: 3840, height: 2160, url: `/static/wallpapers/prism-${number}.svg` });
+  return Object.freeze({ id: `${prefix}-${number}`, category, title: `${category} ${String(i % 50 + 1).padStart(2, '0')}`, width: 3840, height: 2160, url: `/static/wallpapers/${prefix}-${number}.svg` });
 }));
 export function wallpaperById(id) { return WALLPAPERS.find((w) => w.id === id) || null; }
 export function wallpaperPage(category = 'all', page = 0) {
