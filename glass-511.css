@@ -166,3 +166,21 @@ html[data-nav-speed] body :is(.side-nav,.mm-sheet) { background-color:color-mix(
 }
 html[data-nav-speed=off] body :is(.side-nav,.mm-sheet) *,html[data-motion=reduce] body :is(.side-nav,.mm-sheet) * { animation:none !important; transition:none !important; transform:none !important; }
 @media (prefers-reduced-motion:reduce) { html[data-nav-speed] body :is(.side-nav,.mm-sheet) * { animation:none !important; transition:none !important; transform:none !important; } }
+
+/* Prism 7: bounded visual effects, no continuous animation loops. */
+.prism-command { width:min(480px,90vw); max-height:80vh; padding:20px; border:1px solid var(--border); border-radius:20px; background:var(--bg-elev,#172033); color:var(--text,#fff); box-shadow:0 20px 70px #0006; }
+.prism-command::backdrop { background:#0008; }
+.prism-command input { width:100%; box-sizing:border-box; padding:12px; border-radius:10px; border:1px solid var(--border); background:transparent; color:inherit; }
+.prism-command-results { display:grid; gap:4px; max-height:45vh; overflow:auto; margin:12px 0; }
+.prism-command-results a,.prism-launch,.prism-command button { padding:9px; border-radius:8px; color:inherit; background:transparent; border:1px solid var(--border); text-align:start; }
+.prism-command-results a:hover,.prism-command-results a:focus-visible { background:color-mix(in srgb,var(--a3,#60a5fa) 22%,transparent); }
+.prism-launch { cursor:pointer; font-size:.75rem; }
+html[data-prism-visual=aurora] { --prism-tint:#35d6a5; }
+html[data-prism-visual=ocean] { --prism-tint:#60a5fa; }
+html[data-prism-visual=violet] { --prism-tint:#b794f6; }
+html:is([data-prism-visual=aurora],[data-prism-visual=ocean],[data-prism-visual=violet]) :is(.side-nav,.mm-sheet) { background-image:linear-gradient(145deg,color-mix(in srgb,var(--prism-tint) 18%,transparent),transparent 60%); border-color:color-mix(in srgb,var(--prism-tint) 45%,transparent); }
+@media(min-width:1025px) { html[data-prism-layout=floating] .side-nav { border-radius:24px; box-shadow:0 12px 36px #0003; } }
+html[data-prism-quality=low] :is(.side-nav,.mm-sheet) { backdrop-filter:none !important; }
+html[data-prism-quality=low] :is(.side-nav,.mm-sheet) *,html.prism-background :is(.side-nav,.mm-sheet) * { animation:none !important; transition:none !important; }
+html[data-prism-quality=high] :is(.side-nav,.mm-sheet) { box-shadow:0 12px 40px #0003,inset 0 1px 0 #ffffff25; }
+@media(prefers-reduced-motion:reduce) { .prism-command,.prism-command * { animation:none !important; transition:none !important; } }
