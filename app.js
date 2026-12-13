@@ -245,8 +245,10 @@ async function fetchInfo(raw, { playlist = false, force = false } = {}) {
   const token = ++state.fetchToken;
 
   // a new submit always wins: whatever was in flight for the previous URL is now useless
-  infoAbort?.abort();
-  infoAbort = null;
+  if (infoAbort && !infoInflight.has(key)) {
+    infoAbort.abort();
+    infoAbort = null;
+  }
 
   state.infoUrl = url;
   state.rowJobs = {};
@@ -268,12 +270,14 @@ async function fetchInfo(raw, { playlist = false, force = false } = {}) {
 
   // single-flight: reuse an identical request that is already on the wire instead of sending another
   let request = infoInflight.get(key);
+  if (request && request.controller?.signal.aborted) request = null;
   if (!request) {
     const ctrl = new AbortController();
     infoAbort = ctrl;
     request = api('/api/info', { method: 'POST', body: { url, playlist }, signal: ctrl.signal })
       .then((data) => { if (!ctrl.signal.aborted) infoToCache(key, data); return data; })
-      .finally(() => { infoInflight.delete(key); if (infoAbort === ctrl) infoAbort = null; });
+      .finally(() => { if (infoInflight.get(key) === request) infoInflight.delete(key); if (infoAbort === ctrl) infoAbort = null; });
+    request.controller = ctrl;
     infoInflight.set(key, request);
   }
 
@@ -611,6 +615,7 @@ function validateAdvanced() {
   return ok;
 }
 function updateAdvancedIndicator() {
+  updateRowButtons();
   const r = readAdvancedRaw();
   const parts = [];
   if ((r.trimStart || '').trim() || (r.trimEnd || '').trim()) parts.push(`${t('adv.trim')}: ${r.trimStart || '0:00'} → ${r.trimEnd || t('adv.endShort')}`);
@@ -695,8 +700,15 @@ function bindResult(d) {
   });
 }
 
+function rowJobKey(btn) {
+  const kind = btn.dataset.kind;
+  const base = `${kind}:${btn.dataset.quality}`;
+  return kind === 'gallery' ? base : `${base}:${JSON.stringify(readAdvanced(kind))}`;
+}
+
 async function onRowDownload(btn) {
-  const key = `${btn.dataset.kind}:${btn.dataset.quality}`;
+  const token = state.fetchToken;
+  const key = rowJobKey(btn);
   const jid = state.rowJobs[key];
   const job = jid && state.jobs.get(jid);
   if (job && job.status === 'finished') return saveFile(job);
@@ -718,7 +730,7 @@ async function onRowDownload(btn) {
   btn.disabled = true;
   try {
     const created = await submitJob(body);
-    if (created) state.rowJobs[key] = created.id;
+    if (created && token === state.fetchToken) state.rowJobs[key] = created.id;
   } catch { /* toast shown */ } finally {
     btn.disabled = false;
     updateRowButtons();
@@ -727,7 +739,7 @@ async function onRowDownload(btn) {
 
 function updateRowButtons() {
   $$('[data-dl]').forEach((btn) => {
-    const job = state.jobs.get(state.rowJobs[`${btn.dataset.kind}:${btn.dataset.quality}`]);
+    const job = state.jobs.get(state.rowJobs[rowJobKey(btn)]);
     btn.classList.remove('is-busy', 'is-done', 'is-error', 'indeterminate');
     btn.style.removeProperty('--p');
     const baseLabel = btn.dataset.text || t('btn.download');
@@ -869,6 +881,7 @@ function bindGallery(d) {
   root.addEventListener('click', (e) => { const m = e.target.closest('[data-view]'); if (m) view(m); });
   root.addEventListener('keydown', (e) => { const m = e.target.closest('[data-view]'); if (m && ['Enter', ' '].includes(e.key)) { e.preventDefault(); view(m); } });
   $('#gSel')?.addEventListener('click', async () => {
+    const token = state.fetchToken;
     const items = [...state.gsel].sort((a, b) => a - b);
     if (!items.length) return toast(t('g.noneSel'), 'err');
     const visual = d.items.filter((i) => i.type !== 'audio');
@@ -877,7 +890,7 @@ function bindGallery(d) {
     if (existing && existing.status === 'finished') return saveFile(existing);
     try {
       const job = await submitJob({ url: state.infoUrl, kind: 'gallery', items: items.length === visual.length ? [] : items, title: d.title, thumbnail: d.thumbnail });
-      state.rowJobs[key] = job.id;
+      if (token === state.fetchToken) state.rowJobs[key] = job.id;
       updateRowButtons();
     } catch { /* toast shown */ }
   });
@@ -1104,10 +1117,15 @@ function pollDelay() {
   return POLL_STEADY;
 }
 
-function ensurePolling() { if (!state.pollTimer) state.pollTimer = setTimeout(poll, 400); }
+let pollRunning = false;
+let pollFailures = 0;
+function ensurePolling() { if (!state.pollTimer && !pollRunning) state.pollTimer = setTimeout(poll, 400); }
 
 async function poll() {
+  if (pollRunning) return;
   state.pollTimer = null;
+  pollRunning = true;
+  try {
   const ids = [...state.jobs.values()].filter((j) => ACTIVE.has(j.status)).map((j) => j.id);
   let failed = false;
   if (ids.length) {
@@ -1117,12 +1135,16 @@ async function poll() {
       res.missing.forEach((id) => { const j = state.jobs.get(id); if (j) onJobUpdate({ ...j, status: 'error', stage: 'error', error: t('err.expired'), error_code: 'expired', retryable: true }); });
     } catch { failed = true; /* network hiccup: retry next tick */ }
   }
+  if (failed) {
+    if (++pollFailures === 3) toast('Download status connection interrupted. Retrying automatically.', 'err');
+  } else { pollFailures = 0; }
   pumpPending();
   const still = [...state.jobs.values()].some((j) => ACTIVE.has(j.status)) || state.pending.length;
   // a failed tick backs off instead of hammering a struggling server
   const base = pollDelay();
   const delay = failed ? Math.min(base * 4, 15000) : base;
   if (still) state.pollTimer = setTimeout(poll, delay);
+  } finally { pollRunning = false; }
 }
 
 // Progress ticks arrive per poll and must not each trigger their own layout pass: collect the jobs that
