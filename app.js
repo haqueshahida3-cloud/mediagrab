@@ -7,7 +7,7 @@ import {
   accentKey, setAccent, bgPref, setBg, setBgImage, motionReduced, setMotion, saveUrl, PLATFORM_META,
   themeCardsHTML, accentPickerHTML, bgCardsHTML, liveStripHTML, bindAccentCustom, bindThemePreview, paintBgPreviews, endThemePreview,
 } from './core.js';
-import { attachInlinePreview } from './inline-preview.js';
+import { attachInlinePreview, attachPhotoFullscreen } from './inline-preview.js';
 import { creatorCard } from './creator-card.js';
 import { qualityLabel } from './quality-label.js';
 import { springTo, resetSpring, progressReadout } from './liquid.js';
@@ -867,7 +867,7 @@ function bindGallery(d) {
   });
   const view = (el) => openLightbox(d, +el.dataset.view);
   root.addEventListener('click', (e) => { const m = e.target.closest('[data-view]'); if (m) view(m); });
-  root.addEventListener('keydown', (e) => { const m = e.target.closest('[data-view]'); if (m && e.key === 'Enter') view(m); });
+  root.addEventListener('keydown', (e) => { const m = e.target.closest('[data-view]'); if (m && ['Enter', ' '].includes(e.key)) { e.preventDefault(); view(m); } });
   $('#gSel')?.addEventListener('click', async () => {
     const items = [...state.gsel].sort((a, b) => a - b);
     if (!items.length) return toast(t('g.noneSel'), 'err');
@@ -897,6 +897,8 @@ function openLightbox(d, index) {
           <button class="chip-btn" type="button" id="lbPrev" ${pos === 0 ? 'disabled' : ''}>${icon('chevron-left')}${esc(t('g.prev'))}</button>
           <span class="muted">${esc(it.label ? localDigits(it.label) : '')}${it.ext ? ' · ' + esc(it.ext.toUpperCase()) : ''}</span>
           <button class="chip-btn" type="button" id="lbNext" ${pos === visual.length - 1 ? 'disabled' : ''}>${esc(t('g.next'))}${icon('chevron-right')}</button>
+          <button class="chip-btn" type="button" id="lbFullscreen">${esc(ui.lang === 'bn' ? 'ফুলস্ক্রিন ছবি' : 'Fullscreen viewer')}</button>
+          <span id="lbStatus" role="status"></span>
           <button class="chip-btn primary" type="button" id="lbDl">${icon('download')}${esc(t('g.dlOne'))}</button>
         </div></div>`, {
       wide: true,
@@ -906,6 +908,7 @@ function openLightbox(d, index) {
         return false;
       },
     });
+    attachPhotoFullscreen($('#modal'), $('#lbFullscreen'), $('#lbStatus'));
     $('#lbPrev')?.addEventListener('click', () => { if (pos > 0) { pos--; draw(); } });
     $('#lbNext')?.addEventListener('click', () => { if (pos < visual.length - 1) { pos++; draw(); } });
     $('#lbDl')?.addEventListener('click', () => {

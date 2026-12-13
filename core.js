@@ -279,6 +279,7 @@ export function openModal(title, html, { wide = false, onKey } = {}) {
 export function closeModal() {
   const m = $('#modal');
   if (!m) return;
+  if (document.fullscreenElement === m) document.exitFullscreen?.().catch(() => {});
   m.querySelectorAll('video,audio').forEach((v) => v.pause());
   wallpaperSelectionToken++;
   m.onkeydown = null;

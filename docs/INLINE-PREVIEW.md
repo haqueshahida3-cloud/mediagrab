@@ -20,3 +20,12 @@ Native videos expose Picture-in-Picture on browsers with the standard API or sup
 Zoom is centered, from 100% to 300% in 25% steps, with a reset button and percentage. It crops the native video within the stage and may crop native controls: reset zoom to access them. Fullscreen toolbar controls remain outside the zoomed stage. Zoom is visual only: downloads, resolution and PiP output are unchanged; PiP temporarily renders at 100%. Unsupported controls are disabled. Keyboard users can Tab to each button and activate it with Enter/Space.
 
 DOM tests mock fullscreen and PiP APIs to check toggles, API rejection, native-only availability, zoom bounds/reset and PiP lifecycle. Real mobile/desktop browser playback remains to be verified.
+
+## Size, speed, balance and photos
+
+- Native video size selector: Fit (contain), Fill (cover, crops edges), Original size (unscaled decoded dimensions, centered and clipped if larger than the stage). Zoom remains an independent visual crop. Neither changes downloads.
+- Native playback speed: 0.25× through 3× in 0.25 steps, default 1×. Embedded providers keep their own controls. Browser rejections show a message.
+- Audio balance: left/right slider and center reset, lazily creates a Web Audio StereoPanner on user interaction. Requires native video, Web Audio and a same-origin or already CORS-enabled media element. Current external CDN previews without CORS mode intentionally disable balance with an explanation: routing them through Web Audio could silence playback. No proxy or CORS bypass is introduced; mono tracks cannot gain stereo detail. Contexts/nodes are released with the player.
+- Gallery photo lightbox has a fullscreen/exit button with previous/next, download and close still available. Escape/browser exit updates the label. Unsupported browsers retain the normal modal viewer. Closing the modal exits its fullscreen session. Arrow-key gallery navigation is retained; Enter or Space opens a focused thumbnail.
+
+Tests cover speed range/application, object-fit modes, mocked audio panning/reset/cleanup, cross-origin guard and photo fullscreen success/exit/rejection. These are DOM/API mock tests, not real browser media validation.

@@ -9,7 +9,7 @@ let plays=0,pauses=0,block=false;
 w.HTMLMediaElement.prototype.play=function(){plays++;return block?Promise.reject(new Error('blocked')):Promise.resolve();};
 w.HTMLMediaElement.prototype.pause=function(){pauses++;};
 w.HTMLMediaElement.prototype.load=function(){};
-w.eval(code.replaceAll('export function','function')+'\nwindow.previewEmbed=previewEmbed;window.attachInlinePreview=attachInlinePreview;');
+w.eval(code.replaceAll('export function','function')+'\nwindow.attachPhotoFullscreen=attachPhotoFullscreen;window.previewEmbed=previewEmbed;window.attachInlinePreview=attachInlinePreview;');
 const media={platform:'youtube',id:'abcdefghijk',webpage_url:'https://www.youtube.com/watch?v=abcdefghijk',video:[{}],title:'Example'};
 for(const [platform,id,url] of [['youtube','abcdefghijk','https://www.youtube.com/watch?v=abcdefghijk'],['tiktok','123','https://www.tiktok.com/@test/video/123'],['facebook','123','https://www.facebook.com/watch/?v=123'],['instagram','xyz','https://www.instagram.com/reel/xyz/'],['twitter','123','https://x.com/test/status/123']]) assert.ok(w.previewEmbed({...media,platform,id,webpage_url:url}));
 assert.equal(w.previewEmbed({...media,webpage_url:'https://evil.test/status/123'}),'');
@@ -59,5 +59,35 @@ thumb.requestFullscreen=async()=>{throw new Error('denied');};
 action('fullscreen').click();await new Promise(r=>setTimeout(r,0));assert.match(thumb.querySelector('.ip-status').textContent,/Fullscreen is unavailable/);
 w.attachInlinePreview(null,{});
 console.log('Fullscreen, bounded zoom, native-only PiP, PiP viewport lifecycle, cleanup and rejection tests passed');
+
+let panValue=0, closed=0;
+w.AudioContext=class {
+  destination={};
+  createStereoPanner(){return {pan:{set value(v){panValue=v;}},connect(){},disconnect(){}};}
+  createMediaElementSource(){return {connect(){},disconnect(){}};}
+  resume(){return Promise.resolve();}close(){closed++;return Promise.resolve();}
+};
+w.attachInlinePreview(thumb,{...media,preview_url:'https://app.test/clip.mp4'});
+observe([{isIntersecting:true,intersectionRatio:1}]);await new Promise(r=>setTimeout(r,0));
+const nativeVideo=thumb.querySelector('video');
+assert.equal(action('speed').options.length,12);
+for(const rate of ['0.25','1','3']) {action('speed').value=rate;action('speed').dispatchEvent(new w.Event('change'));assert.equal(nativeVideo.playbackRate,Number(rate));}
+for(const mode of ['contain','cover','none']) {action('fit').value=mode;action('fit').dispatchEvent(new w.Event('change'));assert.equal(nativeVideo.style.objectFit,mode);}
+assert.equal(action('balance').disabled,false);
+action('balance').value='-1';action('balance').dispatchEvent(new w.Event('input'));await new Promise(r=>setTimeout(r,0));assert.equal(panValue,-1);
+action('balance-reset').click();await new Promise(r=>setTimeout(r,0));assert.equal(panValue,0);
+w.attachInlinePreview(null,{});assert.ok(closed>0);
+w.attachInlinePreview(thumb,{...media,preview_url:'https://video.test/clip.mp4'});observe([{isIntersecting:true,intersectionRatio:1}]);
+assert.equal(action('balance').disabled,true); // Don't route non-CORS CDN audio to Web Audio and silence it.
+w.attachInlinePreview(null,{});
+const modal=w.document.createElement('div');modal.innerHTML='<button></button><p></p>';w.document.body.append(modal);
+const photoButton=modal.querySelector('button');
+modal.requestFullscreen=async()=>{fullscreenElement=modal;w.document.dispatchEvent(new w.Event('fullscreenchange'));};
+w.attachPhotoFullscreen(modal,photoButton,modal.querySelector('p'));
+photoButton.click();await new Promise(r=>setTimeout(r,0));assert.equal(fullscreenElement,modal);assert.match(photoButton.textContent,/Exit/);
+await w.document.exitFullscreen();assert.match(photoButton.textContent,/Fullscreen viewer/);
+modal.requestFullscreen=async()=>{throw new Error('denied');};photoButton.click();await new Promise(r=>setTimeout(r,0));assert.match(modal.querySelector('p').textContent,/unavailable/);
+modal.remove();
+console.log('Playback speed, fit/fill/original, audio balance/reset/cleanup/CORS guard and photo fullscreen tests passed');
 dom.window.close();
 console.log('Inline preview tests: five-platform URLs, host validation, viewport loading/unloading, reduced-motion, muted controls and autoplay rejection passed');
