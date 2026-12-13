@@ -60,25 +60,15 @@ action('fullscreen').click();await new Promise(r=>setTimeout(r,0));assert.match(
 w.attachInlinePreview(null,{});
 console.log('Fullscreen, bounded zoom, native-only PiP, PiP viewport lifecycle, cleanup and rejection tests passed');
 
-let panValue=0, closed=0;
-w.AudioContext=class {
-  destination={};
-  createStereoPanner(){return {pan:{set value(v){panValue=v;}},connect(){},disconnect(){}};}
-  createMediaElementSource(){return {connect(){},disconnect(){}};}
-  resume(){return Promise.resolve();}close(){closed++;return Promise.resolve();}
-};
 w.attachInlinePreview(thumb,{...media,preview_url:'https://app.test/clip.mp4'});
 observe([{isIntersecting:true,intersectionRatio:1}]);await new Promise(r=>setTimeout(r,0));
 const nativeVideo=thumb.querySelector('video');
 assert.equal(action('speed').options.length,12);
 for(const rate of ['0.25','1','3']) {action('speed').value=rate;action('speed').dispatchEvent(new w.Event('change'));assert.equal(nativeVideo.playbackRate,Number(rate));}
 for(const mode of ['contain','cover','none']) {action('fit').value=mode;action('fit').dispatchEvent(new w.Event('change'));assert.equal(nativeVideo.style.objectFit,mode);}
-assert.equal(action('balance').disabled,false);
-action('balance').value='-1';action('balance').dispatchEvent(new w.Event('input'));await new Promise(r=>setTimeout(r,0));assert.equal(panValue,-1);
-action('balance-reset').click();await new Promise(r=>setTimeout(r,0));assert.equal(panValue,0);
-w.attachInlinePreview(null,{});assert.ok(closed>0);
-w.attachInlinePreview(thumb,{...media,preview_url:'https://video.test/clip.mp4'});observe([{isIntersecting:true,intersectionRatio:1}]);
-assert.equal(action('balance').disabled,true); // Don't route non-CORS CDN audio to Web Audio and silence it.
+assert.equal(action('balance'),null);
+assert.equal(action('balance-reset'),null);
+assert.doesNotMatch(code,/AudioContext|StereoPanner|createMediaElementSource/);
 w.attachInlinePreview(null,{});
 const modal=w.document.createElement('div');modal.innerHTML='<button></button><p></p>';w.document.body.append(modal);
 const photoButton=modal.querySelector('button');
@@ -88,6 +78,6 @@ photoButton.click();await new Promise(r=>setTimeout(r,0));assert.equal(fullscree
 await w.document.exitFullscreen();assert.match(photoButton.textContent,/Fullscreen viewer/);
 modal.requestFullscreen=async()=>{throw new Error('denied');};photoButton.click();await new Promise(r=>setTimeout(r,0));assert.match(modal.querySelector('p').textContent,/unavailable/);
 modal.remove();
-console.log('Playback speed, fit/fill/original, audio balance/reset/cleanup/CORS guard and photo fullscreen tests passed');
+console.log('Playback speed, fit/fill/original, audio balance removal and photo fullscreen tests passed');
 dom.window.close();
 console.log('Inline preview tests: five-platform URLs, host validation, viewport loading/unloading, reduced-motion, muted controls and autoplay rejection passed');

@@ -55,8 +55,6 @@
 #result .inline-preview:fullscreen .ip-toolbar, #result .inline-preview:fullscreen .ip-status { flex-shrink: 0; }
 
 #result .ip-toolbar select { min-height: 44px; padding: 6px; color: var(--text); background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: 8px; max-width: 100%; }
-#result .ip-toolbar input[type="range"] { width: 110px; min-height: 32px; }
-#result .ip-capability { flex-basis: 100%; color: var(--text-2); font-size: .78rem; line-height: 1.6; }
 #modal:fullscreen { width: 100vw; height: 100dvh; padding: 12px; background: #05070c; overflow: auto; }
 #modal:fullscreen .modal-box { width: 100%; max-width: none; max-height: 100%; }
 #modal:fullscreen .lightbox > img { width: 100%; max-height: calc(100dvh - 190px); object-fit: contain; }

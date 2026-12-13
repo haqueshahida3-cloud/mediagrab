@@ -65,7 +65,6 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
   const zoomReset = button('zoom-reset', 'Reset zoom · 100%', 'জুম রিসেট · 100%');
   const zoomIn = button('zoom-in', 'Zoom in +', 'বড় করুন +');
   let zoom = 1;
-  let audioContext, audioSource, panner;
   const makeSelect = (name, text, values) => {
     const label = document.createElement('label'); label.append(document.createTextNode(text));
     const select = document.createElement('select'); select.dataset.action = name;
@@ -74,54 +73,15 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
   };
   const fit = makeSelect('fit', tr('Video size', 'ভিডিওর আকার'), [['contain', tr('Fit', 'ফিট')], ['cover', tr('Fill', 'ভরাট')], ['none', tr('Original size', 'মূল আকার')]]);
   const speed = makeSelect('speed', tr('Playback speed', 'চালানোর গতি'), Array.from({length:12}, (_, i) => { const n = (i+1)/4; return [String(n), n + '×']; })); speed.value = '1';
-  const balanceLabel = document.createElement('label'); balanceLabel.textContent = tr('Audio balance · L / R', 'অডিও ব্যালান্স · বাম / ডান');
-  const balance = document.createElement('input'); balance.type = 'range'; balance.min = '-1'; balance.max = '1'; balance.step = '.05'; balance.value = '0'; balance.dataset.action = 'balance';
-  balance.setAttribute('aria-label', tr('Audio balance, left to right', 'অডিও ব্যালান্স, বাম থেকে ডান'));
-  const balanceValue = document.createElement('output'); balanceValue.textContent = tr('Center', 'মাঝখানে');
-  balanceLabel.append(balance, balanceValue); toolbar.append(balanceLabel);
-  const center = button('balance-reset', 'Center audio', 'অডিও মাঝখানে');
-  const balanceNote = document.createElement('small'); balanceNote.className = 'ip-capability'; toolbar.append(balanceNote);
-  function releaseAudio() {
-    audioSource?.disconnect(); panner?.disconnect(); audioContext?.close().catch(() => {});
-    audioContext = audioSource = panner = undefined;
-  }
-  function balanceSupported() {
-    if (!video || !(window.AudioContext || window.webkitAudioContext)) return false;
-    try { return new URL(video.currentSrc || video.src).origin === location.origin || video.crossOrigin === 'anonymous'; } catch { return false; }
-  }
   fit.addEventListener('change', () => { if (video) video.style.objectFit = fit.value; }, options);
   speed.addEventListener('change', () => {
     if (!video) return;
     try { video.playbackRate = Number(speed.value); } catch { speed.value = String(video.playbackRate); status.textContent = tr('This browser does not support that playback speed.', 'এই গতি ব্রাউজারে সমর্থিত নয়।'); }
   }, options);
-  async function setBalance() {
-    if (!balanceSupported()) return;
-    try {
-      if (!audioContext) {
-        const Context = window.AudioContext || window.webkitAudioContext; audioContext = new Context();
-        // Create the panner before routing: unsupported browsers keep native audio untouched.
-        panner = audioContext.createStereoPanner(); audioSource = audioContext.createMediaElementSource(video);
-        audioSource.connect(panner); panner.connect(audioContext.destination);
-      }
-      await audioContext.resume();
-      if (gone) return;
-      panner.pan.value = Number(balance.value);
-      balanceValue.textContent = Number(balance.value) === 0 ? tr('Center', 'মাঝখানে') : (Number(balance.value) < 0 ? 'L ' : 'R ') + Math.round(Math.abs(Number(balance.value)) * 100) + '%';
-    } catch {
-      if (audioSource && audioContext) { audioSource.disconnect(); audioSource.connect(audioContext.destination); }
-      balance.disabled = true; center.disabled = true;
-      balanceNote.textContent = tr('Audio balance is unavailable in this browser.', 'এই ব্রাউজারে অডিও ব্যালান্স পাওয়া যাচ্ছে না।');
-    }
-  }
-  balance.addEventListener('input', setBalance, options);
-  center.addEventListener('click', () => { balance.value = '0'; setBalance(); }, options);
-
   const inPip = () => video && (document.pictureInPictureElement === video || video.webkitPresentationMode === 'picture-in-picture');
   function updateControls() {
     const native = !!video && !inPip();
     fit.disabled = !native; speed.disabled = !video;
-    balance.disabled = center.disabled = !balanceSupported();
-    balanceNote.textContent = balanceSupported() ? tr('Balance affects this preview only.', 'ব্যালান্স শুধু এই প্রিভিউতে প্রযোজ্য।') : tr('Balance needs native video, Web Audio and a same-origin or CORS-enabled source. Embedded players use their own speed/size controls.', 'ব্যালান্সের জন্য native video, Web Audio ও same-origin বা CORS অনুমতিযুক্ত উৎস দরকার। Embed-এর নিজস্ব গতি/আকার controls ব্যবহার করুন।');
     pip.disabled = !video || !(document.pictureInPictureEnabled && video.requestPictureInPicture || video.webkitSupportsPresentationMode?.('picture-in-picture'));
     pip.title = pip.disabled ? tr('PiP requires a supported native video. For embeds, use the platform player controls.', 'PiP-এর জন্য সমর্থিত native video দরকার। Embed-এর নিজস্ব controls ব্যবহার করুন।') : '';
     pip.textContent = inPip() ? tr('Exit PiP', 'PiP বন্ধ করুন') : tr('Picture-in-Picture', 'পিকচার-ইন-পিকচার');
@@ -181,7 +141,6 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
       const useFallback = () => {
         clearTimeout(previewTimer);
         video?.pause(); video?.removeAttribute('src'); video?.load();
-        releaseAudio(); balance.value = '0';
         source = ''; video = null; started = false; zoom = 1; updateControls();
         if (embed) {
           if (!document.hidden && visible && (auto || manual)) embedPlayer(manual);
@@ -218,7 +177,7 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
   } else { visible = true; /* No viewport observer: require an explicit Play rather than loading offscreen. */ }
   removalObserver = new MutationObserver(() => { if (!thumb.isConnected) destroy(); });
   removalObserver.observe(document.body, { childList: true, subtree: true });
-  function destroy() { gone = true; releaseAudio(); if (document.pictureInPictureElement && document.pictureInPictureElement === video) document.exitPictureInPicture?.().catch(() => {}); if (video?.webkitPresentationMode === 'picture-in-picture') { try { video.webkitSetPresentationMode('inline'); } catch {} } clearTimeout(previewTimer); removalObserver?.disconnect(); controller.abort(); observer?.disconnect(); video?.pause(); video?.removeAttribute('src'); video?.load(); frame?.remove(); }
+  function destroy() { gone = true; if (document.pictureInPictureElement && document.pictureInPictureElement === video) document.exitPictureInPicture?.().catch(() => {}); if (video?.webkitPresentationMode === 'picture-in-picture') { try { video.webkitSetPresentationMode('inline'); } catch {} } clearTimeout(previewTimer); removalObserver?.disconnect(); controller.abort(); observer?.disconnect(); video?.pause(); video?.removeAttribute('src'); video?.load(); frame?.remove(); }
   cleanup = destroy;
 }
 
