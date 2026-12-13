@@ -180,6 +180,7 @@ def resolve_short_tiktok(url: str) -> str:
 
 
 def tiktok_photo(url: str) -> dict | None:
+    url = resolve_short_tiktok(url)
     m = _TT_ID.search(urlparse(url).path)
     if not m:
         return None
@@ -204,7 +205,7 @@ def tiktok_photo(url: str) -> dict | None:
         if str(status) == "10231":
             code, msg = humanize_error("status code 10231")
             raise MediaError(msg, code)
-        if data:
+        if isinstance(data, dict) and (data.get("imagePost") or {}).get("images"):
             break
     images = ((data or {}).get("imagePost") or {}).get("images") or []
     if not images:
@@ -736,7 +737,11 @@ def find_gallery(url: str, platform: str, info: dict | None = None, *, after_err
         if platform == "instagram" and info:
             return from_instagram(info, url)
         if platform == "tiktok":
-            return tiktok_photo(url)
+            target = resolve_short_tiktok(url)
+            # A photo probe must not prevent normal video extraction.
+            if not after_error and "/photo/" not in urlparse(target).path:
+                return None
+            return tiktok_photo(target)
         if platform == "twitter":
             return twitter_media(url)
         if platform == "facebook":
