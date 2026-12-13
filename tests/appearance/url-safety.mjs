@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const core=readFileSync(new URL('../../core.js',import.meta.url),'utf8');
+const fn=core.slice(core.indexOf('export function safeMediaUrl'),core.indexOf('\nexport const sleep'));
+const {safeMediaUrl}=await import('data:text/javascript;base64,'+Buffer.from(fn).toString('base64'));
+for(const value of ['javascript:alert(1)','JaVaScRiPt:alert(1)','data:text/html,<svg onload=alert(1)>','//evil.test','/\\evil.test','https://user:pass@evil.test','https://ok.test/\nfoo','\tjavascript:alert(1)']) assert.equal(safeMediaUrl(value),'',value);
+assert.equal(safeMediaUrl('/api/thumb?u=encoded&s=signed'),'/api/thumb?u=encoded&s=signed');
+assert.equal(safeMediaUrl('https://cdn.test/a.png'),'https://cdn.test/a.png');
+const app=readFileSync(new URL('../../app.js',import.meta.url),'utf8');
+assert.ok(app.includes('esc(safeMediaUrl(d.webpage_url))'));
+assert.ok(app.includes('esc(safeMediaUrl(it.full || it.preview))'));
+console.log('Safe media URL tests passed: executable schemes, credentials, controls, backslashes and safe links');

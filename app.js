@@ -1,6 +1,6 @@
 // MediaGrab downloader app (home page) — vanilla JS modules, no build step.
 import {
-  $, $$, esc, sleep, truncate, store, ui, t, STRINGS, locale, localDigits, fmtNum, fmtCompact, fmtBytes, fmtSpeed, fmtDur,
+  $, $$, esc, safeMediaUrl, sleep, truncate, store, ui, t, STRINGS, locale, localDigits, fmtNum, fmtCompact, fmtBytes, fmtSpeed, fmtDur,
   fmtDate, timeAgo, applyI18n, setLang, onLang, extractUrl, detectPlatform, pname, api, toast, openModal, closeModal,
   modalOpen, icon, brandIcon, hydrateIcons, initChrome, showShortcuts, THEMES, ACCENTS, BACKGROUNDS, themePref, setTheme,
   langName, openWallpaperPicker,
@@ -392,7 +392,7 @@ function renderVideo(d, keepTab = false) {
   <article class="card result-card">
     <div class="rc-top">
       <div class="rc-thumb ${portrait ? 'portrait' : ''}" id="rcThumb" role="button" tabindex="0" aria-label="${esc(t('rc.preview'))}">
-        ${d.thumbnail ? `<img src="${esc(d.thumbnail)}" alt="" decoding="async" data-fallback>` : ''}
+        ${d.thumbnail ? `<img src="${esc(safeMediaUrl(d.thumbnail))}" alt="" decoding="async" data-fallback>` : ''}
         <div class="play"><span>${icon('play')}</span></div>
         ${d.duration ? `<span class="rc-duration">${fmtDur(d.duration)}</span>` : ''}
         <span class="rc-pf pf-${esc(d.platform)}">${brandIcon(d.platform)}${esc(pname(d.platform))}</span>
@@ -407,7 +407,7 @@ function renderVideo(d, keepTab = false) {
         ${d.too_long ? `<div class="notice">${icon('alert')}<div>${esc(t('rc.tooLong', { m: localDigits(maxMin) }))}</div></div>` : ''}
         ${d.playlist_url ? `<div class="notice info">${icon('list')}<div>${esc(t('rc.inPlaylist'))} <button class="chip-btn" id="loadPlaylistBtn" style="margin:6px 0 0">${icon('list')}${esc(t('rc.loadPlaylist'))}</button></div></div>` : ''}
         <div class="rc-links">
-          <a class="chip-btn" href="${esc(d.webpage_url)}" target="_blank" rel="noopener noreferrer">${icon('external')}${esc(t('rc.open'))}</a>
+          <a class="chip-btn" href="${esc(safeMediaUrl(d.webpage_url))}" target="_blank" rel="noopener noreferrer">${icon('external')}${esc(t('rc.open'))}</a>
           <button class="chip-btn" type="button" data-copy="${esc(d.webpage_url)}">${icon('copy')}${esc(t('rc.copy'))}</button>
           ${captionBtn(d)}
           ${navigator.share ? `<button class="chip-btn" type="button" id="shareBtn">${icon('share')}${esc(t('rc.share'))}</button>` : ''}
@@ -510,9 +510,9 @@ function audioPanel(d) {
 function thumbsPanel(d) {
   if (!d.thumbnails.length) return `<div class="empty-note">${esc(t('rc.noThumbs'))}</div>`;
   return `<div class="thumb-grid">${d.thumbnails.map((th) => `
-    <div class="thumb-card"><div class="ti"><img loading="lazy" decoding="async" src="${esc(th.url)}" alt="" data-fallback></div>
+    <div class="thumb-card"><div class="ti"><img loading="lazy" decoding="async" src="${esc(safeMediaUrl(th.url))}" alt="" data-fallback></div>
       <div class="tf"><span>${esc(localDigits(th.label === 'Original' ? t('rc.original') : th.label))}</span>
-      <a class="chip-btn" href="${esc(th.download)}" download>${icon('download')}${esc(t('btn.save'))}</a></div></div>`).join('')}</div>`;
+      <a class="chip-btn" href="${esc(safeMediaUrl(th.download))}" download>${icon('download')}${esc(t('btn.save'))}</a></div></div>`).join('')}</div>`;
 }
 
 function subsPanel(d) {
@@ -811,7 +811,7 @@ function renderGallery(d, keep = false) {
   $('#result').innerHTML = `
   <article class="card gallery-card">
     <div class="g-head">
-      <div class="g-cover">${d.thumbnail ? `<img src="${esc(d.thumbnail)}" alt="" decoding="async" data-fallback>` : ''}</div>
+      <div class="g-cover">${d.thumbnail ? `<img src="${esc(safeMediaUrl(d.thumbnail))}" alt="" decoding="async" data-fallback>` : ''}</div>
       <div style="min-width:0">
         <div class="rc-kickers">${mtBadge(d.media_type)}<span class="pl-kicker pf-${esc(d.platform)}">${brandIcon(d.platform)}${esc(pname(d.platform))}</span></div>
         <h2>${esc(d.title)}</h2>
@@ -833,7 +833,7 @@ function renderGallery(d, keep = false) {
           ${visual.length > 1 ? `<label class="g-check" aria-label="${esc(t('g.of', { i: localDigits(it.index), n: localDigits(visual.length) }))}"><input type="checkbox" data-gsel="${it.index}" ${state.gsel.has(it.index) ? 'checked' : ''}>${icon('check')}</label>` : ''}
           ${visual.length > 1 ? `<span class="g-idx">${localDigits(it.index)}/${localDigits(visual.length)}</span>` : ''}
           <div class="g-media" data-view="${it.index}" role="button" tabindex="0" aria-label="${esc(t('g.view'))}">
-            ${it.preview ? `<img loading="lazy" decoding="async" src="${esc(it.preview)}" alt="${esc(it.alt || '')}" data-fallback>` : icon(it.type === 'video' ? 'film' : 'image')}
+            ${it.preview ? `<img loading="lazy" decoding="async" src="${esc(safeMediaUrl(it.preview))}" alt="${esc(it.alt || '')}" data-fallback>` : icon(it.type === 'video' ? 'film' : 'image')}
             ${it.type === 'video' ? `<span class="g-type">${icon('play')}${it.duration ? fmtDur(it.duration) : esc(t('mt.video'))}</span>` : ''}
           </div>
           <div class="g-foot"><span>${esc(it.label ? localDigits(it.label) : (it.ext || '').toUpperCase())}${it.label && it.ext ? ' · ' + esc(it.ext.toUpperCase()) : ''}</span>
@@ -902,8 +902,8 @@ function openLightbox(d, index) {
   const draw = () => {
     const it = visual[pos];
     const media = it.type === 'image'
-      ? `<img src="${esc(it.full || it.preview)}" alt="${esc(it.alt || '')}">`
-      : `<div style="position:relative">${it.preview ? `<img src="${esc(it.preview)}" alt="">` : ''}<div class="max-note" style="margin-top:10px">${icon('film')}<div>${esc(t('mt.video'))}${it.duration ? ' · ' + fmtDur(it.duration) : ''}${it.label ? ' · ' + esc(it.label) : ''}</div></div></div>`;
+      ? `<img src="${esc(safeMediaUrl(it.full || it.preview))}" alt="${esc(it.alt || '')}">`
+      : `<div style="position:relative">${it.preview ? `<img src="${esc(safeMediaUrl(it.preview))}" alt="">` : ''}<div class="max-note" style="margin-top:10px">${icon('film')}<div>${esc(t('mt.video'))}${it.duration ? ' · ' + fmtDur(it.duration) : ''}${it.label ? ' · ' + esc(it.label) : ''}</div></div></div>`;
     openModal(`${t('g.of', { i: localDigits(pos + 1), n: localDigits(visual.length) })} · ${truncate(d.title, 50)}`, `
       <div class="lightbox">${media}
         <div class="lb-nav">
@@ -948,7 +948,7 @@ function renderPlaylist(d, keep = false) {
   $('#result').innerHTML = `
   <article class="card pl-card">
     <div class="pl-head">
-      <div class="ph">${d.thumbnail ? `<img src="${esc(d.thumbnail)}" alt="" data-fallback>` : ''}</div>
+      <div class="ph">${d.thumbnail ? `<img src="${esc(safeMediaUrl(d.thumbnail))}" alt="" data-fallback>` : ''}</div>
       <div style="min-width:0">
         <div class="rc-kickers">${mtBadge('playlist')}<span class="pl-kicker pf-${esc(d.platform)}">${brandIcon(d.platform)}${esc(t('pl.kicker', { p: pname(d.platform) }))}</span></div>
         <h2>${esc(d.title)}</h2>
@@ -965,7 +965,7 @@ function renderPlaylist(d, keep = false) {
       <div class="pl-item">
         <input type="checkbox" class="pl-check" data-idx="${e.index}" ${e.nested ? 'disabled' : 'checked'} aria-label="${esc(e.title)}">
         <span class="idx">${localDigits(e.index)}</span>
-        <div class="pt">${e.thumbnail ? `<img loading="lazy" decoding="async" src="${esc(e.thumbnail)}" alt="" data-fallback>` : ''}${e.duration ? `<span>${fmtDur(e.duration)}</span>` : ''}</div>
+        <div class="pt">${e.thumbnail ? `<img loading="lazy" decoding="async" src="${esc(safeMediaUrl(e.thumbnail))}" alt="" data-fallback>` : ''}${e.duration ? `<span>${fmtDur(e.duration)}</span>` : ''}</div>
         <div class="pi"><b title="${esc(e.title)}">${esc(e.title)}</b><small>${esc(e.uploader || '')}</small></div>
         <div class="pa"><span class="pl-state hidden" data-plstate="${e.index}"></span>${e.url ? `<button class="chip-btn" type="button" data-plopen="${esc(e.url)}">${icon('eye')}${esc(t('pl.open'))}</button>` : ''}</div>
       </div>`).join('')}</div>
@@ -1338,7 +1338,7 @@ function queueItemHtml(j) {
   const kindIcon = j.kind === 'audio' ? 'music' : j.kind === 'gallery' ? 'images' : 'film';
   const c = itemContent(j);
   return `
-    <div class="q-thumb">${j.thumbnail ? `<img src="${esc(j.thumbnail)}" alt="" loading="lazy" data-fallback>` : icon(kindIcon)}<span class="qk pf-${esc(j.platform)}">${brandIcon(j.platform)}</span></div>
+    <div class="q-thumb">${j.thumbnail ? `<img src="${esc(safeMediaUrl(j.thumbnail))}" alt="" loading="lazy" data-fallback>` : icon(kindIcon)}<span class="qk pf-${esc(j.platform)}">${brandIcon(j.platform)}</span></div>
     <div class="q-body">
       <div class="q-title" data-slot="title" title="${esc(j.title || j.url)}">${esc(j.title || j.url)}</div>
       <div class="q-meta" data-slot="meta">${c.meta}</div>
@@ -1441,7 +1441,7 @@ function renderActiveJobCard() {
   slot.innerHTML = `
     <div class="active-job-card st-${esc(j.status)}" data-inline-jid="${esc(j.id)}" data-status="${esc(j.status)}">
       <div class="aj-thumb">
-        ${j.thumbnail ? `<img src="${esc(j.thumbnail)}" alt="" data-fallback>` : icon(kindIcon)}
+        ${j.thumbnail ? `<img src="${esc(safeMediaUrl(j.thumbnail))}" alt="" data-fallback>` : icon(kindIcon)}
         <span class="qk pf-${esc(j.platform)}">${brandIcon(j.platform)}</span>
       </div>
       <div class="aj-body">
@@ -1500,7 +1500,7 @@ function renderQueue() {
     <p class="muted" style="font-size:.76rem;margin:0 2px 10px">${esc(t('q.parallelInfo', { n: localDigits(maxParallel()) }))}</p>
     <div class="q-list">
       ${state.pending.map((p) => `<div class="q-item st-queued" data-pid="${p.cid}">
-        <div class="q-thumb">${p.thumbnail ? `<img src="${esc(p.thumbnail)}" alt="" data-fallback>` : icon('clock')}</div>
+        <div class="q-thumb">${p.thumbnail ? `<img src="${esc(safeMediaUrl(p.thumbnail))}" alt="" data-fallback>` : icon('clock')}</div>
         <div class="q-body"><div class="q-title">${esc(p.title)}</div>
           <div class="q-meta"><span class="q-tag">${esc(p.body.label || p.body.quality)}</span><span class="q-stage"><span class="st-dot"></span>${esc(t('stage.waiting'))}</span></div>
           <div class="q-actions"><button class="chip-btn danger" data-pa="${p.cid}">${icon('x')}${esc(t('q.cancel'))}</button></div></div></div>`).join('')}
@@ -1639,7 +1639,7 @@ function renderHistory() {
     <div class="q-list recent-list">${state.recent.length ? state.recent.map((r, i) => {
       const live = r.expires && r.expires > now && state.jobs.get(r.id)?.status === 'finished';
       return `<div class="h-item" data-ri="${i}">
-        <div class="ht pf-${esc(r.platform)}">${r.thumb ? `<img src="${esc(r.thumb)}" alt="" loading="lazy" data-fallback>` : brandIcon(r.platform)}</div>
+        <div class="ht pf-${esc(r.platform)}">${r.thumb ? `<img src="${esc(safeMediaUrl(r.thumb))}" alt="" loading="lazy" data-fallback>` : brandIcon(r.platform)}</div>
         <div style="min-width:0"><b>${esc(r.filename || r.title)}</b><small>${esc(r.label || '')} · ${esc(fmtBytes(r.size))} · ${esc(timeAgo(r.ts))}${live ? '' : ' · ' + esc(t('h.expired'))}</small></div>
         <button class="chip-btn ${live ? 'primary' : ''}" type="button" data-rsave="${i}">${icon(live ? 'save' : 'refresh')}${esc(live ? t('h.saveAgain') : t('h.again'))}</button>
       </div>`;
@@ -1647,7 +1647,7 @@ function renderHistory() {
     <div class="drawer-tools" style="margin-top:14px"><span>${esc(t('h.links'))} · ${esc(localDigits(state.history.length))}</span>${state.history.length ? `<button class="chip-btn" id="clearHist">${icon('trash')}${esc(t('h.clear'))}</button>` : ''}</div>
     <div class="q-list">${state.history.map((h, i) => `
       <div class="h-item" data-hi="${i}" role="button" tabindex="0">
-        <div class="ht pf-${esc(h.platform)}">${h.thumb ? `<img src="${esc(h.thumb)}" alt="" loading="lazy" data-fallback>` : brandIcon(h.platform)}</div>
+        <div class="ht pf-${esc(h.platform)}">${h.thumb ? `<img src="${esc(safeMediaUrl(h.thumb))}" alt="" loading="lazy" data-fallback>` : brandIcon(h.platform)}</div>
         <div style="min-width:0"><b>${esc(h.title)}</b><small>${esc(pname(h.platform))}${h.mt ? ' · ' + esc(t('mt.' + h.mt)) : ''} · ${esc(timeAgo(h.ts))}</small></div>
         <span class="chip-btn">${icon('arrow-right')}</span>
       </div>`).join('')}</div>`;

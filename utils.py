@@ -70,14 +70,37 @@ def _is_public_ip(ip: str) -> bool:
         addr = ipaddress.ip_address(ip)
     except ValueError:
         return False
-    return not (
-        addr.is_private
-        or addr.is_loopback
-        or addr.is_link_local
-        or addr.is_multicast
-        or addr.is_reserved
-        or addr.is_unspecified
-    )
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.sixtofour or addr.teredo:
+            return False
+        if addr.ipv4_mapped:
+            addr = addr.ipv4_mapped
+    return addr.is_global and not addr.is_multicast
+
+
+def public_addresses(url: str) -> list[str]:
+    """Validate strict outbound URLs and return only public DNS answers for connection pinning."""
+    if not isinstance(url, str) or len(url) > 4096 or any(ord(c) < 33 or ord(c) == 127 for c in url) or "\\" in url:
+        raise InvalidURL("This address is not allowed")
+    try:
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username is not None or parsed.password is not None:
+            raise InvalidURL("Only public http(s) links without credentials are allowed")
+        host = parsed.hostname.lower().rstrip('.')
+        if '%' in host or host == 'localhost' or host.endswith(('.local', '.internal', '.localhost')):
+            raise InvalidURL("This address is not allowed")
+        port = parsed.port if parsed.port is not None else (443 if parsed.scheme == 'https' else 80)
+        if port not in (80, 443):
+            raise InvalidURL("Only standard HTTP(S) ports are allowed")
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except (OSError, UnicodeError, ValueError) as exc:
+        if isinstance(exc, InvalidURL):
+            raise
+        raise InvalidURL("Could not resolve this website — check the link") from None
+    addresses = list(dict.fromkeys(info[4][0] for info in infos))
+    if not addresses or not all(_is_public_ip(ip) for ip in addresses):
+        raise InvalidURL("This address is not allowed")
+    return addresses
 
 
 def validate_public_url(raw: str) -> str:
@@ -86,34 +109,17 @@ def validate_public_url(raw: str) -> str:
     if not url or len(url) > 2048:
         raise InvalidURL("Please paste a valid video link (https://...)")
     require_supported_media(url)
-    parsed = urlparse(url)
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        raise InvalidURL("Only http(s) links are supported")
-    host = parsed.hostname.lower()
-    if host in {"localhost"} or host.endswith((".local", ".internal", ".localhost")):
-        raise InvalidURL("This address is not allowed")
-    try:
-        infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80))
-    except (socket.gaierror, UnicodeError):
-        raise InvalidURL("Could not resolve this website — check the link") from None
-    if not infos or not all(_is_public_ip(info[4][0]) for info in infos):
-        raise InvalidURL("This address is not allowed")
+    public_addresses(url)
     return url
 
 
 def is_public_http_url(url: str) -> bool:
-    """True when `url` is http(s) and its host resolves only to public addresses (SSRF guard for media CDNs)."""
+    """Validate every DNS answer; actual fetchers must also pin connections/check redirects."""
     try:
-        parsed = urlparse(url)
-        if parsed.scheme not in ("http", "https") or not parsed.hostname:
-            return False
-        host = parsed.hostname.lower()
-        if host == "localhost" or host.endswith((".local", ".internal", ".localhost")):
-            return False
-        infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80))
-    except (OSError, UnicodeError, ValueError):
+        public_addresses(url)
+        return True
+    except InvalidURL:
         return False
-    return bool(infos) and all(_is_public_ip(info[4][0]) for info in infos)
 
 
 _ILLEGAL = re.compile(r'[\\/:*?"<>|\x00-\x1f\x7f]+')
