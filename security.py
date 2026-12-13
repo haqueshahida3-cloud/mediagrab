@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from fastapi import Request
+from starlette.requests import ClientDisconnect
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
 from . import botguard
@@ -86,21 +87,36 @@ async def security_middleware(request: Request, call_next):
         proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip()
         host = request.headers.get("host", "")
         if proto == "http" and not host.startswith(("localhost", "127.0.0.1", "0.0.0.0")):
-            return RedirectResponse(str(request.url.replace(scheme="https")), status_code=308)
+            return secure_response(request, RedirectResponse(str(request.url.replace(scheme="https")), status_code=308))
 
     # 2) Request size limits (uploads stream with their own limit)
     if request.method in ("POST", "PUT", "PATCH"):
         limit = settings.max_upload_mb * MB if path == UPLOAD_PATH else settings.max_json_body_kb * 1024
         length = request.headers.get("content-length")
-        if length is not None and (not length.isdigit() or int(length) > limit):
-            return JSONResponse({"error": "Request is too large.", "code": "too_large"}, status_code=413)
+        lengths = request.headers.getlist("content-length")
+        # Reject ambiguous framing even if a proxy would normally normalize it.
+        if len(lengths) > 1 or length is not None and request.headers.get("transfer-encoding"):
+            return secure_response(request, JSONResponse({"error": "Ambiguous request framing.", "code": "invalid_framing"}, status_code=400))
+        if length is not None and (not length.isascii() or not length.isdigit() or len(length) > 20 or int(length) > limit):
+            return secure_response(request, JSONResponse({"error": "Request is too large.", "code": "too_large"}, status_code=413))
         if length is None and path != UPLOAD_PATH and request.headers.get("transfer-encoding"):
-            return JSONResponse({"error": "Chunked request bodies are not accepted.", "code": "length_required"},
-                                status_code=411)
+            return secure_response(request, JSONResponse({"error": "Chunked request bodies are not accepted.", "code": "length_required"}, status_code=411))
+        if path != UPLOAD_PATH:
+            # Count actual bytes, not just a client-provided Content-Length. Keep only a
+            # bounded small API body; uploads retain their dedicated streaming limiter.
+            body = bytearray()
+            try:
+                async for chunk in request.stream():
+                    if len(body) + len(chunk) > limit:
+                        return secure_response(request, JSONResponse({"error": "Request is too large.", "code": "too_large"}, status_code=413))
+                    body.extend(chunk)
+            except ClientDisconnect:
+                return secure_response(request, JSONResponse({"error": "Incomplete request body.", "code": "incomplete_body"}, status_code=400))
+            request._body = bytes(body)  # Starlette's cached receive replays this to downstream handlers.
 
     # 3) Invisible bot protection (no-op unless BOT_PROTECTION + keys are configured)
     if botguard.blocks(request):
-        return botguard.blocked_response()
+        return secure_response(request, botguard.blocked_response())
 
     # Starlette only adds HEAD to a route's allowed methods (bare `Route` objects), so GET-only endpoints
     # answered HEAD with 405 — and a 405 carries a JSON body, which is itself invalid for HEAD. `HEAD` is
@@ -108,6 +124,12 @@ async def security_middleware(request: Request, call_next):
     # `FileResponse`/`StreamingResponse` send headers only — the file is never read. `_head_safe` then
     # guarantees no payload for plain `Response` objects. Uptime monitors, proxies and CDNs rely on this.
     response = await call_next(request)
+    return secure_response(request, response)
+
+
+def secure_response(request: Request, response: Response) -> Response:
+    """Apply the same headers to normal responses and middleware rejections."""
+    path = request.url.path
     if request.method == "HEAD":
         response = _head_safe(response)
 
@@ -128,7 +150,7 @@ async def security_middleware(request: Request, call_next):
     if path.startswith("/api/") and "cache-control" not in h:
         h["Cache-Control"] = "no-store"
     elif path.startswith("/static/") and response.status_code in (200, 304) and "cache-control" not in h:
-        if "v=" in request.url.query or path.startswith(("/static/fonts/", "/static/icons/")):
+        if request.query_params.get("v") or path.startswith(("/static/fonts/", "/static/icons/")):
             # versioned URLs (?v=<version>), fonts and icons never change in place → cache for a week
             h["Cache-Control"] = "public, max-age=604800, stale-while-revalidate=86400"
         else:
