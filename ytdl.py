@@ -83,6 +83,8 @@ _ERROR_RULES: list[tuple[tuple[str, ...], str, str]] = [
      "yt_blocked",
      "YouTube is refusing requests from this server right now. Please try again in a few minutes "
      "(server admin: refresh the YouTube cookies or configure a proxy — see the admin dashboard)."),
+    (("status code 10231",), "tiktok_region",
+     "TikTok did not make this post available to the server (10231). A public link can still be region-restricted. Check that the post is available in the server region."),
     (("quality_unavailable",), "quality_unavailable",
      "This quality isn't available for this video right now. Please choose another quality."),
     (("requested format is not available", "requested format not available"), "format_unavailable",
@@ -269,6 +271,8 @@ def youtube_attempts(platform: str, first: list[str] | None = None, first_cookie
     """Extraction plan. YouTube: configured clients → fallback clients; with cookies first (if any), then without
     (rotated/flagged cookies are a common cause of 'Failed to extract any player response')."""
     have = has_cookies(platform)
+    if platform == "tiktok":
+        return [Attempt(None, False)] + ([Attempt(None, True)] if have else [])
     if platform != "youtube":
         return [Attempt(None, have)]
     groups: list[list[str]] = []
@@ -283,10 +287,10 @@ def youtube_attempts(platform: str, first: list[str] | None = None, first_cookie
 
 
 @contextmanager
-def ydl_session(platform: str, logger: CollectLogger | None = None, **extra) -> Iterator[yt_dlp.YoutubeDL]:
+def ydl_session(platform: str, logger: CollectLogger | None = None, *, use_cookies: bool = True, **extra) -> Iterator[yt_dlp.YoutubeDL]:
     """A YoutubeDL instance with our defaults + private cookies (used by the photo engine)."""
     logger = logger or CollectLogger()
-    with private_cookies(platform) as cookiefile:
+    with private_cookies(platform, enabled=use_cookies) as cookiefile:
         opts = base_opts(platform, logger)
         opts.update({"skip_download": True, **extra})
         if cookiefile:
@@ -495,6 +499,9 @@ def _extract_info(url: str, playlist: bool = False) -> dict:
             network_retry_done = True
             time.sleep(1.5)
             continue  # same attempt once more
+        if platform == "tiktok" and code in {"forbidden", "network", "invalid_url", "login_required"} and i + 1 < len(attempts):
+            i += 1
+            continue
         if platform == "youtube" and is_youtube_retryable(last_error):
             i += 1
             continue
