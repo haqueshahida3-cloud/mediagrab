@@ -75,6 +75,11 @@ YT_RETRY_MARKERS = BOT_MARKERS + (
     "try again later",
     "unable to extract initial player response",
     "no video formats found",
+    "unable to extract signature",
+    "signature extraction failed",
+    "nsig extraction failed",
+    "javascript challenge",
+    "no supported javascript runtime",
 )
 
 _ERROR_RULES: list[tuple[tuple[str, ...], str, str]] = [
@@ -85,6 +90,10 @@ _ERROR_RULES: list[tuple[tuple[str, ...], str, str]] = [
      "yt_blocked",
      "YouTube did not return a usable player response to this server. This can be caused by an outdated extractor, "
      "missing JavaScript challenge support, expired cookies or the server network. Open the original video or retry after the server configuration is checked."),
+    (("status code 10231",), "tiktok_region",
+     "TikTok did not make this post available to the server (10231). A public link can still be region-restricted. Check that the post is available in the server region."),
+    (("no supported javascript runtime", "javascript challenge", "signature extraction failed", "nsig extraction failed", "unable to extract signature"), "yt_runtime",
+     "YouTube extraction needs a working JavaScript runtime and current yt-dlp components. The server administrator should check the deployment."),
     (("quality_unavailable",), "quality_unavailable",
      "This quality isn't available for this video right now. Please choose another quality."),
     (("requested format is not available", "requested format not available"), "format_unavailable",
@@ -306,6 +315,8 @@ def youtube_attempts(platform: str, first: list[str] | None = None, first_cookie
     """Extraction plan. YouTube: configured clients → fallback clients; with cookies first (if any), then without
     (rotated/flagged cookies are a common cause of 'Failed to extract any player response')."""
     have = has_cookies(platform)
+    if platform == "tiktok":
+        return [Attempt(None, False)] + ([Attempt(None, True)] if have else [])
     if platform != "youtube":
         return [Attempt(None, have)]
     groups: list[list[str]] = []
@@ -320,10 +331,10 @@ def youtube_attempts(platform: str, first: list[str] | None = None, first_cookie
 
 
 @contextmanager
-def ydl_session(platform: str, logger: CollectLogger | None = None, **extra) -> Iterator[yt_dlp.YoutubeDL]:
+def ydl_session(platform: str, logger: CollectLogger | None = None, *, use_cookies: bool = True, **extra) -> Iterator[yt_dlp.YoutubeDL]:
     """A YoutubeDL instance with our defaults + private cookies (used by the photo engine)."""
     logger = logger or CollectLogger()
-    with private_cookies(platform) as cookiefile:
+    with private_cookies(platform, enabled=use_cookies) as cookiefile:
         opts = base_opts(platform, logger)
         opts.update({"skip_download": True, **extra})
         if cookiefile:
@@ -542,7 +553,10 @@ def _extract_info(url: str, playlist: bool = False) -> dict:
             network_retry_done = True
             time.sleep(1.5)
             continue  # same attempt once more
-        if platform == "youtube" and is_youtube_retryable(last_error):
+        if platform == "tiktok" and code in {"forbidden", "network", "invalid_url", "login_required"} and i + 1 < len(attempts):
+            i += 1
+            continue
+        if platform == "youtube" and code not in {"private", "geo_blocked", "age_restricted", "login_required", "bot_check", "rate_limited"} and (is_youtube_retryable(last_error) or code in {"network", "invalid_url", "yt_runtime"}):
             i += 1
             continue
         break

@@ -155,46 +155,76 @@ def resolve_short_tiktok(url: str) -> str:
     host = (urlparse(url).hostname or "").lower()
     if host not in ("vm.tiktok.com", "vt.tiktok.com") and not urlparse(url).path.startswith("/t/"):
         return url
+    # Validate each redirect before requesting it; never follow arbitrary hosts.
+    from urllib.parse import urljoin
+    current = url
     try:
-        with httpx.Client(follow_redirects=True, timeout=15, headers={"User-Agent": BROWSER_UA},
+        with httpx.Client(follow_redirects=False, timeout=10, headers={"User-Agent": BROWSER_UA},
                           proxy=settings.proxy or None) as c:
-            r = c.head(url)
-            final = str(r.url)
-    except httpx.HTTPError:
+            for _ in range(5):
+                p = urlparse(current)
+                if p.scheme != "https" or p.hostname not in {"vm.tiktok.com", "vt.tiktok.com", "www.tiktok.com", "tiktok.com", "m.tiktok.com"} or p.username or p.password or p.port not in (None, 443):
+                    return url
+                if _TT_ID.search(p.path):
+                    return public_url_for(current)
+                if not is_public_http_url(current):
+                    return url
+                with c.stream("GET", current) as response:
+                    location = response.headers.get("location")
+                    if not response.is_redirect or not location:
+                        return url
+                    current = urljoin(current, location)
+    except (httpx.HTTPError, ValueError):
         return url
-    return final if detect_platform(final) == "tiktok" else url
+    return url
 
 
 def tiktok_photo(url: str) -> dict | None:
+    url = resolve_short_tiktok(url)
     m = _TT_ID.search(urlparse(url).path)
     if not m:
         return None
     post_id = m.group(1)
     logger = CollectLogger()
-    try:
-        with ydl_session("tiktok", logger) as ydl:
-            ie = ydl.get_info_extractor("TikTok")
-            data, status = ie._extract_web_data_and_status(tiktok_video_url(url), post_id)
-    except Exception as e:  # noqa: BLE001
-        code, msg = humanize_error(str(e))
-        if code in ("unavailable", "private", "login_required", "geo_blocked"):
-            raise MediaError(msg, code) from None
-        return None
-    if status in (10216, 10222):
-        raise MediaError("This TikTok post is private.", "private")
+    data, status = None, None
+    # Try the actual photo URL first, then the extractor's video-shaped URL
+    # only when the public endpoint did not return usable metadata.
+    candidates = list(dict.fromkeys([url, tiktok_video_url(url)]))
+    for candidate in candidates:
+        try:
+            with ydl_session("tiktok", logger, use_cookies=False) as ydl:
+                ie = ydl.get_info_extractor("TikTok")
+                data, status = ie._extract_web_data_and_status(candidate, post_id)
+        except Exception as e:
+            code, msg = humanize_error(str(e))
+            if code in ("private", "geo_blocked", "tiktok_region"):
+                raise MediaError(msg, code) from None
+            continue
+        if str(status) in ("10216", "10222"):
+            raise MediaError("This TikTok post is private.", "private")
+        if str(status) == "10231":
+            code, msg = humanize_error("status code 10231")
+            raise MediaError(msg, code)
+        if isinstance(data, dict) and (data.get("imagePost") or {}).get("images"):
+            break
     images = ((data or {}).get("imagePost") or {}).get("images") or []
     if not images:
         return None
     items = []
-    for im in images:
-        urls = (im.get("imageURL") or {}).get("urlList") or []
+    for im in images[:settings.max_gallery_items]:
+        if not isinstance(im, dict):
+            continue
+        urls = [u for u in ((im.get("imageURL") or {}).get("urlList") or [])
+                if isinstance(u, str) and u.startswith("https://") and is_public_http_url(u)]
         if not urls:
             continue
         best = next((u for u in urls if ".jpeg" in u or ".jpg" in u), urls[0])
         items.append({"type": "image", "url": best, "width": im.get("imageWidth"), "height": im.get("imageHeight"),
                       "ext": _ext_from_url(best)})
+    if not items:
+        return None
     music = data.get("music") or {}
-    if music.get("playUrl"):
+    if isinstance(music.get("playUrl"), str) and music["playUrl"].startswith("https://") and is_public_http_url(music["playUrl"]):
         items.append({"type": "audio", "url": music["playUrl"], "ext": _ext_from_url(music["playUrl"], "mp3"),
                       "duration": music.get("duration"), "title": music.get("title"),
                       "preview": music.get("coverLarge") or music.get("coverMedium")})
@@ -707,7 +737,11 @@ def find_gallery(url: str, platform: str, info: dict | None = None, *, after_err
         if platform == "instagram" and info:
             return from_instagram(info, url)
         if platform == "tiktok":
-            return tiktok_photo(url)
+            target = resolve_short_tiktok(url)
+            # A photo probe must not prevent normal video extraction.
+            if not after_error and "/photo/" not in urlparse(target).path:
+                return None
+            return tiktok_photo(target)
         if platform == "twitter":
             return twitter_media(url)
         if platform == "facebook":
