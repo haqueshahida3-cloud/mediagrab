@@ -7,6 +7,7 @@ import {
   accentKey, setAccent, bgPref, setBg, setBgImage, motionReduced, setMotion, saveUrl, PLATFORM_META,
   themeCardsHTML, accentPickerHTML, bgCardsHTML, liveStripHTML, bindAccentCustom, bindThemePreview, paintBgPreviews, endThemePreview,
 } from './core.js';
+import { attachInlinePreview } from './inline-preview.js';
 import { creatorCard } from './creator-card.js';
 import { qualityLabel } from './quality-label.js';
 import { springTo, resetSpring, progressReadout } from './liquid.js';
@@ -293,6 +294,7 @@ async function fetchInfo(raw, { playlist = false, force = false } = {}) {
 }
 
 function renderInfo(d, keep = false) {
+  attachInlinePreview(null, d);
   if (d.type === 'playlist') renderPlaylist(d, keep);
   else if (d.type === 'gallery') renderGallery(d, keep);
   else renderVideo(d, keep);
@@ -357,97 +359,8 @@ const MT_ICON = { video: 'film', audio: 'music', photo: 'image', carousel: 'imag
 const mtBadge = (mt) => `<span class="mt-badge">${icon(MT_ICON[mt] || 'film')}${esc(t('mt.' + mt))}</span>`;
 
 /* ------------------------------------------------------------------ single video / audio view */
-// Use the selected post's canonical identifiers, including URLs resolved from short links.
-function resultEmbed(d) {
-  const id = String(d.id || '');
-  let page;
-  try { page = new URL(d.webpage_url); } catch { return ''; }
-  if (d.platform === 'youtube' && /^[\w-]{11}$/.test(id))
-    return 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&mute=1&playsinline=1';
-  if (d.platform === 'tiktok' && /^\d+$/.test(id))
-    return 'https://www.tiktok.com/player/v1/' + id + '?autoplay=1&muted=1';
-  if (d.platform === 'facebook' && /(^|\.)facebook\.com$/.test(page.hostname))
-    return 'https://www.facebook.com/plugins/video.php?autoplay=true&mute=true&show_text=false&href=' + encodeURIComponent(page.href);
-  const post = page.pathname.match(/^\/(p|reel|tv)\/([\w-]+)(?:\/|$)/);
-  if (d.platform === 'instagram' && post && /(^|\.)instagram\.com$/.test(page.hostname))
-    return 'https://www.instagram.com/' + post[1] + '/' + post[2] + '/embed/';
-  const tweet = page.pathname.match(/\/status\/(\d+)/);
-  if (d.platform === 'twitter' && tweet)
-    return 'https://platform.twitter.com/embed/Tweet.html?id=' + tweet[1];
-  return '';
-}
-
 function attachResultPlayer(thumb, d) {
-  if (!thumb) return;
-  const embed = d.video.length ? resultEmbed(d) : '';
-  const source = d.video.length && d.preview_url;
-  if (!embed && !source) {
-    thumb.removeAttribute('role');
-    thumb.removeAttribute('tabindex');
-    thumb.removeAttribute('aria-label');
-    const link = document.createElement('a');
-    link.href = d.webpage_url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.textContent = t('rc.open');
-    thumb.querySelector('.play')?.remove();
-    thumb.append(link);
-    return;
-  }
-  thumb.removeAttribute('role');
-  thumb.removeAttribute('tabindex');
-  thumb.removeAttribute('aria-label');
-  const fallback = () => {
-    if (embed) {
-      const frame = document.createElement('iframe');
-      frame.title = d.title;
-      frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
-      frame.allowFullscreen = true;
-      frame.loading = 'eager';
-      frame.src = embed;
-      thumb.replaceChildren(frame);
-    } else {
-      const link = document.createElement('a');
-      link.href = d.webpage_url;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.textContent = t('rc.open');
-      thumb.replaceChildren(link);
-    }
-  };
-  if (!source) { fallback(); return; }
-  const player = document.createElement('video');
-  player.controls = true;
-  player.autoplay = true;
-  player.preload = 'auto';
-  player.playsInline = true;
-  player.defaultMuted = true;
-  player.muted = true;
-  player.setAttribute('playsinline', '');
-  player.setAttribute('muted', '');
-  player.setAttribute('aria-label', d.title);
-  if (d.thumbnail) player.poster = d.thumbnail;
-  let previewTimer;
-  const useFallback = () => {
-    clearTimeout(previewTimer);
-    if (!player.isConnected) return;
-    player.pause();
-    player.removeAttribute('src');
-    player.load();
-    fallback();
-  };
-  player.addEventListener('error', useFallback, { once: true });
-  player.addEventListener('loadeddata', () => clearTimeout(previewTimer), { once: true });
-  thumb.replaceChildren(player);
-  previewTimer = setTimeout(() => {
-    if (player.readyState < 2) useFallback();
-  }, 15000);
-  player.src = source;
-  const tryAutoplay = () => {
-    if (player.isConnected && player.paused) player.play().catch(() => {});
-  };
-  player.addEventListener('canplay', tryAutoplay, { once: true });
-  tryAutoplay(); // Native controls remain available if autoplay is blocked.
+  attachInlinePreview(thumb, d, { reduced: motionReduced });
 }
 
 function renderVideo(d, keepTab = false) {
