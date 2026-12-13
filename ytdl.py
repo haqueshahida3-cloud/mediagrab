@@ -556,6 +556,13 @@ def _extract_info(url: str, playlist: bool = False) -> dict:
         if platform == "tiktok" and code in {"forbidden", "network", "invalid_url", "login_required"} and i + 1 < len(attempts):
             i += 1
             continue
+        # Flagged/rotated cookies can trigger a bot challenge even for a public video.
+        # Try exactly the first anonymous attempt, not every cookie/client combination.
+        if platform == 'youtube' and code == 'bot_check' and att.cookies:
+            anonymous = next((j for j in range(i + 1, len(attempts)) if not attempts[j].cookies), None)
+            if anonymous is not None:
+                i = anonymous
+                continue
         if platform == "youtube" and code not in {"private", "geo_blocked", "age_restricted", "login_required", "bot_check", "rate_limited"} and (is_youtube_retryable(last_error) or code in {"network", "invalid_url", "yt_runtime"}):
             i += 1
             continue
