@@ -86,27 +86,63 @@ applyNav();
 function control(tag, label) {
   const el = document.createElement(tag); el.setAttribute('aria-label', label); return el;
 }
+function syncStudio() {
+  document.querySelectorAll('[data-studio-key]').forEach(el => {
+    const key = el.dataset.studioKey;
+    if (el.type === 'checkbox') el.checked = !!prefs[key]; else el.value = prefs[key];
+    const out = el.closest('label')?.querySelector('output');
+    if (out) { out.value = el.value + (key === 'width' ? ' px' : '%'); el.setAttribute('aria-valuetext', out.value); }
+  });
+  document.querySelectorAll('[data-studio-preset]').forEach(el => {
+    const preset = studioPresets[el.dataset.studioPreset];
+    el.setAttribute('aria-pressed', String(Object.entries(preset).every(([k,v]) => prefs[k] === v)));
+  });
+}
+const studioPresets = {
+  balanced: {speed:'normal',style:'smooth',glass:75,glow:true,magnet:false},
+  calm: {speed:'off',style:'smooth',glass:90,glow:false,magnet:false},
+  vivid: {speed:'slow',style:'spring',glass:65,glow:true,magnet:true},
+};
 function buildStudio(host, desktop) {
   if (!host) return;
   const links = [...host.querySelectorAll(desktop ? '.side-links > a, .side-group > a' : ':scope > a:not(.mm-mail)')];
   const panel = document.createElement('details'); panel.className = 'prism-studio';
-  const title = document.createElement('summary'); title.textContent = 'Sidebar Motion Studio'; panel.append(title);
+  const bn = root.lang.startsWith('bn');
+  const tr = (en, bangla) => bn ? bangla : en;
+  const title = document.createElement('summary'); title.textContent = tr('Sidebar Motion Studio', 'সাইডবার মোশন স্টুডিও'); panel.append(title);
+  const intro = document.createElement('p'); intro.className = 'studio-intro'; intro.textContent = tr('Fine-tune your navigation. Saved on this browser.', 'নেভিগেশন আপনার মতো সাজান। এই ব্রাউজারে সেভ থাকবে।'); panel.append(intro);
+  const presets = document.createElement('div'); presets.className = 'studio-presets'; presets.setAttribute('role','group'); presets.setAttribute('aria-label',tr('Motion presets','মোশন প্রিসেট'));
+  for (const [key, name] of [['balanced',tr('Balanced','ভারসাম্য')],['calm',tr('Calm','শান্ত')],['vivid',tr('Vivid','প্রাণবন্ত')]]) {
+    const button = control('button', name); button.type = 'button'; button.textContent = name; button.dataset.studioPreset = key;
+    button.addEventListener('click', () => { Object.assign(prefs, studioPresets[key]); applyNav(); syncStudio(); }); presets.append(button);
+  }
+  panel.append(presets);
+  const note = document.createElement('p'); note.className = 'studio-motion-note'; note.textContent = tr('Reduced motion is active; animation preferences will not override it.', 'Reduced motion চালু আছে; এই সেটিংস সেটিকে বদলাবে না।');
+  const updateNote = () => { note.hidden = !reduced(); }; updateNote(); preference.addEventListener('change', updateNote);
+  new MutationObserver(updateNote).observe(root,{attributes:true,attributeFilter:['data-motion']}); panel.append(note);
+  const group = (name) => { const box = document.createElement('fieldset'), legend = document.createElement('legend'); legend.textContent = name; box.append(legend); panel.append(box); return box; };
+  let section = group(tr('Motion & effects','মোশন ও ইফেক্ট'));
   const search = control('input','Search menu'); search.type='search'; search.placeholder='Search menu'; search.className='prism-search';
   search.addEventListener('input', () => { const q=search.value.trim().toLowerCase(); links.forEach(a=>a.classList.toggle('prism-filtered', !a.textContent.toLowerCase().includes(q))); });
   host.prepend(search); host.append(panel);
   const field = (label, key, values) => {
-    const row=document.createElement('label'); row.textContent=label;
+    const row=document.createElement('label'); const caption=document.createElement('span'); caption.textContent=label; row.append(caption);
     const el=control(values?'select':'input',label);
     if(values) { for(const v of values){const o=document.createElement('option');o.value=v;o.textContent=v;el.append(o);} el.value=prefs[key]; }
     else if(typeof defaults[key]==='boolean'){el.type='checkbox';el.checked=!!prefs[key];}
     else {el.type='range';el.min=key==='width'?220:0;el.max=key==='width'?360:100;el.value=prefs[key];}
-    el.addEventListener('input',()=>{prefs[key]=el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value;applyNav();});
-    row.append(el);panel.append(row);
+    el.dataset.studioKey=key;
+    el.addEventListener('input',()=>{prefs[key]=el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value;applyNav();syncStudio();});
+    row.append(el);
+    if (el.type === 'range') { const out = document.createElement('output'); out.setAttribute('aria-hidden','true'); row.append(out); row.className='studio-range-row'; }
+    section.append(row);
   };
   field('Speed','speed',['slow','normal','fast','off']); field('Motion','style',['spring','smooth','elastic','cinematic']);
   field('Glass','glass');field('Glow','glow');field('Magnetic hover','magnet');
+  if(desktop) section=group(tr('Sidebar layout','সাইডবার লেআউট'));
   if(desktop){field('Compact sidebar','compact');field('Width','width');field('Position','side',['start','end']);}
-  const reset=control('button','Reset sidebar settings');reset.type='button';reset.textContent='Reset';reset.addEventListener('click',()=>{prefs={...defaults};applyNav();location.reload();});panel.append(reset);
+  const reset=control('button','Reset sidebar settings');reset.type='button';reset.className='studio-reset';reset.textContent=tr('Reset all sidebar settings','সব সাইডবার সেটিংস রিসেট');reset.addEventListener('click',()=>{prefs={...defaults};applyNav();location.reload();});panel.append(reset);
+  queueMicrotask(() => { panel.append(reset); syncStudio(); });
   if(desktop) {
     for(const group of host.querySelectorAll('.side-group')){
       const label=group.querySelector('.side-group-label');if(!label)continue;

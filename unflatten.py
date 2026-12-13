@@ -10,6 +10,7 @@ import shutil
 import sys
 
 MANIFEST = {
+ "studio-polish.css": "static/css/studio-polish.css",
  "_workspace_guide.html": "templates/_workspace_guide.html",
  "menu-guide.css": "static/css/menu-guide.css",
  "workspace-design.css": "static/css/workspace-design.css",

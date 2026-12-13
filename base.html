@@ -56,6 +56,7 @@
   <link rel="stylesheet" href="/static/css/header-polish.css?v={{ version }}-header1">
   <link rel="stylesheet" href="/static/css/menu-guide.css?v={{ version }}-menuguide1">
   {% if key == "home" %}<link rel="stylesheet" href="/static/css/workspace-design.css?v={{ version }}-menuguide1">{% endif %}
+  <link rel="stylesheet" href="/static/css/studio-polish.css?v={{ version }}-studio1">
   {% block head %}{% endblock %}
   <style>
     html[data-theme] body .side-nav, html[data-theme] body .mm-sheet {
@@ -99,7 +100,7 @@
   <script type="module" src="/static/js/feedback.js?v={{ version }}"></script>
   <script type="module" src="/static/js/tutorials.js?v={{ version }}"></script>
   <script type="module" src="/static/js/privacy.js?v={{ version }}"></script>
-  <script type="module" src="/static/js/transitions.js?v={{ version }}-motion2"></script>
+  <script type="module" src="/static/js/transitions.js?v={{ version }}-motion2&studio=1"></script>
   {% block scripts %}<script type="module" src="/static/js/page.js?v={{ version }}"></script>{% endblock %}
 </body>
 </html>
