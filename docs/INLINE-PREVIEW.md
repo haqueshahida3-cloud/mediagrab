@@ -28,3 +28,11 @@ DOM tests mock fullscreen and PiP APIs to check toggles, API rejection, native-o
 - Gallery photo lightbox has a fullscreen/exit button with previous/next, download and close still available. Escape/browser exit updates the label. Unsupported browsers retain the normal modal viewer. Closing the modal exits its fullscreen session. Arrow-key gallery navigation is retained; Enter or Space opens a focused thumbnail.
 
 Tests cover speed range/application, object-fit modes, absence of audio-balance controls/Web Audio routing and photo fullscreen success/exit/rejection. These are DOM/API mock tests, not real browser media validation.
+
+## PiP and zoom refinements
+
+PiP waits for native media metadata, shows an in-progress state to prevent duplicate requests, reflects actual browser PiP state with aria-pressed, supports Safari presentation-mode exit, and cleans up requests that resolve after a result has been replaced. It attempts to exit container fullscreen before requesting PiP. A denied request leaves the button retryable; browser user-activation rules can still require another click. Unsupported provider frames remain provider-controlled.
+
+Zoom adds a 100–300% range slider (5% steps) alongside the existing 25% buttons. A focused preview stage supports +/− and 0 reset; arrow keys pan at zoom >100%. Dragging with mouse/touch/pen pans the enlarged video, clamped to its edges. Reset returns to 100% and centers the view. PiP temporarily disables zoom/pan and restores the selected zoom on return. Gestures intentionally apply only to the zoomed native video; scrolling at 100% and iframe interactions are unchanged. Zoom still crops native controls, so use Reset to restore them. No global wheel handler or keyboard interception is installed.
+
+Mocked DOM tests additionally cover metadata gating, PiP denial/retry, pending-request deduplication/replacement cleanup, Safari entry/exit, slider values, keyboard reset/pan and pointer pan bounds. Live browser/mobile behavior is not verified by these tests.
