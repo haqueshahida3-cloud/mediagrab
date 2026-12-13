@@ -10,6 +10,7 @@ import shutil
 import sys
 
 MANIFEST = {
+ "inline-preview.js": "static/js/inline-preview.js",
  "creator-card.js": "static/js/creator-card.js",
  "docs-polish.css": "static/css/docs-polish.css",
  "docs.js": "static/js/docs.js",

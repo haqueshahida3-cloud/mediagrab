@@ -32,3 +32,17 @@
   #result .fmt-size { grid-column: 2; text-align: start; }
   #result .fmt-row .btn-dl { grid-column: 1 / -1; }
 }
+
+/* Inline video preview with a bounded media stage and explicit playback fallbacks. */
+#result .rc-thumb.inline-preview { aspect-ratio: auto; max-height: none; cursor: default; }
+#result .inline-preview .ip-stage { aspect-ratio: 16 / 9; width: 100%; background: #05070c; overflow: hidden; }
+#result .inline-preview.portrait .ip-stage { aspect-ratio: 9 / 16; max-height: 560px; }
+#result .inline-preview :is(video, iframe) { display: block; width: 100%; height: 100%; border: 0; object-fit: contain; }
+#result .inline-preview .ip-stage > img { width: 100%; height: 100%; object-fit: contain; transform: none; }
+#result .ip-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px; background: var(--bg-elev); }
+#result .ip-toolbar :is(button,a) { min-height: 44px; display: inline-flex; align-items: center; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 10px; font-size: .84rem; color: var(--text); }
+#result .ip-toolbar label { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: .82rem; color: var(--text-2); }
+#result .ip-toolbar input { width: 18px; height: 18px; accent-color: var(--a2); }
+#result .ip-status { margin: 0; padding: 0 12px 14px; font-size: .8rem; line-height: 1.7; color: var(--text-2); background: var(--bg-elev); }
+#result .inline-preview:focus-within { border-color: var(--a2); }
+#result .ip-open-fallback { position: absolute; inset: 0; display: flex; align-items: end; padding: 16px; color: #fff; background: linear-gradient(transparent 35%,rgba(0,0,0,.85)); font-size: .9rem; line-height: 1.6; }
