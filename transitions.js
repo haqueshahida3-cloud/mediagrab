@@ -211,3 +211,80 @@ buildStudio(nav,true);buildStudio(mobile,false);
   const lowPower=()=>root.classList.toggle('prism-constrained',navigator.connection?.saveData===true||(navigator.deviceMemory>0&&navigator.deviceMemory<=2));
   navigator.connection?.addEventListener?.('change',lowPower);lowPower();
 })();
+
+/* Prism 9: optional local navigation workspace. */
+(() => {
+  if (!nav) return;
+  const links=[...nav.querySelectorAll('.side-group > a[href]')].filter(a=>!a.hasAttribute('data-open-drawer'));
+  const groups=[...nav.querySelectorAll('.side-group')];
+  const original=new Map(groups.map(g=>[g,[...g.querySelectorAll(':scope > a')]]));
+  const keyOf=a=>a.getAttribute('href');
+  const valid=new Set(links.map(keyOf));
+  const order=Array.isArray(prefs.menuOrder)?prefs.menuOrder.filter(k=>valid.has(k)):[];
+  const pins=Array.isArray(prefs.pins)?prefs.pins.filter(k=>valid.has(k)):[];
+  prefs.menuOrder=order;prefs.pins=pins;
+  const widget=document.createElement('aside');widget.className='prism-workspace';widget.setAttribute('aria-label','Favorite pages');
+  const head=document.createElement('div');head.className='prism-workspace-head';
+  const title=document.createElement('strong');title.textContent='Quick workspace';head.append(title);
+  const close=control('button','Hide quick workspace');close.type='button';close.textContent='×';head.append(close);widget.append(head);
+  const list=document.createElement('nav');list.className='prism-pins';list.setAttribute('aria-label','Pinned pages');widget.append(list);document.body.append(widget);
+  const toggle=control('button','Toggle sidebar');toggle.type='button';toggle.className='prism-reveal';toggle.textContent='Menu';document.body.append(toggle);
+  let collapsed=false;
+  function sync(){
+    root.dataset.prismWorkspace=prefs.workspace?'on':'off';widget.hidden=!prefs.workspace;
+    root.dataset.prismAutoHide=prefs.autoHide?'on':'off';toggle.hidden=!prefs.autoHide;
+    if(!prefs.autoHide)collapsed=false;
+    root.dataset.prismCollapsed=String(collapsed);
+    toggle.setAttribute('aria-expanded',String(!collapsed));
+    list.replaceChildren();
+    for(const key of prefs.pins){const source=links.find(a=>keyOf(a)===key);if(!source)continue;const a=document.createElement('a');a.href=source.href;a.textContent=source.textContent.trim();list.append(a);}
+    if(!list.children.length)list.textContent='Pin pages in Motion Studio.';
+    for(const [g,items] of original){
+      const sorted=[...items].sort((a,b)=>{const x=prefs.menuOrder.indexOf(keyOf(a)),y=prefs.menuOrder.indexOf(keyOf(b));return (x<0?999:x)-(y<0?999:y);});
+      sorted.forEach(a=>g.append(a));
+    }
+  }
+  close.onclick=()=>{prefs.workspace=false;applyNav();sync();document.querySelectorAll('[data-prism-option="workspace"]').forEach(el=>el.checked=false);};
+  toggle.onclick=()=>{collapsed=!collapsed;sync();};
+  const desktop=matchMedia('(min-width:1025px)');
+  let timer;
+  function cancel(){clearTimeout(timer);}
+  function schedule(){cancel();if(prefs.autoHide&&desktop.matches&&!nav.contains(document.activeElement)&&!nav.matches(':hover'))timer=setTimeout(()=>{collapsed=true;sync();},1800);}
+  nav.addEventListener('pointerenter',cancel);nav.addEventListener('pointerleave',schedule);nav.addEventListener('focusin',cancel);nav.addEventListener('focusout',()=>setTimeout(schedule,0));
+  toggle.addEventListener('pointerenter',()=>{cancel();collapsed=false;sync();});
+  desktop.addEventListener?.('change',()=>{collapsed=false;sync();});
+  const studio=nav.querySelector('.prism-studio');
+  if(studio){
+    for(const [label,key] of [['Quick workspace panel','workspace'],['Smart sidebar auto-hide','autoHide']]){
+      const row=document.createElement('label');row.textContent=label;const el=control('input',label);el.type='checkbox';el.checked=!!prefs[key];el.dataset.prismOption=key;
+      el.onchange=()=>{prefs[key]=el.checked;applyNav();sync();schedule();};row.append(el);studio.append(row);
+    }
+    const editor=document.createElement('details');editor.className='prism-menu-editor';const summary=document.createElement('summary');summary.textContent='Arrange and pin menu';editor.append(summary);
+    const body=document.createElement('div');editor.append(body);studio.append(editor);
+    function renderEditor(){
+      body.replaceChildren();
+      for(const g of groups){
+        const items=[...g.querySelectorAll(':scope > a')].filter(a=>valid.has(keyOf(a)));
+        for(const a of items){
+          const key=keyOf(a),label=a.textContent.trim()||a.title||key;
+          const row=document.createElement('div');row.className='prism-edit-row';
+          const name=document.createElement('span');name.textContent=label;row.append(name);
+          const pin=control('button','Pin '+label);pin.type='button';pin.textContent=prefs.pins.includes(key)?'★':'☆';pin.setAttribute('aria-pressed',String(prefs.pins.includes(key)));
+          pin.onclick=()=>{prefs.pins=prefs.pins.includes(key)?prefs.pins.filter(k=>k!==key):[...prefs.pins,key].slice(0,12);applyNav();sync();renderEditor();};row.append(pin);
+          for(const delta of [-1,1]){const btn=control('button',(delta<0?'Move up ':'Move down ')+label);btn.type='button';btn.textContent=delta<0?'↑':'↓';const i=items.indexOf(a);btn.disabled=i+delta<0||i+delta>=items.length;
+            btn.onclick=()=>{const keys=items.map(keyOf);[keys[i],keys[i+delta]]=[keys[i+delta],keys[i]];prefs.menuOrder=[...prefs.menuOrder.filter(k=>!keys.includes(k)),...keys];applyNav();sync();renderEditor();};row.append(btn);}
+          body.append(row);
+        }
+      }
+    }
+    editor.addEventListener('toggle',()=>{if(editor.open)renderEditor();});
+    const reset=control('button','Reset menu order and favorites');reset.type='button';reset.textContent='Reset arrangement';reset.onclick=()=>{prefs.menuOrder=[];prefs.pins=[];applyNav();sync();renderEditor();};studio.append(reset);
+  }
+  // Drag only the optional floating widget; keyboard users retain default position.
+  let drag=null;
+  head.addEventListener('pointerdown',e=>{if(e.target.closest('button')||e.button!==0)return;const r=widget.getBoundingClientRect();drag={x:e.clientX-r.left,y:e.clientY-r.top};head.setPointerCapture(e.pointerId);});
+  head.addEventListener('pointermove',e=>{if(!drag)return;const x=Math.max(0,Math.min(innerWidth-widget.offsetWidth,e.clientX-drag.x));const y=Math.max(0,Math.min(innerHeight-widget.offsetHeight,e.clientY-drag.y));widget.style.left=x+'px';widget.style.top=y+'px';widget.style.right='auto';widget.style.bottom='auto';});
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])head.addEventListener(event,()=>{drag=null;});
+  window.addEventListener('resize',()=>{widget.style.left='';widget.style.top='';widget.style.right='';widget.style.bottom='';});
+  sync();schedule();
+})();
