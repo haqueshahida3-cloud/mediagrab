@@ -463,3 +463,82 @@ body.tut-lock { overflow: hidden; }
 @media print {
   .mg-tutorials, .mg-tut-modal { display: none !important; }
 }
+
+/* ==========================================================================
+   Frosted tutorial collection — theme-aware glass, no extra assets or runtime.
+   Solid fallback first; transparency is progressive enhancement.
+   ========================================================================== */
+.mg-tutorials { --tut-edge: color-mix(in srgb, var(--text) 16%, transparent); }
+.mg-tutorials .mg-tut-head { margin-bottom: 28px; }
+.mg-tutorials .mg-tut-pill { background: var(--bg-elev); background: color-mix(in srgb, var(--bg-elev) 78%, transparent); border-color: var(--tut-edge); padding: 9px 17px; }
+.mg-tutorials .mg-tut-grid { gap: clamp(14px, 2vw, 24px); align-items: stretch; }
+.mg-tutorials .mg-tut-card {
+  min-width: 0; padding: 12px 12px 16px; border-radius: 24px;
+  background: var(--bg-elev);
+  border: 1px solid var(--tut-edge);
+  box-shadow: 0 14px 32px rgb(0 0 0 / .13), inset 0 1px 0 rgb(255 255 255 / .12);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .mg-tutorials .mg-tut-card {
+    background: linear-gradient(145deg, color-mix(in srgb, var(--bg-elev) 82%, transparent), color-mix(in srgb, var(--bg-elev) 94%, transparent));
+    backdrop-filter: blur(18px) saturate(135%); -webkit-backdrop-filter: blur(18px) saturate(135%);
+  }
+}
+.mg-tutorials .mg-tut-card::before { inset: 0 12% auto; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--pf) 55%, var(--text)), transparent); opacity: .7; }
+.mg-tutorials .mg-tut-card::after {
+  inset: 0; opacity: .32; border-radius: inherit;
+  background: radial-gradient(ellipse at 0 0, color-mix(in srgb, var(--pf) 22%, transparent), transparent 65%);
+  pointer-events: none;
+}
+.mg-tutorials .mg-tut-card:focus-within { border-color: var(--pf); box-shadow: 0 12px 32px rgb(0 0 0 / .12), inset 0 1px 0 rgb(255 255 255 / .16); }
+.mg-tutorials .mg-tut-card.mg-tut-featured { padding: 14px; gap: clamp(14px, 2.5vw, 30px); }
+.mg-tutorials .mg-tut-feat-body { padding: clamp(12px, 2vw, 24px); }
+.mg-tutorials .mg-tut-cover { border-radius: 16px; border-color: var(--tut-edge); overflow: hidden; }
+.mg-tutorials .mg-tut-body { padding: 18px 6px 0; gap: 12px; min-width: 0; }
+.mg-tutorials .mg-tut-title { color: var(--text); font-size: 1.04rem; line-height: 1.5; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.mg-tutorials .mg-tut-feat-title { font-size: clamp(1.2rem, 2.2vw, 1.65rem); line-height: 1.4; }
+.mg-tutorials .mg-tut-desc { color: var(--text-2); font-size: .9rem; line-height: 1.8; overflow-wrap: anywhere; }
+.mg-tutorials .mg-tut-play {
+  width: 60px; height: 60px; color: #fff;
+  border: 1px solid rgb(255 255 255 / .65);
+  background: rgb(12 18 36 / .72);
+  box-shadow: 0 8px 28px rgb(0 0 0 / .25), inset 0 1px 0 rgb(255 255 255 / .24);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.mg-tutorials .mg-tut-featured .mg-tut-play { width: 84px; height: 84px; }
+.mg-tutorials .mg-tut-cta {
+  margin-top: auto; min-height: 48px; border-radius: 12px; padding: 12px 14px;
+  color: var(--text); background: var(--bg-elev);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--pf) 11%, var(--bg-elev)), color-mix(in srgb, var(--bg-elev) 90%, transparent));
+  border-color: var(--tut-edge); box-shadow: inset 0 1px 0 rgb(255 255 255 / .1);
+}
+.mg-tutorials .mg-tut-cta:hover { color: var(--text); border-color: var(--pf); background: color-mix(in srgb, var(--pf) 18%, var(--bg-elev)); }
+.mg-tutorials .mg-tut-cta svg, .mg-tutorials .mg-tut-cta:hover svg { color: var(--text); }
+.mg-tutorials :is(.mg-tut-cover,.mg-tut-cta):focus-visible { outline: 3px solid var(--text); outline-offset: 4px; }
+html[lang="bn"] .mg-tutorials .mg-tut-title { letter-spacing: 0; line-height: 1.7; }
+@media (hover: hover) and (pointer: fine) {
+  .mg-tutorials .mg-tut-card:hover { transform: none; border-color: color-mix(in srgb, var(--pf) 55%, var(--tut-edge)); box-shadow: 0 18px 38px rgb(0 0 0 / .18), inset 0 1px 0 rgb(255 255 255 / .2); }
+}
+@media (max-width: 860px) {
+  .mg-tutorials .mg-tut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .mg-tutorials .mg-tut-featured { grid-template-columns: minmax(0, 1fr); }
+  .mg-tutorials .mg-tut-card.mg-tut-featured { gap: 4px; padding: 12px; }
+  .mg-tutorials .mg-tut-feat-body { padding: 16px 6px 4px; }
+  .mg-tutorials .mg-tut-card { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg-elev); }
+}
+@media (max-width: 480px) {
+  .mg-tutorials .mg-tut-grid { grid-template-columns: minmax(0, 1fr); }
+  .mg-tutorials .mg-tut-title { font-size: 1.08rem; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .mg-tutorials :is(.mg-tut-card,.mg-tut-pill,.mg-tut-cta) { background: var(--bg-elev); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .mg-tutorials .mg-tut-play { background: #10182c; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mg-tutorials .mg-tut-card, .mg-tutorials .mg-tut-card * { animation: none; transition: none; }
+}
+[data-motion="reduce"] .mg-tutorials .mg-tut-card, [data-motion="reduce"] .mg-tutorials .mg-tut-card * { animation: none; transition: none; }
