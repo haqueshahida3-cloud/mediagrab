@@ -1,0 +1,7 @@
+# Community Guidelines page
+
+`/community-guidelines` is a long-form EN/BN policy page with twelve sections: scope; copyright; privacy/consent; child safety; harassment; harmful activity; authenticity/scams; API fairness; responsible security disclosure; reporting; possible action/review; and policy changes. It has a linked contents list, comfortable reading typography, mobile layout and links to the existing Contact, DMCA, Feedback, Privacy and Terms routes.
+
+Discovery is through desktop/mobile navigation, the shared information navigation, footer and generated sitemap. The stylesheet loads only on this page. No new accounts, public posting, reporting backend or enforcement engine is introduced. The text explicitly avoids promising response deadlines, universal monitoring, source-content removal, guaranteed reinstatement, a bug bounty or legal advice. Child-safety reporting discourages downloading/attaching suspected illegal material and directs immediate danger to appropriate local services.
+
+Page/route tests cover EN/BN rendering, contents anchors, section coverage, navigation, sitemap, HEAD and stylesheet isolation. This is website policy copy, not jurisdiction-specific legal counsel, a compliance certification or evidence of an implemented moderation operation. Operator/legal review is recommended before relying on it as a formal policy. No production deployment or visual/device review performed.
