@@ -73,6 +73,11 @@ YT_RETRY_MARKERS = BOT_MARKERS + (
     "try again later",
     "unable to extract initial player response",
     "no video formats found",
+    "unable to extract signature",
+    "signature extraction failed",
+    "nsig extraction failed",
+    "javascript challenge",
+    "no supported javascript runtime",
 )
 
 _ERROR_RULES: list[tuple[tuple[str, ...], str, str]] = [
@@ -85,6 +90,8 @@ _ERROR_RULES: list[tuple[tuple[str, ...], str, str]] = [
      "(server admin: refresh the YouTube cookies or configure a proxy — see the admin dashboard)."),
     (("status code 10231",), "tiktok_region",
      "TikTok did not make this post available to the server (10231). A public link can still be region-restricted. Check that the post is available in the server region."),
+    (("no supported javascript runtime", "javascript challenge", "signature extraction failed", "nsig extraction failed", "unable to extract signature"), "yt_runtime",
+     "YouTube extraction needs a working JavaScript runtime and current yt-dlp components. The server administrator should check the deployment."),
     (("quality_unavailable",), "quality_unavailable",
      "This quality isn't available for this video right now. Please choose another quality."),
     (("requested format is not available", "requested format not available"), "format_unavailable",
@@ -435,6 +442,13 @@ def extract_info(url: str, playlist: bool = False) -> dict:
 
 def _extract_info(url: str, playlist: bool = False) -> dict:
     platform = detect_platform(url)
+    if platform == "youtube" and not playlist:
+        from urllib.parse import urlparse, parse_qs
+        parsed = urlparse(url)
+        host = (parsed.hostname or "").lower()
+        video_id = parsed.path.strip("/") if host == "youtu.be" else (parse_qs(parsed.query).get("v") or [""])[0] if host in {"youtube.com", "www.youtube.com", "m.youtube.com"} and parsed.path == "/watch" else ""
+        if re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
+            url = "https://www.youtube.com/watch?v=" + video_id
     use_ig = platform == "instagram" and MGInstagramIE.suitable(url)
     last_error, details = "", []
     network_retry_done = extra_done = False
@@ -473,6 +487,10 @@ def _extract_info(url: str, playlist: bool = False) -> dict:
             except Exception as e:  # extractor crash
                 last_error, details = f"{type(e).__name__}: {e}", logger.details()
         _note_cookie_health(platform, logger)
+        if info and platform == "youtube" and info.get("_type") != "playlist" and not any(f.get("url") and (f.get("vcodec") not in (None, "none") or f.get("acodec") not in (None, "none")) for f in (info.get("formats") or [])):
+            last_error = "No video formats found"
+            details = logger.details()
+            info = None
         if info:
             info["_mg_platform"] = platform
             info["_mg_clients"] = att.clients
@@ -502,7 +520,7 @@ def _extract_info(url: str, playlist: bool = False) -> dict:
         if platform == "tiktok" and code in {"forbidden", "network", "invalid_url", "login_required"} and i + 1 < len(attempts):
             i += 1
             continue
-        if platform == "youtube" and is_youtube_retryable(last_error):
+        if platform == "youtube" and code not in {"private", "geo_blocked", "age_restricted", "login_required", "bot_check", "rate_limited"} and (is_youtube_retryable(last_error) or code in {"network", "invalid_url", "yt_runtime"}):
             i += 1
             continue
         break
