@@ -1,5 +1,5 @@
 // MediaGrab shared core: helpers, i18n, formatting, API, toasts, modal, theme engine, page chrome.
-import { NEW_THEMES, EXTRA_ACCENTS, SCENES, WALLPAPER_CATEGORIES, wallpaperById, wallpaperPage, APPEARANCE_STRINGS } from './appearance-data.js';
+import { NEW_THEMES, EXTRA_ACCENTS, SCENES, WALLPAPERS, WALLPAPER_CATEGORIES, wallpaperById, wallpaperPage, APPEARANCE_STRINGS } from './appearance-data.js';
 import { STRINGS } from './i18n.js';
 import { EXTRA } from './i18n-v2.js';
 import { ALL_LANGS, SMALL, NEW_EN, NEW_BN, LANG_LIST, CORE_LANGS, assertLangParity } from './i18n-langs.js';
@@ -483,8 +483,8 @@ export function openWallpaperPicker(category = 'all', page = 0) {
   const active = store.raw('wallpaper');
   openModal(bn ? '4K wallpaper লাইব্রেরি' : '4K wallpaper library', `
     <div class="wallpaper-picker">
-      <p>${bn ? '৫০০টি original vector wallpaper। বেছে নিলেই প্রয়োগ হবে। Stock photo নয়; শুধু নির্বাচিত artwork ও বর্তমান পাতার preview load হবে।' : '500 original vector wallpapers, not stock photos. Select a card to apply instantly. Only this page of previews and the selected artwork load.'}</p>
-      <label>${bn ? 'ক্যাটাগরি' : 'Category'} <select class="select" id="wallpaperCategory"><option value="all">${bn ? 'সব' : 'All'} (500)</option>${WALLPAPER_CATEGORIES.map((name) => `<option value="${name}" ${category === name ? 'selected' : ''}>${name} (50)</option>`).join('')}</select></label>
+      <p>${bn ? '১০০০টি original vector wallpaper — বিমূর্ত ও বিষয়ভিত্তিক illustration। বেছে নিলেই প্রয়োগ হবে। Stock photo নয়; শুধু নির্বাচিত artwork ও বর্তমান পাতার preview load হবে।' : '1,000 original vector wallpapers: abstract art and subject illustrations, not stock photos. Select a card to apply instantly. Only this page of previews and the selected artwork load.'}</p>
+      <label>${bn ? 'ক্যাটাগরি' : 'Category'} <select class="select" id="wallpaperCategory"><option value="all">${bn ? 'সব' : 'All'} (${WALLPAPERS.length})</option>${WALLPAPER_CATEGORIES.map((name) => `<option value="${name}" ${category === name ? 'selected' : ''}>${name} (50)</option>`).join('')}</select></label>
       <div class="wallpaper-grid">${data.items.map((w) => `<button type="button" class="wallpaper-card${w.id === active && bgPref() === 'wallpaper' ? ' on' : ''}" data-wallpaper-id="${w.id}" aria-pressed="${w.id === active && bgPref() === 'wallpaper'}"><img src="${w.url}" alt="" loading="lazy" decoding="async" width="240" height="135"><b>${w.title}</b><small>4K · 3840 × 2160</small></button>`).join('')}</div>
       <p id="wallpaperStatus" role="status">${wallpaperById(active) && bgPref() === 'wallpaper' ? esc(wallpaperById(active).title) : ''}</p>
       <div class="wallpaper-pager"><button type="button" class="chip-btn" id="wallpaperPrev" ${data.page === 0 ? 'disabled' : ''}>${bn ? 'আগের' : 'Previous'}</button><span>${data.page + 1} / ${data.pages} · ${data.total}</span><button type="button" class="chip-btn" id="wallpaperNext" ${data.page + 1 === data.pages ? 'disabled' : ''}>${bn ? 'পরের' : 'Next'}</button><button type="button" class="chip-btn" id="wallpaperDone">${bn ? 'শেষ' : 'Done'}</button></div>
@@ -566,7 +566,7 @@ export function bgCardsHTML(attr = 'data-bg-set') {
         <span class="tp-bg-preview tp-bg-${k}" data-bg-preview="${k}" aria-hidden="true">${k === 'image' ? icon('image') : ''}</span>
         <span class="tp-name">${esc(t('bg.' + k))}</span>
         <span class="tp-check" aria-hidden="true">${icon('check')}</span>
-      </button>`).join('') + `</div><button class="chip-btn wallpaper-open" type="button" data-wallpaper-open>${ui.lang === 'bn' ? '৫০০টি 4K wallpaper বেছে নিন' : 'Browse 500 original 4K wallpapers'}</button><p class="tp-bg-hint">${ui.lang === 'bn' ? 'অরিজিনাল ভেক্টর আর্ট · 3840 × 2160 · নিজের ছবিও দিতে পারবেন' : 'Original vector art · 3840 × 2160 · or upload your own image'}</p>`;
+      </button>`).join('') + `</div><button class="chip-btn wallpaper-open" type="button" data-wallpaper-open>${ui.lang === 'bn' ? '১০০০টি 4K wallpaper বেছে নিন' : 'Browse 1,000 original 4K wallpapers'}</button><p class="tp-bg-hint">${ui.lang === 'bn' ? 'অরিজিনাল ভেক্টর আর্ট · 3840 × 2160 · নিজের ছবিও দিতে পারবেন' : 'Original vector art · 3840 × 2160 · or upload your own image'}</p>`;
 }
 
 export function liveStripHTML() {

@@ -111,7 +111,7 @@ jobs:
           cache-dependency-path: tests/appearance/package-lock.json
       - name: Install appearance DOM test tools
         run: npm ci --prefix tests/appearance --ignore-scripts
-      - name: Test appearance engine, all 500 assets and picker interactions
+      - name: Test appearance engine, all 1,000 assets and picker interactions
         run: |
           node test_theme.mjs
           node --test test_creator_card.mjs test_appearance.mjs test_v5_privacy.mjs test_file_drop.mjs test_quality_result.mjs
