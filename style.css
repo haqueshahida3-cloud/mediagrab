@@ -2131,3 +2131,59 @@ html[lang="bn"] .page-home .hero-title { letter-spacing: -.01em; line-height: 1.
   background: #101116;
   border: 0;
 }
+
+
+/* Premium sidebar micro-interactions: desktop and mobile navigation. */
+.side-nav, .mobile-menu { --nav-shift: 4px; --nav-spring: cubic-bezier(.2,.85,.3,1.18); }
+[dir="rtl"] .side-nav, [dir="rtl"] .mobile-menu { --nav-shift: -4px; }
+.side-nav .side-link, .mobile-menu .mm-sheet a, .mobile-menu .mm-feedback {
+  position: relative;
+  isolation: isolate;
+  transition: transform 280ms var(--nav-spring), color 200ms ease,
+    background-color 240ms ease, border-color 240ms ease, box-shadow 240ms ease;
+}
+.side-nav .side-link svg, .mobile-menu .mm-sheet a svg, .mobile-menu .mm-feedback svg {
+  flex-shrink: 0;
+  transition: transform 300ms var(--nav-spring), color 200ms ease;
+}
+.side-nav .side-link::before, .mobile-menu .mm-sheet a::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  pointer-events: none; z-index: -1; opacity: 0;
+  background: linear-gradient(110deg, transparent, color-mix(in srgb, var(--a3) 16%, transparent), transparent);
+  transition: opacity 240ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .side-nav .side-link:hover, .mobile-menu .mm-sheet a:hover, .mobile-menu .mm-feedback:hover {
+    transform: translateX(var(--nav-shift));
+  }
+  .side-nav .side-link:hover svg, .mobile-menu .mm-sheet a:hover svg, .mobile-menu .mm-feedback:hover svg {
+    transform: scale(1.14) rotate(-5deg); color: var(--a3);
+  }
+  .side-nav .side-link:hover::before, .mobile-menu .mm-sheet a:hover::before { opacity: 1; }
+}
+.side-nav .side-link:active, .mobile-menu .mm-sheet a:active, .mobile-menu .mm-feedback:active {
+  transform: scale(.97);
+}
+.side-nav .side-link:focus-visible, .mobile-menu .mm-sheet a:focus-visible, .mobile-menu .mm-feedback:focus-visible {
+  outline: 2px solid var(--a3); outline-offset: -2px;
+}
+.side-nav .side-link.active::before, .mobile-menu .mm-sheet a.active::before { opacity: .8; }
+.side-group .side-link::after { transform: scale(.5); transition: opacity 240ms ease, transform 300ms var(--nav-spring); }
+.side-group .side-link.active::after { transform: scale(1); }
+@keyframes mg-nav-enter {
+  from { opacity: 0; transform: translateX(calc(var(--nav-shift) * -2)); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.mobile-menu.open .mm-sheet a { animation: mg-nav-enter 280ms ease-out both; }
+.mobile-menu.open .mm-sheet a:nth-child(2n) { animation-delay: 25ms; }
+.mobile-menu.open .mm-sheet a:nth-child(3n) { animation-delay: 50ms; }
+.mobile-menu.open .mm-sheet a:nth-child(4n) { animation-delay: 75ms; }
+@media (prefers-reduced-motion: reduce) {
+  .side-nav .side-link, .side-nav .side-link svg, .side-nav .side-link::before, .side-nav .side-link::after,
+  .mobile-menu .mm-sheet a, .mobile-menu .mm-sheet a svg, .mobile-menu .mm-sheet a::before,
+  .mobile-menu .mm-feedback, .mobile-menu .mm-feedback svg { animation: none !important; transition: none !important; transform: none !important; }
+}
+[data-motion="reduce"] :is(.side-nav .side-link, .side-nav .side-link svg, .side-nav .side-link::before, .side-nav .side-link::after,
+.mobile-menu .mm-sheet a, .mobile-menu .mm-sheet a svg, .mobile-menu .mm-sheet a::before, .mobile-menu .mm-feedback, .mobile-menu .mm-feedback svg) {
+  animation: none !important; transition: none !important; transform: none !important;
+}
