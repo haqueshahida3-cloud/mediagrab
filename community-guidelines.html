@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% set bn = lang == "bn" %}
+{% block main %}
+{{ m.page_hero("কমিউনিটি নির্দেশিকা" if bn else "Community Guidelines", "নিরাপদ, সম্মানজনক ও দায়িত্বশীল মিডিয়া ব্যবহারের বিস্তারিত নির্দেশিকা।" if bn else "A detailed guide to safe, respectful and responsible media use.") }}
+<section class="container page-body community-page">
+<div class="community-intro"><b>{{ "এক নজরে" if bn else "The essentials" }}</b><p>{{ "অনুমতি নিয়ে ব্যবহার করুন। মানুষের নিরাপত্তা ও গোপনীয়তা রক্ষা করুন। সার্ভিসের সীমা মানুন। সমস্যা হলে নিরাপদে রিপোর্ট করুন।" if bn else "Use media with permission. Protect people’s safety and privacy. Respect service limits. Report concerns safely." }}</p><small>{{ "নীতি সংস্করণ ১.০ · এটি পাবলিক পোস্টিং সার্ভিস বা জরুরি সেবার ঘোষণা নয়।" if bn else "Policy version 1.0 · This is not a public-posting service or emergency response channel." }}</small></div>
+<nav class="community-toc" aria-label="{{ 'এই পৃষ্ঠার বিষয়' if bn else 'On this page' }}"><h2>{{ "এই পৃষ্ঠায়" if bn else "On this page" }}</h2><ol>
+<li><a href="#scope">{{ "এই নির্দেশিকা কাদের জন্য" if bn else "Who these guidelines are for" }}</a></li>
+<li><a href="#rights">{{ "কপিরাইট, লাইসেন্স ও নির্মাতার অধিকার" if bn else "Copyright, licenses and creator rights" }}</a></li>
+<li><a href="#consent">{{ "গোপনীয়তা, সম্মতি ও ব্যক্তিগত তথ্য" if bn else "Privacy, consent and personal information" }}</a></li>
+<li><a href="#children">{{ "শিশুর নিরাপত্তা ও শোষণ প্রতিরোধ" if bn else "Child safety and exploitation" }}</a></li>
+<li><a href="#respect">{{ "সম্মানজনক যোগাযোগ ও হয়রানি" if bn else "Respectful communication and harassment" }}</a></li>
+<li><a href="#harm">{{ "সহিংসতা, শোষণ ও বিপজ্জনক কাজ" if bn else "Violence, exploitation and dangerous activity" }}</a></li>
+<li><a href="#authenticity">{{ "সত্যতা, প্রতারণা ও পরিবর্তিত মিডিয়া" if bn else "Authenticity, scams and manipulated media" }}</a></li>
+<li><a href="#automation">{{ "API ও শেয়ার করা রিসোর্সের দায়িত্বশীল ব্যবহার" if bn else "Fair use of the API and shared resources" }}</a></li>
+<li><a href="#security">{{ "নিরাপত্তা গবেষণা ও দায়িত্বশীল disclosure" if bn else "Security research and responsible disclosure" }}</a></li>
+<li><a href="#reports">{{ "কীভাবে উদ্বেগ জানাবেন" if bn else "How to report a concern" }}</a></li>
+<li><a href="#review">{{ "সম্ভাব্য পদক্ষেপ ও পুনর্বিবেচনার অনুরোধ" if bn else "Possible action and requests for review" }}</a></li>
+<li><a href="#changes">{{ "হালনাগাদ ও সম্পর্কিত নীতি" if bn else "Staying informed and related policies" }}</a></li>
+</ol></nav>
+<article class="prose community-content">
+<section id="scope" aria-labelledby="scopeTitle">
+<h2 id="scopeTitle">1. {{ "এই নির্দেশিকা কাদের জন্য" if bn else "Who these guidelines are for" }}</h2>
+<p>{{ "MediaGrab একটি মিডিয়া টুল, পাবলিক সামাজিক ফিড নয়। ডাউনলোডার, মিডিয়া টুলস, ব্রাউজার এক্সটেনশন ও API ব্যবহার এবং সাপোর্টে যোগাযোগের সময় এই নির্দেশিকা প্রযোজ্য। এটি ব্যবহারের শর্তাবলি ও প্রাইভেসি পলিসির পরিপূরক; প্রযোজ্য আইন বা মূল প্ল্যাটফর্মের নিয়মের বিকল্প নয়।" if bn else "MediaGrab is a media utility, not a public social feed. These guidelines apply when using the downloader, media tools, browser extension and API, and when communicating with support. They complement the Terms of Service and Privacy Policy; they do not replace applicable law or the rules of the original platform." }}</p>
+<ul>
+<li>{{ "বৈধ ও অনুমোদিত কাজে ব্যবহার করুন; অন্যের নিরাপত্তা ও সিদ্ধান্ত সম্মান করুন।" if bn else "Use the service for lawful, authorized purposes and respect other people’s safety and choices." }}</li>
+<li>{{ "প্রিভিউ দেখা যাওয়া, পাবলিক URL বা ডাউনলোড পাওয়া মানেই মালিকানা, অনুমতি বা লাইসেন্স পাওয়া নয়।" if bn else "A working preview, public URL or available download does not establish ownership, permission or a license." }}</li>
+<li>{{ "এই নির্দেশিকা MediaGrab-এ পাবলিক পোস্টিং, ইউজার অ্যাকাউন্ট বা সার্বক্ষণিক কনটেন্ট মডারেশনের দাবি করে না।" if bn else "These guidelines do not imply that MediaGrab offers public posting, user accounts or continuous content moderation." }}</li>
+</ul></section>
+<section id="rights" aria-labelledby="rightsTitle">
+<h2 id="rightsTitle">2. {{ "কপিরাইট, লাইসেন্স ও নির্মাতার অধিকার" if bn else "Copyright, licenses and creator rights" }}</h2>
+<p>{{ "শুধু নিজের, অনুমতিপ্রাপ্ত বা প্রযোজ্য আইন অনুযায়ী ব্যবহারের অধিকার আছে এমন মিডিয়া সংরক্ষণ বা প্রক্রিয়াকরণ করুন। ফেয়ার ইউজ বা ফেয়ার ডিলিং দেশ ও পরিস্থিতিভেদে ভিন্ন; আপনার ব্যবহার এর আওতায় পড়ে কি না MediaGrab নির্ধারণ করে না।" if bn else "Only save or process media you own, have permission to use, or are otherwise entitled to use under applicable law. Exceptions such as fair use or fair dealing depend on jurisdiction and circumstances; MediaGrab cannot decide that your use qualifies." }}</p>
+<ul>
+<li>{{ "সম্পাদনা, পুনর্বিতরণ, বিক্রি বা বাণিজ্যিক ব্যবহারের আগে লাইসেন্স দেখুন। কৃতজ্ঞতা জানানো অনুমতির বিকল্প নয়।" if bn else "Check license terms before editing, redistributing, selling or using media commercially. Credit does not replace permission." }}</li>
+<li>{{ "অন্যের কাজ নিজের বলে দেখাতে নাম, স্বীকৃতি বা মালিকানার তথ্য সরাবেন না।" if bn else "Do not remove attribution or ownership information to misrepresent someone else’s work as your own." }}</li>
+<li>{{ "পেওয়াল, DRM, লগইন, প্রাইভেট পোস্টের সীমা বা access control এড়াবেন না। অধিকার সংক্রান্ত অভিযোগে কপিরাইট রিপোর্টের পথ ব্যবহার করুন।" if bn else "Do not bypass paywalls, DRM, authentication, private-post restrictions or access controls. Use the copyright reporting route for rights complaints." }}</li>
+</ul></section>
+<section id="consent" aria-labelledby="consentTitle">
+<h2 id="consentTitle">3. {{ "গোপনীয়তা, সম্মতি ও ব্যক্তিগত তথ্য" if bn else "Privacy, consent and personal information" }}</h2>
+<p>{{ "অনলাইনে দেখা যাওয়া মানে পরবর্তী সব ব্যবহারে সম্মতি নয়। মিডিয়া কোন প্রেক্ষাপটে শেয়ার করা হয়েছে এবং সেখানে থাকা মানুষের গোপনীয়তার প্রত্যাশা বিবেচনা করুন—বিশেষ করে বাসা, স্কুল, স্বাস্থ্যতথ্য বা নির্দিষ্ট অবস্থানের ক্ষেত্রে।" if bn else "Being visible online is not consent to every later use. Consider the context in which media was shared and the privacy expectations of people shown in it, especially when content involves homes, schools, health information or precise locations." }}</p>
+<ul>
+<li>{{ "ডক্সিং, পিছু নেওয়া, নজরদারি, ব্ল্যাকমেইল বা গোপন তথ্য প্রকাশে MediaGrab ব্যবহার করবেন না।" if bn else "Do not use MediaGrab for doxxing, stalking, surveillance, blackmail or exposing confidential information." }}</li>
+<li>{{ "মতামত, screenshot বা সাধারণ সাপোর্ট অনুরোধে password, session cookie, access token, ব্যক্তিগত বার্তা বা পরিচয়পত্র দেবেন না।" if bn else "Do not submit passwords, session cookies, access tokens, private messages or identity documents in feedback, screenshots or ordinary support requests." }}</li>
+<li>{{ "সংশ্লিষ্ট মানুষের সেই ব্যবহারে সম্মতি ছাড়া অন্তরঙ্গ মিডিয়া সংগ্রহ বা ছড়াবেন না।" if bn else "Do not collect or redistribute intimate media without the people depicted consenting to that use." }}</li>
+</ul></section>
+<section id="children" aria-labelledby="childrenTitle">
+<h2 id="childrenTitle">4. {{ "শিশুর নিরাপত্তা ও শোষণ প্রতিরোধ" if bn else "Child safety and exploitation" }}</h2>
+<p>{{ "শিশুর যৌন নির্যাতনের উপাদান বা অপ্রাপ্তবয়স্কদের যৌন শোষণমূলক কনটেন্ট সংগ্রহ, তৈরি, রূপান্তর বা ছড়াতে সার্ভিস ব্যবহার করবেন না। গ্রুমিং, যৌন ব্ল্যাকমেইল এবং শিশুর যৌনায়িত কৃত্রিম বা পরিবর্তিত চিত্রও এর অন্তর্ভুক্ত।" if bn else "Never use the service to obtain, create, transform or distribute child sexual abuse material or content that sexually exploits minors. This includes grooming, sexual extortion and sexualized synthetic or manipulated depictions of children." }}</p>
+<ul>
+<li>{{ "সমস্যার প্রমাণ দিতেও সন্দেহভাজন অবৈধ উপাদান ডাউনলোড, ফরওয়ার্ড বা রিপোর্টে সংযুক্ত করবেন না।" if bn else "Do not download, forward or attach suspected illegal material to a report, even to demonstrate the problem." }}</li>
+<li>{{ "শিশু তাৎক্ষণিক বিপদে থাকলে উপযুক্ত স্থানীয় জরুরি বা শিশু সুরক্ষা সেবায় যোগাযোগ করুন।" if bn else "If a child is in immediate danger, contact the appropriate local emergency or child-protection service." }}</li>
+<li>{{ "মূল প্ল্যাটফর্মের শিশু সুরক্ষা রিপোর্টিং এবং উপযুক্ত স্বীকৃত কর্তৃপক্ষের পথ ব্যবহার করুন। এখানকার সাপোর্ট জরুরি সেবা নয়।" if bn else "Use the original platform’s child-safety reporting tools and an appropriate recognized reporting authority. Support here is not an emergency service." }}</li>
+</ul></section>
+<section id="respect" aria-labelledby="respectTitle">
+<h2 id="respectTitle">5. {{ "সম্মানজনক যোগাযোগ ও হয়রানি" if bn else "Respectful communication and harassment" }}</h2>
+<p>{{ "মানুষকে লক্ষ্যবস্তু না বানিয়ে মতের সমালোচনা করুন। সাপোর্ট অনুরোধ ও মতামত প্রাসঙ্গিক, তথ্যভিত্তিক ও সম্মানজনক রাখুন। সমালোচনা ও বাগ রিপোর্ট স্বাগত; হুমকি ও ভয় দেখানো নয়।" if bn else "Disagree with ideas without targeting people. Keep support requests and feedback relevant, factual and respectful. Criticism and bug reports are welcome; threats and intimidation are not." }}</p>
+<ul>
+<li>{{ "লক্ষ্যভিত্তিক হয়রানি, বিদ্বেষমূলক আক্রমণ, সহিংস হুমকি বা সমন্বিত ভয় দেখানোর কাজে ব্যবহার করবেন না।" if bn else "Do not use the service to facilitate targeted harassment, hateful abuse, threats of violence or coordinated intimidation." }}</li>
+<li>{{ "পরিচয় বা অসহায়তার কারণে নির্যাতন উসকে দিতে বা ভুক্তভোগীকে অপমান করতে মিডিয়া ছড়াবেন না।" if bn else "Do not share media to humiliate victims or encourage abuse based on identity or vulnerability." }}</li>
+<li>{{ "সাপোর্ট কর্মী, নির্মাতা বা অন্য কারও পরিচয় নকল করবেন না; বারবার অপমানজনক বার্তা পাঠাবেন না।" if bn else "Do not impersonate support staff, creators or other people, or repeatedly send abusive messages." }}</li>
+</ul></section>
+<section id="harm" aria-labelledby="harmTitle">
+<h2 id="harmTitle">6. {{ "সহিংসতা, শোষণ ও বিপজ্জনক কাজ" if bn else "Violence, exploitation and dangerous activity" }}</h2>
+<p>{{ "বাস্তব সহিংসতা, মানবপাচার, জবরদস্তি, অপরাধমূলক শোষণ বা ক্ষতি করার উদ্দেশ্যে নির্দেশনা ছড়াতে MediaGrab ব্যবহার করবেন না। আত্মহত্যা বা আত্মক্ষতিতে উৎসাহ দেবেন না এবং নির্দিষ্ট মানুষের নির্যাতনকে মহিমান্বিত করবেন না।" if bn else "Do not use MediaGrab to facilitate credible violence, human trafficking, coercion, criminal exploitation or instructions intended to cause harm. Do not encourage suicide or self-harm or glorify abuse of a specific person." }}</p>
+<ul>
+<li>{{ "প্রেক্ষাপট গুরুত্বপূর্ণ: বৈধ সাংবাদিকতা, নথিভুক্তকরণ, শিক্ষা বা প্রতিরোধমূলক বক্তব্যকে স্বয়ংক্রিয়ভাবে সমর্থন হিসেবে ধরা উচিত নয়।" if bn else "Context matters: lawful journalism, documentation, education and counterspeech should not be equated automatically with endorsement." }}</li>
+<li>{{ "বৈধ উদ্দেশ্যেও ভুক্তভোগীর পরিচয় ও বীভৎস বিবরণ অপ্রয়োজনীয়ভাবে প্রকাশ এড়ান।" if bn else "Even for a legitimate purpose, minimize unnecessary exposure of victims and graphic details." }}</li>
+<li>{{ "তাৎক্ষণিক বিপদে ওয়েবসাইট সাপোর্টের উত্তরের অপেক্ষা না করে স্থানীয় জরুরি সেবায় যোগাযোগ করুন।" if bn else "For immediate danger, contact local emergency services rather than waiting for a website support response." }}</li>
+</ul></section>
+<section id="authenticity" aria-labelledby="authenticityTitle">
+<h2 id="authenticityTitle">7. {{ "সত্যতা, প্রতারণা ও পরিবর্তিত মিডিয়া" if bn else "Authenticity, scams and manipulated media" }}</h2>
+<p>{{ "সম্পাদনা, রূপান্তর বা AI দিয়ে তৈরি করলেও ফলাফলের দায়িত্ব থাকে। প্রতারণা, পরিচয় নকল, চাঁদাবাজি বা অন্যের কথা ও কাজ মিথ্যাভাবে সত্য বলে দেখাতে কপি বা পরিবর্তিত মিডিয়া ব্যবহার করবেন না।" if bn else "Editing, conversion and AI-assisted creation do not remove your responsibility for the result. Do not use copied or manipulated media to defraud, impersonate, extort or falsely present another person’s words or actions as genuine." }}</p>
+<ul>
+<li>{{ "বাস্তব ব্যক্তি বা ঘটনা নিয়ে দর্শক বিভ্রান্ত হলে গুরুত্বপূর্ণ পরিবর্তনের বিষয়টি স্পষ্ট করুন।" if bn else "Clearly identify material alterations when omission would mislead viewers about a real person or event." }}</li>
+<li>{{ "ফিশিং পেজ, ভুয়া পুরস্কার, malware বা প্রতারণামূলক download link ছড়াবেন না।" if bn else "Do not distribute phishing pages, fraudulent giveaways, malware or deceptive download links." }}</li>
+<li>{{ "MediaGrab প্রতিটি সোর্সের সত্যতা, উৎস বা নিরাপত্তা যাচাই করে না। গুরুত্বপূর্ণ দাবি আলাদাভাবে যাচাই করুন।" if bn else "MediaGrab does not verify the truth, provenance or safety of every source link. Independently check important claims." }}</li>
+</ul></section>
+<section id="automation" aria-labelledby="automationTitle">
+<h2 id="automationTitle">8. {{ "API ও শেয়ার করা রিসোর্সের দায়িত্বশীল ব্যবহার" if bn else "Fair use of the API and shared resources" }}</h2>
+<p>{{ "সার্ভিসের প্রসেসিং, স্টোরেজ ও নেটওয়ার্ক ক্ষমতা সীমিত। ডকুমেন্টেড endpoint ব্যবহার করুন এবং সার্ভারের দেওয়া সীমা মানুন। Batch access ব্যক্তিগত তথ্য scrape করা বা সার্ভিস ও মূল প্ল্যাটফর্মে অতিরিক্ত চাপ দেওয়ার অনুমতি নয়।" if bn else "The service has finite processing, storage and network capacity. Use documented endpoints and respect the limits returned by the server. Batch access is not permission to scrape personal data or overwhelm the service or an upstream platform." }}</p>
+<ul>
+<li>{{ "HTTP 429 পেলে দ্রুত retry বন্ধ করুন এবং Retry-After থাকলে মানুন। একসঙ্গে অনেক retry করবেন না।" if bn else "When receiving HTTP 429, stop rapid retries and honor Retry-After when provided. Avoid parallel retry storms." }}</li>
+<li>{{ "প্রয়োগ করা rate limit, block বা access restriction এড়াতে পরিচয় বা network route ঘোরাবেন না।" if bn else "Do not rotate identities or network routes to evade enforced rate limits, blocks or other access restrictions." }}</li>
+<li>{{ "সীমাহীন সার্ভিস ক্ষমতা বিক্রি, অপব্যবহারমূলক bulk extraction বা অন্যের ডাউনলোডে বাধা দেবেন না।" if bn else "Do not resell unrestricted service capacity, run abusive bulk extraction or interfere with other users’ downloads." }}</li>
+</ul></section>
+<section id="security" aria-labelledby="securityTitle">
+<h2 id="securityTitle">9. {{ "নিরাপত্তা গবেষণা ও দায়িত্বশীল disclosure" if bn else "Security research and responsible disclosure" }}</h2>
+<p>{{ "সার্ভিসের মাধ্যমে internal network, cloud metadata, private file বা অন্যের credentials পরীক্ষা করবেন না। অনুমতি ছাড়া live deployment-এ XSS, request smuggling, SSRF, command injection বা ক্ষতিকর পরীক্ষা চালাবেন না।" if bn else "Do not probe internal networks, cloud metadata, private files or other people’s credentials through the service. Do not attempt XSS, request smuggling, SSRF, command injection or destructive testing against a live deployment without authorization." }}</p>
+<ul>
+<li>{{ "অনিচ্ছাকৃতভাবে দুর্বলতা পেলে অতিরিক্ত তথ্য দেখার আগেই থামুন; Contact দিয়ে সংক্ষিপ্ত ও সংবেদনশীল তথ্য বাদ দেওয়া বিবরণ দিন।" if bn else "If you discover a weakness accidentally, stop before accessing additional data and report a minimal, redacted description through Contact." }}</li>
+<li>{{ "প্রমাণ হিসেবে কার্যকর secret বা অপ্রয়োজনীয় ব্যক্তিগত তথ্য প্রকাশ করবেন না। সংবেদনশীল বিবরণ পাঠানোর আগে উপযুক্ত পথ জেনে নিন।" if bn else "Do not publish live secrets or unnecessary personal information as proof. Ask for a suitable channel before sending sensitive details." }}</li>
+<li>{{ "এটি bug bounty, safe-harbor চুক্তি বা তৃতীয় পক্ষের প্ল্যাটফর্ম পরীক্ষা করার অনুমতি নয়।" if bn else "This page does not establish a bug bounty, safe-harbor agreement or permission to test third-party platforms." }}</li>
+</ul></section>
+<section id="reports" aria-labelledby="reportsTitle">
+<h2 id="reportsTitle">10. {{ "কীভাবে উদ্বেগ জানাবেন" if bn else "How to report a concern" }}</h2>
+<p>{{ "নিরাপত্তা, গোপনীয়তা বা security উদ্বেগে Contact, অধিকার সংক্রান্ত অভিযোগে DMCA / Copyright এবং প্রযুক্তিগত বাগে Feedback ব্যবহার করুন। বিষয়ভেদে তথ্য আলাদা হতে পারে; কোনো রিপোর্টেই গোপন credentials দেবেন না।" if bn else "Use Contact for safety, privacy or security concerns, the DMCA / Copyright page for rights complaints, and Feedback for technical bugs. Different issues may require different information; do not put confidential credentials into any report." }}</p>
+<ul>
+<li>{{ "সংক্ষিপ্ত বিবরণ, নিরাপদ হলে সংশ্লিষ্ট পাবলিক পেজের URL, আনুমানিক সময় ও কী দেখেছেন জানান। Screenshot থেকে গোপন তথ্য সরান।" if bn else "Include a concise explanation, the relevant public page URL when safe, approximate time and what you observed. Redact screenshots." }}</li>
+<li>{{ "বিষয়ের সঙ্গে আপনার সম্পর্ক ও কী পদক্ষেপ চান তা জানান। কপিরাইট নোটিশে নির্দিষ্ট নীতি অনুসরণ করুন।" if bn else "Explain your connection to the issue and what action you are requesting. Copyright notices should follow the dedicated policy." }}</li>
+<li>{{ "Exploit payload, অন্তরঙ্গ মিডিয়া, অবৈধ উপাদান বা অপ্রাসঙ্গিক ব্যক্তিগত তথ্য সংযুক্ত করবেন না। নির্দিষ্ট response time বা ফলাফলের নিশ্চয়তা নেই।" if bn else "Do not attach exploit payloads, intimate media, illegal material or unrelated personal data. We cannot guarantee a response time or a particular outcome." }}</li>
+</ul></section>
+<section id="review" aria-labelledby="reviewTitle">
+<h2 id="reviewTitle">11. {{ "সম্ভাব্য পদক্ষেপ ও পুনর্বিবেচনার অনুরোধ" if bn else "Possible action and requests for review" }}</h2>
+<p>{{ "প্রমাণ, প্রযুক্তিগত সামর্থ্য ও প্রযোজ্য দায়বদ্ধতা অনুযায়ী ব্যাখ্যা চাওয়া, অনুরোধ প্রত্যাখ্যান, অপব্যবহারমূলক traffic সীমিত করা বা সার্ভিস-নিয়ন্ত্রিত রিসোর্সে access বন্ধ করা হতে পারে। এগুলো সম্ভাব্য পদক্ষেপ; স্বয়ংক্রিয় enforcement system-এর দাবি নয়।" if bn else "Depending on available evidence, technical capability and applicable obligations, responses may include requesting clarification, declining a request, restricting abusive traffic or disabling access to service-controlled resources. These are possible actions, not a claim of an automated enforcement system." }}</p>
+<ul>
+<li>{{ "অন্য প্ল্যাটফর্মের মূল পোস্ট মুছে দেওয়া বা অন্যের ডিভাইসে সেভ হওয়া কপি ফেরত নেওয়া MediaGrab-এর পক্ষে সম্ভব নয়। মূল প্ল্যাটফর্মেও রিপোর্ট করুন।" if bn else "MediaGrab cannot delete the original post on another platform or recall copies already saved on someone else’s device. Report the source there too." }}</li>
+<li>{{ "সার্ভিসের সীমাবদ্ধতা বা সিদ্ধান্ত ভুল মনে হলে রেফারেন্স, সংক্ষিপ্ত কারণ ও প্রাসঙ্গিক অগোপন প্রমাণসহ সাপোর্টে জানান।" if bn else "If you believe a service restriction or response was mistaken, contact support with a reference, concise reasons and relevant non-sensitive evidence." }}</li>
+<li>{{ "পুনর্বিবেচনা চাইতে গিয়ে সীমাবদ্ধতা এড়াবেন না। সুযোগ ও ফলাফল পরিস্থিতিনির্ভর; access ফিরবে এমন নিশ্চয়তা নেই।" if bn else "Do not evade a restriction while requesting review. Review availability and outcomes depend on the situation; reinstatement is not guaranteed." }}</li>
+</ul></section>
+<section id="changes" aria-labelledby="changesTitle">
+<h2 id="changesTitle">12. {{ "হালনাগাদ ও সম্পর্কিত নীতি" if bn else "Staying informed and related policies" }}</h2>
+<p>{{ "সার্ভিস, ঝুঁকি বা প্রযোজ্য শর্ত বদলালে নির্দেশিকা পরিবর্তিত হতে পারে। ব্যবহারের শর্তাবলি, প্রাইভেসি পলিসি ও কপিরাইট প্রক্রিয়ার সঙ্গে পড়ুন। কোনো ব্যবহার অনুমোদিত কি না নিশ্চিত না হলে আগে অনুমতি বা উপযুক্ত স্বাধীন পরামর্শ নিন।" if bn else "These guidelines may change as the service, risks or applicable requirements change. Read them alongside the Terms, Privacy Policy and copyright process. If you are unsure whether a use is permitted, obtain permission or appropriate independent advice before proceeding." }}</p>
+<ul>
+<li>{{ "প্ল্যাটফর্মের সীমাবদ্ধতা বা প্রযুক্তিগত ব্যর্থতা সেটি এড়ানোর অনুমতি নয়।" if bn else "A platform restriction or technical failure is not permission to bypass it." }}</li>
+<li>{{ "কোনো নীতি পেজ নিরবচ্ছিন্ন সেবা, সব ক্ষেত্রে compatibility বা আইনি পরামর্শের প্রতিশ্রুতি নয়।" if bn else "No policy page is a promise of uninterrupted availability, universal compatibility or legal advice." }}</li>
+</ul></section>
+</article>
+<nav class="community-actions" aria-label="{{ 'সাহায্য ও নীতি' if bn else 'Help and policies' }}">
+{% for href,en,bnlabel in [("/contact","Report a concern","উদ্বেগ জানান"),("/dmca","Copyright requests","কপিরাইট অনুরোধ"),("/feedback","Report a bug","বাগ রিপোর্ট"),("/privacy","Privacy Policy","প্রাইভেসি পলিসি"),("/terms","Terms of Service","ব্যবহারের শর্তাবলি")] %}<a class="chip-btn" href="{{ href }}">{{ bnlabel if bn else en }}</a>{% endfor %}
+</nav></section>
+{% endblock %}

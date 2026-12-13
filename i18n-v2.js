@@ -1,6 +1,7 @@
 // v2 UI strings (merged into STRINGS by core.js). English & Bangla.
 export const EXTRA = {
   en: {
+    "nav.community": "Community Guidelines",
     "workspace.eyebrow": "YOUR MEDIA, YOUR WAY",
     "workspace.title": "From link to library.",
     "workspace.intro": "A simple workspace for the media you have permission to save.",
@@ -160,6 +161,7 @@ export const EXTRA = {
     'qc.guideT': 'Download Guide', 'qc.guideD': 'Learn how to download step by step', 'qc.guideBtn': 'View Guide',
   },
   bn: {
+    "nav.community": "কমিউনিটি নির্দেশিকা",
     "workspace.eyebrow": "আপনার মিডিয়া, আপনার মতো",
     "workspace.title": "লিংক থেকে আপনার সংগ্রহে।",
     "workspace.intro": "যে মিডিয়া সংরক্ষণের অনুমতি আছে, তার জন্য সহজ একটি ওয়ার্কস্পেস।",

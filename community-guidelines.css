@@ -1,0 +1,20 @@
+/* Long-form policy reading: scoped, theme-aware and comfortable on small screens. */
+.community-page { max-width: 1040px; }
+.community-intro { background: var(--bg-elev); border: 1px solid var(--border-strong); border-inline-start: 3px solid var(--a2); border-radius: 18px; padding: clamp(20px,4vw,32px); margin-bottom: 28px; }
+.community-intro > b { display: block; color: var(--text); font-size: 1.3rem; line-height: 1.5; }
+.community-intro p { font-size: 1.08rem; line-height: 1.9; color: var(--text); margin-block: 10px; }
+.community-intro small { color: var(--text-2); line-height: 1.8; display: block; }
+.community-toc { border: 1px solid var(--border); border-radius: 18px; padding: 24px; margin-bottom: 32px; background: var(--bg-elev); }
+.community-toc h2 { font-size: 1.15rem; margin: 0 0 16px; color: var(--text); }
+.community-toc ol { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 32px; padding-inline-start: 22px; margin: 0; }
+.community-toc a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-2); line-height: 1.6; text-decoration: underline; text-underline-offset: 4px; }
+.community-content { max-width: 78ch; margin-inline: auto; }
+.community-content section { scroll-margin-top: 110px; padding-block: 10px 22px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+.community-content h2 { font-size: clamp(1.25rem,2.5vw,1.65rem); line-height: 1.6; color: var(--text); }
+.community-content p, .community-content li { font-size: 1.06rem; line-height: 1.95; color: var(--text-2); overflow-wrap: anywhere; }
+.community-content li { margin-block: 12px; }
+.community-actions { display: flex; flex-wrap: wrap; gap: 12px; padding-block: 24px; }
+.community-actions a { min-height: 44px; padding: 10px 14px; white-space: normal; }
+.community-page a:focus-visible { outline: 3px solid var(--a2); outline-offset: 4px; }
+@media (max-width:640px) { .community-toc ol { grid-template-columns: minmax(0,1fr); } .community-toc { padding: 18px; } }
+@media print { .community-page :is(.community-intro,.community-toc) { background: transparent; box-shadow: none; } .community-content section { break-inside: auto; } }

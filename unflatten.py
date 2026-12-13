@@ -10,6 +10,8 @@ import shutil
 import sys
 
 MANIFEST = {
+ "community-guidelines.html": "templates/pages/community-guidelines.html",
+ "community-guidelines.css": "static/css/community-guidelines.css",
  "studio-polish.css": "static/css/studio-polish.css",
  "_workspace_guide.html": "templates/_workspace_guide.html",
  "menu-guide.css": "static/css/menu-guide.css",
