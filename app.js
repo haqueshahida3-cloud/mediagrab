@@ -367,7 +367,7 @@ function resultEmbed(d) {
   if (d.platform === 'tiktok' && /^\d+$/.test(id))
     return 'https://www.tiktok.com/player/v1/' + id + '?autoplay=1&muted=1';
   if (d.platform === 'facebook' && /(^|\.)facebook\.com$/.test(page.hostname))
-    return 'https://www.facebook.com/plugins/video.php?autoplay=true&show_text=false&href=' + encodeURIComponent(page.href);
+    return 'https://www.facebook.com/plugins/video.php?autoplay=true&mute=true&show_text=false&href=' + encodeURIComponent(page.href);
   const post = page.pathname.match(/^\/(p|reel|tv)\/([\w-]+)(?:\/|$)/);
   if (d.platform === 'instagram' && post && /(^|\.)instagram\.com$/.test(page.hostname))
     return 'https://www.instagram.com/' + post[1] + '/' + post[2] + '/embed/';
@@ -381,12 +381,17 @@ function attachResultPlayer(thumb, d) {
   if (!thumb) return;
   const embed = d.video.length ? resultEmbed(d) : '';
   const source = d.video.length && d.preview_url;
-  const openOriginal = () => window.open(d.webpage_url, '_blank', 'noopener');
   if (!embed && !source) {
-    thumb.addEventListener('click', openOriginal);
-    thumb.addEventListener('keydown', e => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openOriginal(); }
-    });
+    thumb.removeAttribute('role');
+    thumb.removeAttribute('tabindex');
+    thumb.removeAttribute('aria-label');
+    const link = document.createElement('a');
+    link.href = d.webpage_url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = t('rc.open');
+    thumb.querySelector('.play')?.remove();
+    thumb.append(link);
     return;
   }
   thumb.removeAttribute('role');
@@ -398,6 +403,7 @@ function attachResultPlayer(thumb, d) {
       frame.title = d.title;
       frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
       frame.allowFullscreen = true;
+      frame.loading = 'eager';
       frame.src = embed;
       thumb.replaceChildren(frame);
     } else {
@@ -421,8 +427,21 @@ function attachResultPlayer(thumb, d) {
   player.setAttribute('muted', '');
   player.setAttribute('aria-label', d.title);
   if (d.thumbnail) player.poster = d.thumbnail;
-  player.addEventListener('error', fallback, { once: true });
+  let previewTimer;
+  const useFallback = () => {
+    clearTimeout(previewTimer);
+    if (!player.isConnected) return;
+    player.pause();
+    player.removeAttribute('src');
+    player.load();
+    fallback();
+  };
+  player.addEventListener('error', useFallback, { once: true });
+  player.addEventListener('loadeddata', () => clearTimeout(previewTimer), { once: true });
   thumb.replaceChildren(player);
+  previewTimer = setTimeout(() => {
+    if (player.readyState < 2) useFallback();
+  }, 15000);
   player.src = source;
   const tryAutoplay = () => {
     if (player.isConnected && player.paused) player.play().catch(() => {});
