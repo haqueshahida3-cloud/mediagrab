@@ -10,3 +10,13 @@ The single-video result uses `inline-preview.js` for YouTube, TikTok, Facebook, 
 - Embedded players/contact with CDNs may expose normal request information to the selected platform. They are not an authentication or content-access bypass.
 
 Tests use jsdom for URL construction, platform host checks, viewport lifecycle, reduced-motion behavior, native muted controls and rejected play promises. Live cross-platform autoplay, visual browser review and production deployment remain unverified.
+
+## Fullscreen, PiP and zoom controls
+
+The toolbar offers a fullscreen toggle for the entire preview (including zoom controls), with native iOS video fullscreen fallback where available. Escape/browser controls can exit fullscreen. API rejections show a readable message.
+
+Native videos expose Picture-in-Picture on browsers with the standard API or supported Safari presentation mode. Start the video before requesting PiP. Native PiP keeps playing when scrolled offscreen or the page is hidden; replacing/removing a result releases its PiP session. Provider iframe PiP remains controlled by the provider: the external toolbar disables PiP and zoom for embeds. Fullscreen remains available where the browser supports it.
+
+Zoom is centered, from 100% to 300% in 25% steps, with a reset button and percentage. It crops the native video within the stage and may crop native controls: reset zoom to access them. Fullscreen toolbar controls remain outside the zoomed stage. Zoom is visual only: downloads, resolution and PiP output are unchanged; PiP temporarily renders at 100%. Unsupported controls are disabled. Keyboard users can Tab to each button and activate it with Enter/Space.
+
+DOM tests mock fullscreen and PiP APIs to check toggles, API rejection, native-only availability, zoom bounds/reset and PiP lifecycle. Real mobile/desktop browser playback remains to be verified.

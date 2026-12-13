@@ -46,3 +46,10 @@
 #result .ip-status { margin: 0; padding: 0 12px 14px; font-size: .8rem; line-height: 1.7; color: var(--text-2); background: var(--bg-elev); }
 #result .inline-preview:focus-within { border-color: var(--a2); }
 #result .ip-open-fallback { position: absolute; inset: 0; display: flex; align-items: end; padding: 16px; color: #fff; background: linear-gradient(transparent 35%,rgba(0,0,0,.85)); font-size: .9rem; line-height: 1.6; }
+
+/* Zoom is intentionally clipped to the media stage; reset before using cropped native controls. */
+#result .inline-preview .ip-stage video { transform-origin: center; }
+#result .ip-toolbar button:disabled { opacity: .45; cursor: not-allowed; }
+#result .rc-thumb.inline-preview:fullscreen { width: 100vw; height: 100dvh; max-width: none; border-radius: 0; display: flex; flex-direction: column; background: #05070c; overflow: auto; }
+#result .inline-preview:fullscreen .ip-stage { flex: 1; min-height: 0; aspect-ratio: auto; max-height: none; }
+#result .inline-preview:fullscreen .ip-toolbar, #result .inline-preview:fullscreen .ip-status { flex-shrink: 0; }
