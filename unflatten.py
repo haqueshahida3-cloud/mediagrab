@@ -10,6 +10,7 @@ import shutil
 import sys
 
 MANIFEST = {
+ "intellectual-property.html": "templates/pages/intellectual-property.html",
  "community-guidelines.html": "templates/pages/community-guidelines.html",
  "community-guidelines.css": "static/css/community-guidelines.css",
  "studio-polish.css": "static/css/studio-polish.css",
