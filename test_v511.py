@@ -52,7 +52,10 @@ def test_transition_progressive_enhancement(client):
     assert 'animation.cancel()' in source
     assert "typeof element.animate !== 'function'" in source
     assert "typeof IntersectionObserver === 'function'" in source
-    assert 'preventDefault' not in source
+    # Entrance animations must not intercept navigation. Newer optional keyboard
+    # launchers/workspace controls legitimately prevent arrow-key defaults.
+    entrance = source.split('/* Prism sidebar controls:', 1)[0]
+    assert 'preventDefault' not in entrance
     assert '/static/js/transitions.js' in client.get('/sw.js').text
 
 
