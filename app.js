@@ -1,3 +1,4 @@
+import { recoveryHint } from './reliability.js';
 // MediaGrab downloader app (home page) — vanilla JS modules, no build step.
 import {
   $, $$, esc, safeMediaUrl, sleep, truncate, store, ui, t, STRINGS, locale, localDigits, fmtNum, fmtCompact, fmtBytes, fmtSpeed, fmtDur,
@@ -1020,10 +1021,12 @@ function updatePlaylistStates() {
 // shortcut, a double click and a playlist re-run can all queue the same download twice; the server would
 // then happily start two jobs for one file.
 const pendingSubmits = new Map(); // dedupe key -> Promise<Job>
-const submitKey = (b) => JSON.stringify([b.url, b.kind || '', b.quality || '', b.label || '', b.items || null, b.options || null]);
+const submitKey = (b) => JSON.stringify([b.url, b.playlist_index ?? null, b.kind || '', b.quality || '', b.label || '', b.items || null, b.options || null]);
 
 async function submitJob(body, { silent = false } = {}) {
   const key = submitKey(body);
+  const existing = [...state.jobs.values()].find(j => ACTIVE.has(j.status) && state.jobMeta[j.id]?.req && submitKey(state.jobMeta[j.id].req) === key);
+  if (existing) { if (!silent) toast(ui.lang === 'bn' ? 'এই লিংক ও ফরম্যাট ইতিমধ্যে কিউতে আছে।' : 'This link and format are already in the queue.', 'info'); return existing; }
   const running = pendingSubmits.get(key);
   if (running) {
     // Re-use the request already on the wire: no second job, no second toast.
@@ -1067,6 +1070,10 @@ function persistJobs() {
 
 let cidSeq = 0;
 function enqueue(body) {
+  const key = submitKey(body);
+  const duplicate = state.pending.find(item => submitKey(item.body) === key);
+  const active = [...state.jobs.values()].find(j => ACTIVE.has(j.status) && state.jobMeta[j.id]?.req && submitKey(state.jobMeta[j.id].req) === key);
+  if (duplicate || active) { toast(ui.lang === 'bn' ? 'এই লিংক ও ফরম্যাট ইতিমধ্যে কিউতে আছে।' : 'This link and format are already in the queue.', 'info'); return duplicate?.cid || active.id; }
   const cid = `p${Date.now().toString(36)}${(cidSeq++).toString(36)}`;
   state.pending.push({ cid, body, title: body.title || body.url, thumbnail: body.thumbnail, added: Date.now() });
   renderQueue();
@@ -1091,7 +1098,7 @@ async function pumpPending() {
         state.pendingMap[item.cid] = job.id;
         persistJobs();
       } catch (e) {
-        if (e.status === 429) { state.pending.unshift(item); pumpBlockedUntil = Date.now() + 10000; ensurePolling(); break; }
+        if (e.status === 429) { state.pending.unshift(item); pumpBlockedUntil = Date.now() + Math.max(10000, e.retryAfter || 0); ensurePolling(); break; }
         toast(`${truncate(item.title, 40)}: ${e.message}`, 'err');
       }
       renderQueue();
@@ -1208,7 +1215,13 @@ function saveFile(j, auto = false) {
   toast(auto ? t('toast.autoSaved', { t: truncate(j.title, 40) }) : t('toast.saving'), 'ok');
 }
 
+const jobActionsInFlight = new Set();
+const retryCooldown = new Map();
 async function jobAction(id, action) {
+  if (jobActionsInFlight.has(id)) return null;
+  if (action === 'retry' && Date.now() < (retryCooldown.get(id) || 0)) { toast(ui.lang === 'bn' ? 'আবার চেষ্টা করার আগে অপেক্ষা করুন।' : 'Please wait before retrying again.', 'info'); return null; }
+  jobActionsInFlight.add(id);
+  if (action === 'retry') retryCooldown.set(id, Date.now() + 5000);
   try {
     const j = await api(`/api/jobs/${id}/${action}`, { method: 'POST' });
     onJobUpdate(j);
@@ -1220,9 +1233,10 @@ async function jobAction(id, action) {
     return j;
   } catch (e) {
     if (e.status === 404 && action === 'retry') return resubmit(id);
+    if (e.status === 429) retryCooldown.set(id, Date.now() + (e.retryAfter || 30000));
     toast(e.message, 'err');
     return null;
-  }
+  } finally { jobActionsInFlight.delete(id); }
 }
 const cancelJob = (id) => jobAction(id, 'cancel');
 const pauseJob = (id) => jobAction(id, 'pause');
@@ -1348,7 +1362,7 @@ function queueItemHtml(j) {
     <div class="q-body">
       <div class="q-title" data-slot="title" title="${esc(j.title || j.url)}">${esc(j.title || j.url)}</div>
       <div class="q-meta" data-slot="meta">${c.meta}</div>
-      ${j.status === 'error' ? `<div class="q-err" data-slot="err">${esc(j.error)}</div>`
+      ${j.status === 'error' ? `<div class="q-err" data-slot="err">${esc(j.error)} <small>${esc(recoveryHint(j.error_code || j.error, ui.lang === 'bn'))}</small></div>`
         : j.status === 'cancelled' ? ''
         : `<div class="progress liquid ${c.indet ? 'indeterminate' : ''} ${j.status === 'finished' ? 'done' : ''}" data-slot="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(c.pct)}"><div class="bar" style="--p:${c.pct};width:${c.pct}%"><span class="bar-meniscus"></span></div></div>`}
       ${j.status === 'cancelled' || j.status === 'error' ? '' : `<div class="q-sub" data-slot="sub"><span>${esc(c.left)}</span><span>${esc(c.right)}</span></div>`}
@@ -1379,7 +1393,7 @@ function itemContent(j) {
   if (ACTIVE.has(j.status) || j.status === 'paused') actions += `<button class="chip-btn danger" data-qa="remove">${icon('trash')}Remove</button>`;
   return {
     indet, pct, left, right, actions,
-    meta: `<span class="q-tag">${esc(j.label || j.quality)}</span><span class="q-stage ${j.status === 'finished' ? 'ok' : j.status === 'error' ? 'err' : ''}"><span class="st-dot"></span>${esc(stageText(j))}</span>`,
+    meta: `<span class="q-tag">${esc(j.kind === 'audio' ? (ui.lang === 'bn' ? 'শুধু অডিও · রূপান্তর হতে পারে' : 'Audio only · may be converted') : (ui.lang === 'bn' ? 'সোর্স অনুযায়ী কোয়ালিটি' : 'Source-dependent quality'))}</span><span class="q-tag">${esc(j.label || j.quality)}</span><span class="q-stage ${j.status === 'finished' ? 'ok' : j.status === 'error' ? 'err' : ''}"><span class="st-dot"></span>${esc(stageText(j))}</span>`,
   };
 }
 

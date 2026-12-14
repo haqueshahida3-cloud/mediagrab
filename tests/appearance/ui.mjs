@@ -76,6 +76,36 @@ assert.ok(document.querySelector('#privacyExport'));
 assert.ok(document.querySelector('#privacyDelete'));
 click('#privacySave');
 assert.equal(document.querySelector('#modal').classList.contains('hidden'), true);
+// Real shared API wrapper: safe read recovery, no mutation replay, abortable waits.
+const originalFetch=globalThis.fetch;
+let requests=0;
+globalThis.fetch=async()=>{requests++;return new Response(JSON.stringify(requests===1?{error:'Busy'}:{ok:true}),{status:requests===1?503:200,headers:{'content-type':'application/json'}});};
+assert.equal((await core.api('/api/test-read')).ok,true);assert.equal(requests,2);
+requests=0;
+globalThis.fetch=async()=>{requests++;return new Response(JSON.stringify({error:'Busy'}),{status:503,headers:{'content-type':'application/json'}});};
+await assert.rejects(core.api('/api/test-post',{method:'POST',body:{url:'https://example.com'}}));assert.equal(requests,1);
+const controller=new AbortController();
+const aborted=core.api('/api/test-abort',{signal:controller.signal});
+setTimeout(()=>controller.abort(),10);
+await assert.rejects(aborted,{name:'AbortError'});
+globalThis.fetch=originalFetch;
+// New v5.2.3 collections preserve the existing selection and enforce bounded pages.
+core.openWallpaperPicker('all', 0, 'Animals 01');
+assert.equal(document.querySelectorAll('[data-wallpaper-id]').length, 1);
+click('#wallpaperFavourite');
+document.querySelector('#wallpaperView').value='favourites';
+document.querySelector('#wallpaperView').dispatchEvent(new dom.window.Event('change'));
+assert.equal(document.querySelectorAll('[data-wallpaper-id]').length, 1);
+assert.equal(document.querySelector('[data-wallpaper-id]').dataset.wallpaperId,'scene-001');
+core.openWallpaperPicker('all', 0, 'no matching artwork');
+assert.equal(document.querySelectorAll('[data-wallpaper-id]').length, 0);
+assert.ok(document.querySelector('#wallpaperNext').disabled);
+assert.ok(document.querySelector('#wallpaperPrev').disabled);
+localStorage.setItem('mg.wallpaperFavourites','{"bad":true}');
+core.openWallpaperPicker('all',0,'','favourites');
+assert.equal(document.querySelectorAll('[data-wallpaper-id]').length,0);
+assert.equal(localStorage.getItem('mg.wallpaper'),'scene-001');
+core.closeModal();
 console.log('Appearance DOM interactions passed (menu, filters, pagination, selection, restore, failure, Escape, upload guard)');
 dom.window.close();
 // Toast timers are deliberate UI effects, not pending test work.
