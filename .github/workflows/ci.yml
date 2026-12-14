@@ -121,3 +121,4 @@ jobs:
           node tests/appearance/url-safety.mjs
           node tests/appearance/workspace.mjs
           node tests/appearance/studio.mjs
+          node tests/appearance/dock.mjs

@@ -223,3 +223,16 @@ html[data-bg=wallpaper] .prism-workspace{background-image:linear-gradient(145deg
 html.prism-constrained .prism-workspace,html[data-prism-quality=low] .prism-workspace{backdrop-filter:none!important;box-shadow:none}
 @media(prefers-reduced-motion:reduce){.prism-workspace *{animation:none!important;transition:none!important}}
 @media(max-width:480px){.prism-workspace{right:8px;top:72px}}
+
+/* Quick dock v2: bound each caption to its own equal-width touch target. */
+html .prism-dock { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); width:min(540px,calc(100vw - 24px)); max-width:calc(100vw - 24px); box-sizing:border-box; overflow:visible; gap:4px; padding:7px; border-radius:24px; bottom:calc(10px + env(safe-area-inset-bottom,0px)); }
+html .prism-dock :is(.prism-dock-link,button) { box-sizing:border-box; min-width:0; width:100%; min-height:56px; padding:6px 2px; gap:5px; border-radius:16px; white-space:normal; text-decoration:none; overflow:hidden; }
+html .prism-dock :is(svg,[data-icon]) { width:21px; height:21px; flex-shrink:0; }
+html .prism-dock .prism-dock-caption { display:block; width:100%; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:center; font-size:.68rem; line-height:1.5; font-weight:600; }
+html .prism-dock .prism-dock-more { display:flex; align-items:center; justify-content:center; height:21px; font-size:20px; line-height:1; letter-spacing:2px; }
+html .prism-dock a[aria-current=page] { color:var(--text); background:var(--surface-2); box-shadow:inset 0 0 0 1px var(--a3); outline:none; }
+html .prism-dock :is(a,button):focus-visible { outline:3px solid var(--a2); outline-offset:2px; }
+html[data-prism-dock=island] .prism-dock { padding:7px; gap:4px; border-radius:28px; }
+html:is([data-prism-dock=dock],[data-prism-dock=island]) body { padding-bottom:calc(108px + env(safe-area-inset-bottom,0px)); }
+@media(max-width:360px) { html .prism-dock { width:calc(100vw - 12px); max-width:calc(100vw - 12px); gap:2px; padding:5px; } html .prism-dock .prism-dock-caption { font-size:.62rem; } html[data-prism-dock=island] .prism-dock { gap:2px; padding:5px; } }
+@media(hover:hover) and (pointer:fine) { html .prism-dock :is(a,button):hover { transform:none; background:var(--surface-2); } }
