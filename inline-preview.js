@@ -113,13 +113,17 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
   let looping = false;
   replay.setAttribute('aria-pressed', 'false');
   const brightnessLabel = document.createElement('label');
-  brightnessLabel.textContent = tr('Brightness', 'উজ্জ্বলতা');
+  brightnessLabel.className = 'ip-brightness';
+  brightnessLabel.textContent = tr('Preview brightness', 'প্রিভিউ উজ্জ্বলতা');
   const brightness = document.createElement('input');
   brightness.type = 'range'; brightness.min = '50'; brightness.max = '150'; brightness.step = '5'; brightness.value = '100';
   brightness.setAttribute('aria-label', tr('Preview brightness', 'প্রিভিউ উজ্জ্বলতা'));
-  const brightnessValue = document.createElement('span'); brightnessValue.textContent = '100%';
+  const brightnessValue = document.createElement('output'); brightnessValue.textContent = '100%';
   brightnessLabel.append(brightness, brightnessValue); toolbar.append(brightnessLabel);
   const resetBrightness = button('brightness-reset', 'Reset brightness', 'উজ্জ্বলতা রিসেট');
+  const brightnessHelp = document.createElement('small'); brightnessHelp.className = 'ip-brightness-help';
+  brightnessHelp.textContent = tr('Changes this page’s preview only, including embedded players. Does not change the downloaded file or display brightness. Not applied in Picture-in-Picture or platform fullscreen.', 'শুধু এই পেজের প্রিভিউ ও embedded player বদলায়। ডাউনলোড ফাইল বা স্ক্রিনের উজ্জ্বলতা বদলায় না। PiP বা প্ল্যাটফর্মের fullscreen-এ প্রযোজ্য নয়।');
+  toolbar.append(brightnessHelp);
   function seek(delta) {
     if (!video || !Number.isFinite(video.duration) || !video.seekable.length) return;
     const target = Math.max(0, Math.min(video.duration, video.currentTime + delta));
@@ -143,10 +147,16 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
     replay.disabled = !video || media.is_live === true;
     replay.setAttribute('aria-pressed', String(looping));
     replay.textContent = looping ? tr('Auto replay: On', 'অটো রিপ্লে: চালু') : tr('Auto replay: Off', 'অটো রিপ্লে: বন্ধ');
-    brightness.disabled = !native; resetBrightness.disabled = !native || brightness.value === '100';
+    const adjustable = !inPip() && !!stage.querySelector('video, iframe, img');
+    const level = Math.max(50, Math.min(150, Number(brightness.value) || 100));
+    brightness.value = String(level);
+    brightness.disabled = !adjustable; resetBrightness.disabled = !adjustable || level === 100;
     brightnessValue.textContent = brightness.value + '%';
     brightness.setAttribute('aria-valuetext', brightnessValue.textContent);
-    if (video) video.style.filter = native ? 'brightness(' + Number(brightness.value)/100 + ')' : '';
+    // Filter the composited preview surface, not the parent UI or iframe DOM.
+    // This works for cross-origin embeds without reading or controlling their document.
+    stage.style.filter = adjustable && level !== 100 ? 'brightness(' + level/100 + ')' : '';
+    if (video) video.style.filter = '';
     const pipCapable = video && (document.pictureInPictureEnabled && video.requestPictureInPicture || video.webkitSupportsPresentationMode?.('picture-in-picture'));
     pip.disabled = pipBusy || !video || (!inPip() && (!pipCapable || video.readyState < 1 || video.disablePictureInPicture));
     pip.setAttribute('aria-pressed', String(!!inPip())); pip.setAttribute('aria-busy', String(pipBusy));

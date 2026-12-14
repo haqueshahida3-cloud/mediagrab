@@ -106,5 +106,25 @@ await w.document.exitFullscreen();assert.match(photoButton.textContent,/Fullscre
 modal.requestFullscreen=async()=>{throw new Error('denied');};photoButton.click();await new Promise(r=>setTimeout(r,0));assert.match(modal.querySelector('p').textContent,/unavailable/);
 modal.remove();
 console.log('Playback speed, fit/fill/original, audio balance removal and photo fullscreen tests passed');
+// Real filter assignment on embedded and native preview surfaces (not iframe internals).
+w.attachInlinePreview(thumb,media);observe([{isIntersecting:true,intersectionRatio:1}]);
+let bright=thumb.querySelector('.ip-brightness input');
+assert.equal(bright.disabled,false);bright.value='150';bright.dispatchEvent(new w.Event('input'));
+assert.equal(thumb.querySelector('.ip-stage').style.filter,'brightness(1.5)');
+assert.equal(thumb.querySelector('.ip-toolbar').style.filter,'');
+assert.equal(thumb.querySelector('iframe').style.filter,'');
+assert.equal(bright.getAttribute('aria-valuetext'),'150%');
+action('brightness-reset').click();assert.equal(thumb.querySelector('.ip-stage').style.filter,'');
+assert.equal(bright.value,'100');
+w.attachInlinePreview(thumb,{...media,preview_url:'https://app.test/clip.mp4'});observe([{isIntersecting:true,intersectionRatio:1}]);await new Promise(r=>setTimeout(r,0));
+bright=thumb.querySelector('.ip-brightness input');bright.value='50';bright.dispatchEvent(new w.Event('input'));
+assert.equal(thumb.querySelector('.ip-stage').style.filter,'brightness(0.5)');
+assert.equal(thumb.querySelector('video').style.filter,'');
+action('pip').click();await new Promise(r=>setTimeout(r,0));
+assert.equal(bright.disabled,true);assert.equal(thumb.querySelector('.ip-stage').style.filter,'');
+action('pip').click();await new Promise(r=>setTimeout(r,0));
+assert.equal(bright.disabled,false);assert.equal(thumb.querySelector('.ip-stage').style.filter,'brightness(0.5)');
+w.attachInlinePreview(null,{});
+console.log('Embedded/native brightness, reset, accessible value and PiP gating passed');
 dom.window.close();
 console.log('Inline preview tests: five-platform URLs, host validation, viewport loading/unloading, reduced-motion, muted controls and autoplay rejection passed');

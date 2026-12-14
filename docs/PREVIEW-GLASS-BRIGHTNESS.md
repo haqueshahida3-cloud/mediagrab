@@ -1,0 +1,7 @@
+# Result glass and functional preview brightness
+
+Refines the result preview toolbar and creator card with theme-aware glass-style surfaces, native 44px controls, visible focus, mobile wrapping, metric cards and a clearly separated brightness row. Existing creator/post metric distinctions, source-note text, copy/profile/original links and caption disclosure remain unchanged. Low-quality/constrained/reduced-transparency/forced-colors modes keep solid surfaces.
+
+Brightness previously filtered only native video and was disabled for platform embeds. It now filters the composited `.ip-stage`, including the poster, native video or cross-origin iframe without reading the iframe document. Slider input applies 50–150% immediately; Reset returns to unfiltered 100%. The toolbar and creator information are outside the filter. Output and aria-valuetext expose the selected value. No modification to downloaded media or device display brightness; PiP disables the filter and restores it on return. Native platform fullscreen can escape the page's filter, explicitly disclosed in the help text. No claim to control iframe playback or source availability.
+
+DOM regressions exercise iframe/native filter assignment, unfiltered controls, reset, accessible values, PiP disable/restore plus existing zoom/playback/fullscreen/security cases. These test DOM behavior, not physical pixel output across GPU/browser combinations. Real-device visual QA and production deployment remain unperformed.
