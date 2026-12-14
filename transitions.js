@@ -140,7 +140,8 @@ function buildStudio(host, desktop) {
   field('Speed','speed',['slow','normal','fast','off']); field('Motion','style',['spring','smooth','elastic','cinematic']);
   field('Glass','glass');field('Glow','glow');field('Magnetic hover','magnet');
   if(desktop) section=group(tr('Sidebar layout','সাইডবার লেআউট'));
-  if(desktop){field('Compact sidebar','compact');field('Width','width');field('Position','side',['start','end']);}
+  if(desktop){field('Compact sidebar','compact');field('Position','side',['start','end']);}
+  field(tr('Width','প্রস্থ'),'width');
   const reset=control('button','Reset sidebar settings');reset.type='button';reset.className='studio-reset';reset.textContent=tr('Reset all sidebar settings','সব সাইডবার সেটিংস রিসেট');reset.addEventListener('click',()=>{prefs={...defaults};applyNav();location.reload();});panel.append(reset);
   queueMicrotask(() => { panel.append(reset); syncStudio(); });
   if(desktop) {
@@ -335,3 +336,17 @@ buildStudio(nav,true);buildStudio(mobile,false);
   const bg=document.querySelector('.bg-image');if(bg)new MutationObserver(sample).observe(bg,{attributes:true,attributeFilter:['style','class']});
   new MutationObserver(sample).observe(root,{attributes:true,attributeFilter:['data-bg','data-wallpaper','style']});sample();
 })();
+
+/* Resize navigation using a dedicated touch-safe grip. */
+for (const host of [nav,mobile].filter(Boolean)) {
+  const grip=control('button','Resize sidebar: drag or use arrow keys');
+  grip.type='button';grip.className='prism-resize-grip';grip.textContent='↔';host.prepend(grip);
+  let drag=null;
+  const direction=()=>host.getBoundingClientRect().left < innerWidth/2 && host===nav ? 1 : -1;
+  function width(value){prefs.width=Math.round(Math.max(220,Math.min(360,value)));prefs.compact=false;applyNav();syncStudio();}
+  grip.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();drag={id:e.pointerId,x:e.clientX,w:host.getBoundingClientRect().width,dir:direction()};grip.setPointerCapture(e.pointerId);});
+  grip.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId)width(drag.w+(e.clientX-drag.x)*drag.dir);});
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])grip.addEventListener(event,()=>{drag=null;});
+  grip.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();width(e.key==='Home'?220:e.key==='End'?360:(Number(prefs.width)||256)+(e.key==='ArrowRight'?10:-10)*direction());});
+  grip.addEventListener('dblclick',()=>width(256));
+}
