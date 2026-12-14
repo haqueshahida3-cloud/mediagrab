@@ -105,10 +105,48 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
     if (!video) return;
     try { video.playbackRate = Number(speed.value); } catch { speed.value = String(video.playbackRate); status.textContent = tr('This browser does not support that playback speed.', 'এই গতি ব্রাউজারে সমর্থিত নয়।'); }
   }, options);
+  const back = button('seek-back', '−10s', '−১০ সেকেন্ড');
+  const forward = button('seek-forward', '+10s', '+১০ সেকেন্ড');
+  back.setAttribute('aria-label', tr('Back 10 seconds', '১০ সেকেন্ড পিছিয়ে যান'));
+  forward.setAttribute('aria-label', tr('Forward 10 seconds', '১০ সেকেন্ড এগিয়ে যান'));
+  const replay = button('replay', 'Auto replay: Off', 'অটো রিপ্লে: বন্ধ');
+  let looping = false;
+  replay.setAttribute('aria-pressed', 'false');
+  const brightnessLabel = document.createElement('label');
+  brightnessLabel.textContent = tr('Brightness', 'উজ্জ্বলতা');
+  const brightness = document.createElement('input');
+  brightness.type = 'range'; brightness.min = '50'; brightness.max = '150'; brightness.step = '5'; brightness.value = '100';
+  brightness.setAttribute('aria-label', tr('Preview brightness', 'প্রিভিউ উজ্জ্বলতা'));
+  const brightnessValue = document.createElement('span'); brightnessValue.textContent = '100%';
+  brightnessLabel.append(brightness, brightnessValue); toolbar.append(brightnessLabel);
+  const resetBrightness = button('brightness-reset', 'Reset brightness', 'উজ্জ্বলতা রিসেট');
+  function seek(delta) {
+    if (!video || !Number.isFinite(video.duration) || !video.seekable.length) return;
+    const target = Math.max(0, Math.min(video.duration, video.currentTime + delta));
+    let nearest = null;
+    for (let i=0; i<video.seekable.length; i++) {
+      const candidate = Math.max(video.seekable.start(i), Math.min(video.seekable.end(i), target));
+      if (nearest === null || Math.abs(candidate-target)<Math.abs(nearest-target)) nearest=candidate;
+    }
+    if (nearest !== null) try { video.currentTime = nearest; } catch {}
+  }
+  back.addEventListener('click', () => seek(-10), options);
+  forward.addEventListener('click', () => seek(10), options);
+  replay.addEventListener('click', () => { if (!video) return; looping = !looping; video.loop = looping; updateControls(); }, options);
+  brightness.addEventListener('input', updateControls, options);
+  resetBrightness.addEventListener('click', () => { brightness.value = '100'; updateControls(); }, options);
   const inPip = () => video && (document.pictureInPictureElement === video || video.webkitPresentationMode === 'picture-in-picture');
   function updateControls() {
     const native = !!video && !inPip();
     fit.disabled = !native; speed.disabled = !video;
+    back.disabled = forward.disabled = !video || !Number.isFinite(video.duration) || !video.seekable.length;
+    replay.disabled = !video || media.is_live === true;
+    replay.setAttribute('aria-pressed', String(looping));
+    replay.textContent = looping ? tr('Auto replay: On', 'অটো রিপ্লে: চালু') : tr('Auto replay: Off', 'অটো রিপ্লে: বন্ধ');
+    brightness.disabled = !native; resetBrightness.disabled = !native || brightness.value === '100';
+    brightnessValue.textContent = brightness.value + '%';
+    brightness.setAttribute('aria-valuetext', brightnessValue.textContent);
+    if (video) video.style.filter = native ? 'brightness(' + Number(brightness.value)/100 + ')' : '';
     const pipCapable = video && (document.pictureInPictureEnabled && video.requestPictureInPicture || video.webkitSupportsPresentationMode?.('picture-in-picture'));
     pip.disabled = pipBusy || !video || (!inPip() && (!pipCapable || video.readyState < 1 || video.disablePictureInPicture));
     pip.setAttribute('aria-pressed', String(!!inPip())); pip.setAttribute('aria-busy', String(pipBusy));
@@ -182,13 +220,14 @@ export function attachInlinePreview(thumb, media, { reduced = () => false } = {}
     if (!source) { if (!started && (manual || automaticEmbed)) embedPlayer(manual); return; }
     if (!video) {
       video = document.createElement('video'); video.controls = true; video.muted = true; video.defaultMuted = true;
-      video.style.objectFit = fit.value; video.playbackRate = Number(speed.value);
+      video.style.objectFit = fit.value; video.playbackRate = Number(speed.value); video.loop = looping;
+      for (const event of ['progress','durationchange','canplay']) video.addEventListener(event, updateControls, options);
       video.playsInline = true; video.preload = 'metadata'; video.setAttribute('aria-label', media.title || 'Video preview');
       if (media.thumbnail) video.poster = media.thumbnail;
       const useFallback = () => {
         clearTimeout(previewTimer);
         video?.pause(); video?.removeAttribute('src'); video?.load();
-        source = ''; video = null; started = false; zoom = 1; updateControls();
+        source = ''; video = null; started = false; zoom = 1; looping = false; brightness.value = '100'; updateControls();
         if (embed) {
           if (!document.hidden && visible && (auto || manual)) embedPlayer(manual);
           else status.textContent = tr('Preview unavailable. Press Play to try the platform player.', 'প্রিভিউ পাওয়া যাচ্ছে না। প্ল্যাটফর্ম player চালাতে Play চাপুন।');
