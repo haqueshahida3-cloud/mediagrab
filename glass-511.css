@@ -236,3 +236,8 @@ html[data-prism-dock=island] .prism-dock { padding:7px; gap:4px; border-radius:2
 html:is([data-prism-dock=dock],[data-prism-dock=island]) body { padding-bottom:calc(108px + env(safe-area-inset-bottom,0px)); }
 @media(max-width:360px) { html .prism-dock { width:calc(100vw - 12px); max-width:calc(100vw - 12px); gap:2px; padding:5px; } html .prism-dock .prism-dock-caption { font-size:.62rem; } html[data-prism-dock=island] .prism-dock { gap:2px; padding:5px; } }
 @media(hover:hover) and (pointer:fine) { html .prism-dock :is(a,button):hover { transform:none; background:var(--surface-2); } }
+
+html[data-nav-speed] .mobile-menu .mm-sheet{width:min(var(--prism-width,256px),92vw);box-sizing:border-box}
+.prism-resize-grip{position:sticky;top:0;z-index:5;align-self:flex-end;flex:none;min-width:36px;min-height:32px;border:1px solid var(--border);border-radius:8px;background:var(--bg-elev);color:var(--text);cursor:ew-resize;touch-action:none;user-select:none}
+.mm-sheet .prism-resize-grip{align-self:flex-start}
+html[data-nav-side=end] .side-nav .prism-resize-grip{align-self:flex-start}
