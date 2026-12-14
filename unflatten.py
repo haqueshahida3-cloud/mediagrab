@@ -10,6 +10,7 @@ import shutil
 import sys
 
 MANIFEST = {
+ "platforms-glass.css": "static/css/platforms-glass.css",
  "intellectual-property.html": "templates/pages/intellectual-property.html",
  "community-guidelines.html": "templates/pages/community-guidelines.html",
  "community-guidelines.css": "static/css/community-guidelines.css",
