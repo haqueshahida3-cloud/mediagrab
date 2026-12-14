@@ -1,0 +1,10 @@
+import {strict as assert} from 'node:assert';
+import {retryDelay,transient,recoveryHint} from './reliability.js';
+assert.equal(retryDelay(0,null),1000);assert.equal(retryDelay(1,null),2000);
+assert.equal(retryDelay(0,'10'),10000);assert.equal(retryDelay(0,'9999'),9999000);
+assert.equal(retryDelay(0,'bad'),1000);assert.equal(retryDelay(0,new Date(11000).toUTCString(),1000),10000);
+for(const code of [429,503,502,504])assert.ok(transient(code));
+for(const code of [400,401,403,404])assert.ok(!transient(code));
+assert.match(recoveryHint('http_403'),/cannot bypass/);assert.match(recoveryHint('429'),/Wait/);
+assert.match(recoveryHint('network',true),/সংযোগ/);
+console.log('Bounded retry delays, Retry-After and honest error guidance passed');

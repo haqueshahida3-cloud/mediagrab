@@ -1,3 +1,4 @@
+import { retryDelay, transient } from './reliability.js';
 // MediaGrab shared core: helpers, i18n, formatting, API, toasts, modal, theme engine, page chrome.
 import { NEW_THEMES, EXTRA_ACCENTS, SCENES, WALLPAPERS, WALLPAPER_CATEGORIES, wallpaperById, wallpaperPage, APPEARANCE_STRINGS } from './appearance-data.js';
 import { STRINGS } from './i18n.js';
@@ -174,7 +175,7 @@ export function detectPlatform(url) {
 export const pname = (p) => (PLATFORM_META[p] || PLATFORM_META.other).name;
 
 /* ------------------------------------------------------------------ API */
-export async function api(path, { method = 'GET', body, raw = false, headers = {}, signal, _retried = false } = {}) {
+export async function api(path, { method = 'GET', body, raw = false, headers = {}, signal, _retried = false, _attempt = 0 } = {}) {
   let res;
   try {
     res = await fetch(path, {
@@ -187,6 +188,18 @@ export async function api(path, { method = 'GET', body, raw = false, headers = {
     const err = new Error(navigator.onLine === false ? t('err.offline') : t('tip.network'));
     err.code = 'network';
     throw err;
+  }
+  // Never retry a POST: a lost response may already have created a download.
+  if (method === 'GET' && transient(res.status) && _attempt < 2 && retryDelay(_attempt, res.headers.get('Retry-After')) <= 60000) {
+    const delay = retryDelay(_attempt, res.headers.get('Retry-After'));
+    if (!signal?.aborted) {
+      await new Promise((resolve, reject) => {
+        const abort = () => { clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')); };
+        const timer = setTimeout(() => { signal?.removeEventListener('abort', abort); resolve(); }, delay);
+        signal?.addEventListener('abort', abort, { once: true });
+      });
+      return api(path, { method, body, raw, headers, signal, _retried, _attempt: _attempt + 1 });
+    }
   }
   if (raw && res.ok) return res;
   let data = null;
@@ -201,6 +214,7 @@ export async function api(path, { method = 'GET', body, raw = false, headers = {
     const err = new Error((local && local !== `e2.${data.code}` ? local : data && data.error) || t('err.server', { s: res.status }));
     err.code = (data && data.code) || `http_${res.status}`;
     err.status = res.status;
+    err.retryAfter = retryDelay(0, res.headers.get('Retry-After'));
     throw err;
   }
   return data;
@@ -476,16 +490,27 @@ export async function setBgImage(file) {
 }
 
 let wallpaperSelectionToken = 0;
-export function openWallpaperPicker(category = 'all', page = 0) {
+export function openWallpaperPicker(category = 'all', page = 0, query = '', view = 'all') {
   wallpaperSelectionToken++;
   const bn = ui.lang === 'bn';
-  const data = wallpaperPage(category, page);
+  const readList = key => { const value = store.get(key, []); return Array.isArray(value) ? [...new Set(value.filter(id => typeof id === 'string' && wallpaperById(id)))].slice(0, 100) : []; };
+  const favourites = readList('wallpaperFavourites'), recent = readList('wallpaperRecent');
+  let filtered = WALLPAPERS.filter(w => (category === 'all' || w.category === category) && `${w.title} ${w.category} ${w.id}`.toLowerCase().includes(query.toLowerCase().slice(0,100)));
+  if (view === 'favourites') filtered = filtered.filter(w => favourites.includes(w.id));
+  if (view === 'recent') filtered = recent.map(wallpaperById).filter(w => filtered.includes(w));
+  const pages = Math.max(1, Math.ceil(filtered.length / 20));
+  page = Math.max(0, Math.min(pages - 1, page));
+  const data = {items:filtered.slice(page*20,page*20+20),pages,page,total:filtered.length};
   const active = store.raw('wallpaper');
   openModal(bn ? '4K wallpaper লাইব্রেরি' : '4K wallpaper library', `
     <div class="wallpaper-picker">
       <p>${bn ? '১০০০টি original vector wallpaper — বিমূর্ত ও বিষয়ভিত্তিক illustration। বেছে নিলেই প্রয়োগ হবে। Stock photo নয়; শুধু নির্বাচিত artwork ও বর্তমান পাতার preview load হবে।' : '1,000 original vector wallpapers: abstract art and subject illustrations, not stock photos. Select a card to apply instantly. Only this page of previews and the selected artwork load.'}</p>
+      <label>${bn ? 'খুঁজুন' : 'Search'} <input id="wallpaperSearch" type="search" maxlength="100" value="${esc(query)}" placeholder="${bn ? 'নাম বা category' : 'Name or category'}"></label>
+      <label>${bn ? 'তালিকা' : 'Collection'} <select class="select" id="wallpaperView"><option value="all">${bn ? 'সব' : 'All'}</option><option value="favourites" ${view === 'favourites' ? 'selected' : ''}>${bn ? 'পছন্দ' : 'Favourites'}</option><option value="recent" ${view === 'recent' ? 'selected' : ''}>${bn ? 'সাম্প্রতিক' : 'Recent'}</option></select></label>
       <label>${bn ? 'ক্যাটাগরি' : 'Category'} <select class="select" id="wallpaperCategory"><option value="all">${bn ? 'সব' : 'All'} (${WALLPAPERS.length})</option>${WALLPAPER_CATEGORIES.map((name) => `<option value="${name}" ${category === name ? 'selected' : ''}>${name} (50)</option>`).join('')}</select></label>
+      <p role="status">${data.total} ${bn ? 'টি ফলাফল' : 'results'}</p>
       <div class="wallpaper-grid">${data.items.map((w) => `<button type="button" class="wallpaper-card${w.id === active && bgPref() === 'wallpaper' ? ' on' : ''}" data-wallpaper-id="${w.id}" aria-pressed="${w.id === active && bgPref() === 'wallpaper'}"><img src="${w.url}" alt="" loading="lazy" decoding="async" width="240" height="135"><b>${w.title}</b><small>4K · 3840 × 2160</small></button>`).join('')}</div>
+      <button type="button" class="chip-btn" id="wallpaperFavourite" ${!wallpaperById(active) ? 'disabled' : ''}>${bn ? 'নির্বাচিত wallpaper পছন্দে যোগ/বাদ' : 'Toggle selected wallpaper favourite'}</button>
       <p id="wallpaperStatus" role="status">${wallpaperById(active) && bgPref() === 'wallpaper' ? esc(wallpaperById(active).title) : ''}</p>
       <div class="wallpaper-pager"><button type="button" class="chip-btn" id="wallpaperPrev" ${data.page === 0 ? 'disabled' : ''}>${bn ? 'আগের' : 'Previous'}</button><span>${data.page + 1} / ${data.pages} · ${data.total}</span><button type="button" class="chip-btn" id="wallpaperNext" ${data.page + 1 === data.pages ? 'disabled' : ''}>${bn ? 'পরের' : 'Next'}</button><button type="button" class="chip-btn" id="wallpaperDone">${bn ? 'শেষ' : 'Done'}</button></div>
     </div>`, { wide: true });
@@ -493,15 +518,18 @@ export function openWallpaperPicker(category = 'all', page = 0) {
     if (!$('#wallpaperCategory')) return;
     if (event.key === 'Escape') { event.preventDefault(); closeModal(); }
     if (event.key === 'Tab') {
-      const focusable = $$('button:not(:disabled), select, [href]', $('#modal'));
+      const focusable = $$('button:not(:disabled), select, input, [href]', $('#modal'));
       const first = focusable[0], last = focusable[focusable.length - 1];
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     }
   };
-  $('#wallpaperCategory').onchange = (event) => openWallpaperPicker(event.target.value, 0);
-  $('#wallpaperPrev').onclick = () => openWallpaperPicker(category, data.page - 1);
-  $('#wallpaperNext').onclick = () => openWallpaperPicker(category, data.page + 1);
+  $('#wallpaperSearch').onchange = event => { openWallpaperPicker(category, 0, event.target.value, view); $('#wallpaperSearch')?.focus(); };
+  $('#wallpaperView').onchange = event => openWallpaperPicker(category, 0, query, event.target.value);
+  $('#wallpaperFavourite').onclick = () => { if (!wallpaperById(store.raw('wallpaper'))) return; const id=store.raw('wallpaper'); store.set('wallpaperFavourites', favourites.includes(id) ? favourites.filter(x=>x!==id) : [id,...favourites].slice(0,100)); openWallpaperPicker(category,page,query,view); };
+  $('#wallpaperCategory').onchange = (event) => openWallpaperPicker(event.target.value, 0, query, view);
+  $('#wallpaperPrev').onclick = () => openWallpaperPicker(category, data.page - 1, query, view);
+  $('#wallpaperNext').onclick = () => openWallpaperPicker(category, data.page + 1, query, view);
   $('#wallpaperDone').onclick = () => { closeModal(); renderThemeMenu(); };
   $$('[data-wallpaper-id]').forEach((button) => button.onclick = async () => {
     const wallpaper = wallpaperById(button.dataset.wallpaperId);
@@ -514,6 +542,8 @@ export function openWallpaperPicker(category = 'all', page = 0) {
       await image.decode();
       if (token !== wallpaperSelectionToken || !$('#wallpaperStatus')) return;
       store.raw('wallpaper', wallpaper.id);
+      store.set('wallpaperRecent', [wallpaper.id, ...readList('wallpaperRecent').filter(id => id !== wallpaper.id)].slice(0, 30));
+      $('#wallpaperFavourite').disabled = false;
       await setBg('wallpaper');
       $$('[data-wallpaper-id]').forEach((card) => { const on = card === button; card.classList.toggle('on', on); card.setAttribute('aria-pressed', String(on)); });
       $('#wallpaperStatus').textContent = `${bn ? 'প্রয়োগ হয়েছে' : 'Applied'}: ${wallpaper.title}`;

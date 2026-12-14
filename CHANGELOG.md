@@ -1,3 +1,13 @@
+## 5.2.3 — Stability & Smooth Glass
+
+- Bounded safe-read retries with backoff/Retry-After; no automatic POST replay.
+- Failed-item retry single-flight/cooldown and clearer EN/BN recovery hints.
+- Duplicate active/pending link+format warning and source-dependent queue labels.
+- Wallpaper search, local favourites and recent successful selections.
+- Narrow/short viewport layout, focus and low-cost glass fallbacks.
+- Rotate application shell cache while preserving saved browser preferences.
+- Browser-device QA remains pending: sandbox Chromium lacks libnspr4.so; no YouTube 429/403 production fix claimed.
+
 # Changelog
 
 ## 5.2.2 — 2026-12-11
