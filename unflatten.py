@@ -10,6 +10,7 @@ import shutil
 import sys
 
 MANIFEST = {
+ "quality-glass.css": "static/css/quality-glass.css",
  "preview-glass.css": "static/css/preview-glass.css",
  "stability-523.css": "static/css/stability-523.css",
  "reliability.js": "static/js/reliability.js",
