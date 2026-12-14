@@ -47,7 +47,7 @@
   <script type="application/ld+json">{{ ldjson({"@context": "https://schema.org", "@type": "Organization", "name": app_name, "url": base + "/", "logo": base + "/static/icons/icon-512.png"}) }}</script>
   {% block jsonld %}{% endblock %}
   <link rel="stylesheet" href="/static/css/v5.css?v={{ version }}">
-  <link rel="stylesheet" href="/static/css/glass-511.css?v={{ version }}-motion2">
+  <link rel="stylesheet" href="/static/css/glass-511.css?v={{ version }}-motion2&dock=2">
   <link rel="stylesheet" href="/static/css/appearance.css?v={{ version }}-library1">
   <link rel="stylesheet" href="/static/css/homepage-polish.css?v={{ version }}-home4">
   <link rel="stylesheet" href="/static/css/readability.css?v={{ version }}-help1">
@@ -101,7 +101,7 @@
   <script type="module" src="/static/js/feedback.js?v={{ version }}"></script>
   <script type="module" src="/static/js/tutorials.js?v={{ version }}"></script>
   <script type="module" src="/static/js/privacy.js?v={{ version }}"></script>
-  <script type="module" src="/static/js/transitions.js?v={{ version }}-motion2&studio=1"></script>
+  <script type="module" src="/static/js/transitions.js?v={{ version }}-motion2&studio=1&dock=2"></script>
   {% block scripts %}<script type="module" src="/static/js/page.js?v={{ version }}"></script>{% endblock %}
 </body>
 </html>

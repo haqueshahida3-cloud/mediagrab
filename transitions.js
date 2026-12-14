@@ -214,14 +214,30 @@ buildStudio(nav,true);buildStudio(mobile,false);
   if (!nav) return;
   const routes = [...nav.querySelectorAll('.side-links a[href]')].filter(a=>!a.hasAttribute('data-open-drawer'));
   const dock=document.createElement('nav');dock.className='prism-dock';dock.setAttribute('aria-label','Quick access dock');dock.hidden=true;
-  const targets=['/app','/app#dashboard','/tools?tool=image','/tools?tool=frame','/tools?tool=audio'];
-  for(const path of targets){
+  const targets=[['/app','Download','ডাউনলোড'],['/app#dashboard','Dashboard','ড্যাশবোর্ড'],['/tools?tool=image','Images','ছবি'],['/tools?tool=frame','Frames','ফ্রেম'],['/tools?tool=audio','Audio','অডিও']];
+  const bn=document.documentElement.lang==='bn';
+  for(const [path,en,bangla] of targets){
     const original=routes.find(a=>a.getAttribute('href')===path);if(!original)continue;
-    const a=original.cloneNode(true);a.removeAttribute('id');a.removeAttribute('class');a.removeAttribute('aria-current');a.className='prism-dock-link';
-    if(location.pathname+location.search+location.hash===path)a.setAttribute('aria-current','page');
-    dock.append(a);
+    const a=document.createElement('a');a.href=path;a.className='prism-dock-link';
+    const icon=original.querySelector('svg, [data-icon]')?.cloneNode(true);
+    if(icon){icon.removeAttribute('id');icon.setAttribute('aria-hidden','true');a.append(icon);}
+    const label=document.createElement('span');label.className='prism-dock-caption';label.textContent=bn?bangla:en;a.append(label);
+    a.title=original.querySelector('[data-i18n]')?.textContent?.trim()||label.textContent;
+    a.setAttribute('aria-label',a.title);dock.append(a);
   }
-  const launch=control('button','Open quick navigation');launch.type='button';launch.textContent='More';launch.onclick=()=>nav.querySelector('.prism-launch')?.click();dock.append(launch);
+  const launch=control('button',bn?'আরও নেভিগেশন':'Open quick navigation');launch.type='button';
+  const dots=document.createElement('span');dots.className='prism-dock-more';dots.textContent='•••';dots.setAttribute('aria-hidden','true');
+  const caption=document.createElement('span');caption.className='prism-dock-caption';caption.textContent=bn?'আরও':'More';
+  launch.append(dots,caption);launch.onclick=()=>nav.querySelector('.prism-launch')?.click();dock.append(launch);
+  const markCurrent=()=>{
+    const current=location.pathname.replace(/\/$/,'')||'/';
+    for(const link of dock.querySelectorAll('a')){
+      const url=new URL(link.href,location.href);
+      const matches=url.pathname===current && (url.pathname==='/tools'?url.searchParams.get('tool')===(new URLSearchParams(location.search).get('tool')||'image'):url.hash===location.hash);
+      if(matches)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+    }
+  };
+  markCurrent();window.addEventListener('hashchange',markCurrent);window.addEventListener('popstate',markCurrent);
   document.body.append(dock);
   const sync=()=>{
     const mode=['off','dock','island'].includes(prefs.dock)?prefs.dock:'off';
