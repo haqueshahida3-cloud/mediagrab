@@ -3,6 +3,7 @@ export const EXTRA = {
   en: {
     "nav.community": "Community Guidelines",
     "nav.ipPolicy": "Intellectual Property Policy",
+    "nav.connectors": "Third-Party App Connectors",
     "workspace.eyebrow": "YOUR MEDIA, YOUR WAY",
     "workspace.title": "From link to library.",
     "workspace.intro": "A simple workspace for the media you have permission to save.",
@@ -164,6 +165,7 @@ export const EXTRA = {
   bn: {
     "nav.community": "কমিউনিটি নির্দেশিকা",
     "nav.ipPolicy": "মেধাস্বত্ব নীতি",
+    "nav.connectors": "থার্ড-পার্টি অ্যাপ কানেক্টর",
     "workspace.eyebrow": "আপনার মিডিয়া, আপনার মতো",
     "workspace.title": "লিংক থেকে আপনার সংগ্রহে।",
     "workspace.intro": "যে মিডিয়া সংরক্ষণের অনুমতি আছে, তার জন্য সহজ একটি ওয়ার্কস্পেস।",
