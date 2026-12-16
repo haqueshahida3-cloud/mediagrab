@@ -10,6 +10,9 @@ import shutil
 import sys
 
 MANIFEST = {
+ "connectors.html": "templates/pages/connectors.html",
+ "connectors.css": "static/css/connectors.css",
+ "_drive_logo.svg": "templates/_drive_logo.svg",
  "quality-glass.css": "static/css/quality-glass.css",
  "preview-glass.css": "static/css/preview-glass.css",
  "stability-523.css": "static/css/stability-523.css",

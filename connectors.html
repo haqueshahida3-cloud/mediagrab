@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% set bn = lang == "bn" %}
+{% block head %}<link rel="stylesheet" href="/static/css/connectors.css?v={{ version }}-connectors1">{% endblock %}
+{% block main %}
+{{ m.page_hero("থার্ড-পার্টি অ্যাপ কানেক্টর" if bn else "Third-Party App Connectors", "MediaGrab-এর জন্য অ্যাপ integration-এর তথ্য ও বর্তমান অবস্থা।" if bn else "Explore app integrations and their current availability in MediaGrab.") }}
+<section class="container page-body connectors-page" aria-labelledby="connectorListTitle">
+  <header class="connectors-heading"><div><span class="connector-eyebrow">{{ "অ্যাপ ডিরেক্টরি" if bn else "APP DIRECTORY" }}</span><h2 id="connectorListTitle">{{ "অ্যাপগুলো দেখুন" if bn else "Browse connectors" }}</h2></div><span class="connector-category">{{ "ক্লাউড স্টোরেজ · ১টি অ্যাপ" if bn else "Cloud storage · 1 app" }}</span></header>
+  <article class="connector-card" aria-labelledby="driveTitle" aria-describedby="driveStatus driveSummary">
+    <div class="connector-card-head"><span class="connector-logo">{% include "_drive_logo.svg" %}</span><div><h3 id="driveTitle">Google Drive</h3><p>{{ "ক্লাউড স্টোরেজ" if bn else "Cloud storage" }}</p></div></div>
+    <span class="connector-status" id="driveStatus">{{ "পরিকল্পিত · এখনও উপলব্ধ নয়" if bn else "Planned · Not available yet" }}</span>
+    <p id="driveSummary">{{ "পরিকল্পিত সুবিধা: আপনার অনুমতি নিয়ে ডাউনলোড করা মিডিয়া নির্বাচিত Drive folder-এ সেভ করা। এই সংস্করণে Google Drive connection বা upload নেই।" if bn else "Planned capability: save downloaded media to a chosen Drive folder with your permission. Google Drive connection and upload are not implemented in this release." }}</p>
+    <a class="chip-btn connector-details-link" href="#drive-details">{{ "Integration-এর বিবরণ" if bn else "View integration details" }}<i data-icon="arrow-right"></i></a>
+  </article>
+  <section class="connector-details" id="drive-details" aria-labelledby="driveDetailsTitle">
+    <h2 id="driveDetailsTitle">{{ "Google Drive integration-এর অবস্থা" if bn else "Google Drive integration status" }}</h2>
+    <p>{{ "এটি অ্যাপ পরিচিতির পেজ, চালু cloud connector নয়। MediaGrab বর্তমানে আপনার Google account বা Drive file পড়ে না, আপলোডও করে না।" if bn else "This is an app directory page, not an active cloud connector. MediaGrab does not currently access your Google account or read or upload Drive files." }}</p>
+    <h3>{{ "চালু করার আগে যা লাগবে" if bn else "Required before activation" }}</h3>
+    <ul><li>{{ "MediaGrab-এর নিজস্ব Google OAuth app, consent screen ও অনুমোদিত redirect URL।" if bn else "A dedicated MediaGrab Google OAuth app, consent screen and authorized redirect URL." }}</li><li>{{ "সীমিত permissions, নিরাপদ user/session binding ও server-side encrypted token handling।" if bn else "Least-privilege permissions, secure user/session binding and encrypted server-side token handling." }}</li><li>{{ "Folder নির্বাচন, upload progress, quota/error handling ও Disconnect/revoke flow-এর পরীক্ষা।" if bn else "Tested folder selection, upload progress, quota/error handling and disconnect/revocation flows." }}</li></ul>
+    <p>{{ "কোনো AI chat বা অন্য অ্যাপে Drive connect করলে সেটি স্বয়ংক্রিয়ভাবে MediaGrab-এ যুক্ত হয় না। এখানে password, token বা client secret দেবেন না।" if bn else "Connecting Drive in an AI chat or another app does not connect it to MediaGrab. Do not send passwords, tokens or client secrets here." }}</p>
+    <div class="connector-links"><a class="chip-btn" href="/privacy">{{ "প্রাইভেসি পলিসি" if bn else "Privacy Policy" }}</a><a class="chip-btn" href="/contact">{{ "প্রশ্ন থাকলে যোগাযোগ করুন" if bn else "Contact with questions" }}</a><a class="chip-btn" href="/app">{{ "ডাউনলোডারে ফিরে যান" if bn else "Back to downloader" }}</a></div>
+  </section>
+  <p class="connector-brand-note">{{ "Google Drive নাম ও logo সংশ্লিষ্ট মালিকের। তালিকাভুক্তি অংশীদারিত্ব বা অনুমোদনের দাবি নয়।" if bn else "Google Drive name and logo belong to their respective owner. Listing does not imply partnership or endorsement." }}</p>
+</section>
+{% endblock %}

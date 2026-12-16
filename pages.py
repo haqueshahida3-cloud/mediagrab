@@ -83,6 +83,9 @@ PAGES: dict[str, dict] = {
     "privacy": {"path": "/privacy", "prio": "0.4", "meta": {
         "en": ("Privacy Policy — MediaGrab", "What MediaGrab stores (almost nothing), for how long, and why."),
         "bn": ("প্রাইভেসি পলিসি — MediaGrab", "MediaGrab কী সংরক্ষণ করে (প্রায় কিছুই না), কতক্ষণ ও কেন।")}},
+    "connectors": {"path": "/connectors", "prio": "0.4", "meta": {
+        "en": ("Third-Party App Connectors — MediaGrab", "Browse planned app integrations, including Google Drive, and their current availability."),
+        "bn": ("থার্ড-পার্টি অ্যাপ কানেক্টর — MediaGrab", "Google Drive সহ পরিকল্পিত অ্যাপ integration ও বর্তমান অবস্থা।")}},
     "intellectual-property": {"path": "/intellectual-property", "prio": "0.4", "meta": {
         "en": ("Intellectual Property Policy — MediaGrab", "Ownership, licenses, copyright, trademarks, responsible media use and intellectual property reporting."),
         "bn": ("মেধাস্বত্ব নীতি — MediaGrab", "মালিকানা, লাইসেন্স, কপিরাইট ও ট্রেডমার্ক সংক্রান্ত বিস্তারিত ইংরেজি নীতিমালা।")}},
@@ -490,7 +493,7 @@ async def comments_redirect():
 
 
 for _key in ("platforms", "how-to-use", "faq", "extension", "about", "contact", "feedback", "privacy", "terms",
-             "dmca", "api-docs", "transparency", "community-guidelines", "intellectual-property"):
+             "dmca", "api-docs", "transparency", "community-guidelines", "intellectual-property", "connectors"):
     router.add_api_route(PAGES[_key]["path"], _page(_key), methods=["GET"])
 
 
