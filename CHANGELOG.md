@@ -1,3 +1,10 @@
+# v6.1.1 — Reliability & polish
+
+- Conservative pasted-link media/playlist hints, playlist routing and canonical single-flight protection.
+- Saved best/small-file/audio preference highlights available formats without auto-downloading; unavailable estimates are disclosed.
+- Local history search/platform/type filters, safe JSON export, confirmed clear-all and fresh source resolution for expired files.
+- Keyboard Space activation, labeled controls/statuses, narrow drawer layouts, reduced-motion/data skeletons and slow-source/timeout handling.
+
 ## 6.1.0 — Satin Frost homepage
 
 - Reference-inspired theme-aware homepage panels, highlights and restrained translucency.

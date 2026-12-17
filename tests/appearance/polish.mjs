@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {JSDOM} from 'jsdom';
+const source=readFileSync(new URL('../../app.js',import.meta.url),'utf8');
+const {linkHint,canonicalLink,preferredFormat,matchesHistory,exportHistory}=await import('data:text/javascript;base64,'+Buffer.from(readFileSync(new URL('../../polish.js',import.meta.url),'utf8')).toString('base64'));
+assert.equal(linkHint('https://youtube.com/watch?v=a&list=abc').kind,'playlist');
+assert.equal(linkHint('https://youtube.com.attacker.test/watch?list=a').platform,'other');
+assert.equal(linkHint('javascript:alert(1)'),null);
+assert.equal(linkHint('https://instagram.com/p/abc/').kind,'unknown');
+assert.equal(linkHint('https://tiktok.com/@a/photo/123').kind,'photo');
+assert.equal(linkHint('https://instagram.com/reel/abc/').kind,'video');
+assert.equal(canonicalLink('https://x.com/a?utm_source=x&id=3#foo'),'https://x.com/a?id=3');
+assert.notEqual(canonicalLink('https://x.com/a?id=3'),canonicalLink('https://x.com/a?id=4'));
+const data={video:[{id:'best',size:null},{id:'low',size:15},{id:'mid',size:30}],audio:[{id:'mp3'}]};
+assert.equal(preferredFormat(data,'small').format.id,'low');
+assert.equal(preferredFormat(data,'best').format.id,'best');
+assert.equal(preferredFormat(data,'audio').kind,'audio');
+assert.equal(preferredFormat({video:[{id:'best'}]},'small'),null);
+assert.equal(preferredFormat({video:[]},'audio'),null);
+assert.ok(matchesHistory({title:'Demo',platform:'youtube',kind:'audio'},'DEMO','youtube','audio'));
+assert.ok(!matchesHistory({title:'Demo',platform:'youtube'},'','instagram',''));
+assert.ok(matchesHistory({type:'gallery'},'','','photo'));
+const exported=JSON.stringify(exportHistory([{url:'https://example.org',title:'Example',token:'secret'}],[{req:{url:'secret'},id:'secret',title:'Saved'}]));
+assert.ok(!exported.includes('secret'));
+for(const lang of ['en','bn']){
+ const dom=new JSDOM('<div id="result"><div class="rc-tabs"></div><div class="fmt-row"><button data-dl data-kind="video" data-quality="best"></button></div><div class="fmt-row"><button data-dl data-kind="audio" data-quality="mp3"></button></div></div>',{url:'https://app.test'});
+ const doc=dom.window.document;let value='audio',tab;
+ const fn=source.slice(source.indexOf('function installQualityPreference'),source.indexOf('function bindResult'));
+ const install=new Function('document','$','$$','ui','store','preferredFormat','switchTab',fn+';return installQualityPreference;')(doc,s=>doc.querySelector(s),(s,r=doc)=>[...r.querySelectorAll(s)],{lang},{get:()=>value,set:(k,v)=>{value=v;}},preferredFormat,t=>{tab=t;});
+ install(data);assert.equal(tab,'audio');assert.ok(doc.querySelector('[data-kind=audio]').parentElement.classList.contains('is-preferred'));
+ const select=doc.querySelector('select');select.value='small';select.dispatchEvent(new dom.window.Event('change'));assert.equal(value,'small');assert.equal(tab,'video');
+ dom.window.close();
+}
+console.log('Polish URL hints, conservative type detection, quality persistence/highlighting, filters and export safety passed');

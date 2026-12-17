@@ -17,3 +17,20 @@
 html:is(.prism-constrained,[data-prism-quality="low"]) body :is(.hero-dock,.mgda,.footer-glass,.qcard,.pcard,.tool-card,.step,.faq details,#drawer,#themeMenu,.prism-studio) { backdrop-filter:none!important; -webkit-backdrop-filter:none!important; box-shadow:none!important; }
 @media(prefers-reduced-transparency:reduce) { body :is(.hero-dock,.mgda,.footer-glass,.qcard,.pcard,.tool-card,.step,.faq details,#drawer,#themeMenu,.prism-studio) { backdrop-filter:none!important; -webkit-backdrop-filter:none!important; background-color:var(--bg-elev)!important; } }
 @media(forced-colors:active) { :is(button,a,input,select,summary):focus-visible { outline:3px solid Highlight!important; } }
+
+/* v6.1.1: local controls never overflow a narrow drawer. */
+.polish-history-tools { display:flex; flex-wrap:wrap; gap:12px; padding:12px 0; }
+.polish-history-tools label,.polish-quality label { display:grid; gap:6px; font-weight:600; min-width:0; }
+.polish-history-tools label { flex:1 1 140px; }
+.polish-history-tools :is(input,select,button),.polish-quality select { min-height:44px; max-width:100%; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); padding:8px; }
+.polish-history-tools p { flex-basis:100%; }
+.polish-quality { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:16px; }
+.polish-quality p { flex-basis:100%; margin:0; }
+.polish-note { padding:8px 12px; overflow-wrap:anywhere; }
+.fmt-row.is-preferred { outline:2px solid var(--accent); outline-offset:-2px; }
+#historyPanel [hidden] { display:none !important; }
+#historyPanel .h-item { overflow-wrap:anywhere; min-width:0; }
+:is(.polish-history-tools,.polish-quality) :focus-visible,#historyPanel [role=button]:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+@media(max-width:420px) { #historyPanel .h-item { grid-template-columns:44px minmax(0,1fr); } #historyPanel .h-item > button { grid-column:2; justify-self:start; } #historyPanel .h-item .ht { width:44px; height:44px; } .polish-quality select { width:100%; } }
+@media(prefers-reduced-motion:reduce) { .skeleton-card .sk,.skeleton-card .spinner { animation:none !important; } }
+@media(prefers-reduced-data:reduce) { .skeleton-card .sk { animation:none !important; } }

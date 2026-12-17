@@ -10,6 +10,7 @@ import shutil
 import sys
 
 MANIFEST = {
+ "polish.js": "static/js/polish.js",
  "adaptive-layout.css": "static/css/adaptive-layout.css",
  "adaptive-layout.js": "static/js/adaptive-layout.js",
  "homepage-frost.css": "static/css/homepage-frost.css",

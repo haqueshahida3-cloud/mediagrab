@@ -1,3 +1,4 @@
+import { linkHint, canonicalLink, preferredFormat, matchesHistory, exportHistory } from './polish.js';
 import { downloadProgress, renderDownloadProgress } from './download-progress.js';
 import { recoveryHint } from './reliability.js';
 // MediaGrab downloader app (home page) — vanilla JS modules, no build step.
@@ -130,6 +131,12 @@ function paintPlatformBadge() {
   const val = input().value.trim();
   const url = extractUrl(val);
   const p = url ? detectPlatform(url) : null;
+  const hint = linkHint(url);
+  let hintBox = $('#smartLinkHint');
+  if (!hintBox) { hintBox = document.createElement('p'); hintBox.id = 'smartLinkHint'; hintBox.className = 'polish-note'; hintBox.setAttribute('role','status'); $('#urlForm').after(hintBox); input().setAttribute('aria-describedby', 'dockHint smartLinkHint'); }
+  const bn = ui.lang === 'bn';
+  hintBox.textContent = hint ? `${pname(hint.platform)} · ${hint.kind === 'playlist' ? (bn ? 'প্লেলিস্ট শনাক্ত হয়েছে' : 'Playlist detected') : hint.kind === 'photo' ? (bn ? 'সম্ভাব্য ছবি' : 'Likely photo') : hint.kind === 'video' ? (bn ? 'সম্ভাব্য ভিডিও' : 'Likely video') : (bn ? 'মিডিয়ার ধরন যাচাই করা হবে' : 'Media type checked after resolving')}` : '';
+  hintBox.hidden = !hint;
   const badge = $('#sbPlatform');
   const next = 'sb-platform' + (p ? ` detected pf-${p}` : '');
   if (badge.className !== next) { badge.className = next; badge.innerHTML = p ? brandIcon(p) : icon('link'); }
@@ -210,7 +217,7 @@ const infoCache = new Map();   // key -> { data, at }
 const infoInflight = new Map(); // key -> Promise
 let infoAbort = null;          // AbortController of the request currently driving the UI
 
-const infoKey = (url, playlist) => `${playlist ? 'pl' : 'vid'}:${url}`;
+const infoKey = (url, playlist) => `${playlist ? 'pl' : 'vid'}:${canonicalLink(url)}`;
 
 function infoFromCache(key) {
   const hit = infoCache.get(key);
@@ -238,7 +245,9 @@ function setLoading(on) {
 async function fetchInfo(raw, { playlist = false, force = false } = {}) {
   const url = extractUrl(raw);
   if (!url) { toast(t('err.invalidUrl'), 'err'); input().focus(); return; }
+  playlist = playlist || !!linkHint(url)?.playlist;
   const key = infoKey(url, playlist);
+  if (!force && infoInflight.has(key) && !infoInflight.get(key).controller?.signal.aborted) return;
   setMode('single', false);
   hideClipSuggest();
   input().value = url;
@@ -274,10 +283,11 @@ async function fetchInfo(raw, { playlist = false, force = false } = {}) {
   if (request && request.controller?.signal.aborted) request = null;
   if (!request) {
     const ctrl = new AbortController();
+    const timeout = setTimeout(() => ctrl.abort(new DOMException('Source timed out. Please try again.', 'TimeoutError')), 90000);
     infoAbort = ctrl;
     request = api('/api/info', { method: 'POST', body: { url, playlist }, signal: ctrl.signal })
       .then((data) => { if (!ctrl.signal.aborted) infoToCache(key, data); return data; })
-      .finally(() => { if (infoInflight.get(key) === request) infoInflight.delete(key); if (infoAbort === ctrl) infoAbort = null; });
+      .finally(() => { clearTimeout(timeout); if (infoInflight.get(key) === request) infoInflight.delete(key); if (infoAbort === ctrl) infoAbort = null; });
     request.controller = ctrl;
     infoInflight.set(key, request);
   }
@@ -294,7 +304,7 @@ async function fetchInfo(raw, { playlist = false, force = false } = {}) {
     state.info = null;
     renderError(e, url, playlist);
   } finally {
-    if (token === state.fetchToken) { setLoading(false); clearInterval(skeletonTimer); }
+    if (token === state.fetchToken) { setLoading(false); clearInterval(skeletonTimer); clearTimeout(slowInfoTimer); }
   }
 }
 
@@ -314,11 +324,13 @@ function scrollToResult(onlyIfHidden = false) {
 }
 
 let skeletonTimer = null;
+let slowInfoTimer = null;
 function renderSkeleton(platform, playlist) {
   clearInterval(skeletonTimer);
+  clearTimeout(slowInfoTimer);
   const msgs = [t('load.connect', { p: pname(platform || 'other') }), t('load.reading'), playlist ? t('load.playlist') : t('load.formats'), t('load.almost')];
   $('#result').innerHTML = `
-    <div class="card skeleton-card" aria-busy="true">
+    <div class="card skeleton-card" aria-busy="true" role="status" aria-live="polite">
       <div class="rc-top">
         <div class="sk" style="aspect-ratio:16/9;border-radius:16px"></div>
         <div style="display:flex;flex-direction:column;gap:12px">
@@ -331,6 +343,10 @@ function renderSkeleton(platform, playlist) {
       <div class="sk-status"><span class="spinner"></span><span id="skMsg">${esc(msgs[0])}</span></div>
       <div style="display:grid;gap:8px;margin-top:18px">${'<div class="sk" style="height:58px"></div>'.repeat(3)}</div>
     </div>`;
+  slowInfoTimer = setTimeout(() => {
+    const status = $('#skMsg');
+    if (status) { clearInterval(skeletonTimer); status.textContent = ui.lang === 'bn' ? 'সোর্স সাড়া দিতে সময় নিচ্ছে। অপেক্ষা করুন বা আবার চেষ্টা করুন।' : 'The source is taking longer than usual. Wait or try again.'; }
+  }, 15000);
   let i = 0;
   skeletonTimer = setInterval(() => {
     const el = $('#skMsg');
@@ -640,8 +656,30 @@ function switchTab(id) {
   $$('.rc-panel').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== id));
 }
 
+function installQualityPreference(d) {
+  const bn = ui.lang === 'bn';
+  const box = document.createElement('div'); box.className = 'polish-quality';
+  box.innerHTML = `<label for="qualityPreference">${bn ? 'পছন্দের কোয়ালিটি' : 'Preferred quality'}</label><select id="qualityPreference"><option value="best">${bn ? 'সেরা উপলব্ধ' : 'Best available'}</option><option value="small">${bn ? 'ছোট ফাইল' : 'Smallest estimated file'}</option><option value="audio">${bn ? 'শুধু অডিও' : 'Audio only'}</option></select><p role="status" id="qualityPreferenceStatus"></p>`;
+  $('#result .rc-tabs')?.before(box);
+  if (!box.isConnected) $('#result').prepend(box);
+  const select = box.querySelector('select');
+  select.value = ['best','small','audio'].includes(store.get('qualityPreference','best')) ? store.get('qualityPreference','best') : 'best';
+  const apply = () => {
+    const choice = preferredFormat(d, select.value);
+    $$('.is-preferred', $('#result')).forEach(el => el.classList.remove('is-preferred'));
+    const message = $('#qualityPreferenceStatus');
+    message.textContent = choice ? (bn ? 'পছন্দের ফরম্যাট চিহ্নিত—ডাউনলোড করতে বোতাম চাপুন।' : 'Preferred format highlighted. Choose Download to start.') : (bn ? 'এই পছন্দের ফরম্যাট বা সাইজ পাওয়া যায়নি। অন্য ফরম্যাট বেছে নিন।' : 'Preferred format or size estimate unavailable. Choose another format.');
+    if (!choice) return;
+    switchTab(choice.kind);
+    $$('[data-dl]', $('#result')).find(b => b.dataset.kind === choice.kind && b.dataset.quality === String(choice.format.id))?.closest('.fmt-row')?.classList.add('is-preferred');
+  };
+  select.addEventListener('change', () => { store.set('qualityPreference',select.value); apply(); });
+  apply();
+}
+
 function bindResult(d) {
   const root = $('#result');
+  installQualityPreference(d);
   $$('.rc-tab', root).forEach((b, index, tabs) => {
     b.addEventListener('click', () => switchTab(b.dataset.tab));
     b.addEventListener('keydown', e => {
@@ -1028,7 +1066,7 @@ function updatePlaylistStates() {
 // shortcut, a double click and a playlist re-run can all queue the same download twice; the server would
 // then happily start two jobs for one file.
 const pendingSubmits = new Map(); // dedupe key -> Promise<Job>
-const submitKey = (b) => JSON.stringify([b.url, b.playlist_index ?? null, b.kind || '', b.quality || '', b.label || '', b.items || null, b.options || null]);
+const submitKey = (b) => JSON.stringify([canonicalLink(b.url), b.playlist_index ?? null, b.kind || '', b.quality || '', b.label || '', b.items || null, b.options || null]);
 
 async function submitJob(body, { silent = false } = {}) {
   const key = submitKey(body);
@@ -1677,7 +1715,16 @@ function renderHistory() {
     return;
   }
   const now = Date.now();
+  const bn = ui.lang === 'bn';
   panel.innerHTML = `
+    <div class="polish-history-tools">
+      <label>${bn ? 'হিস্ট্রি খুঁজুন' : 'Search history'}<input id="historySearch" type="search" placeholder="${bn ? 'নাম বা লিংক' : 'Title or link'}"></label>
+      <label>${bn ? 'প্ল্যাটফর্ম' : 'Platform'}<select id="historyPlatform"><option value="">${bn ? 'সব' : 'All'}</option>${[...new Set([...state.history,...state.recent].map(h=>h.platform).filter(Boolean))].map(p=>`<option value="${esc(p)}">${esc(pname(p))}</option>`).join('')}</select></label>
+      <label>${bn ? 'ধরন' : 'Type'}<select id="historyType"><option value="">${bn ? 'সব' : 'All'}</option>${['video','audio','photo','playlist'].map(k=>`<option value="${k}">${esc(bn ? ({video:'ভিডিও',audio:'অডিও',photo:'ছবি',playlist:'প্লেলিস্ট'})[k] : k)}</option>`).join('')}</select></label>
+      <button type="button" class="chip-btn" id="exportHistory">${bn ? 'JSON এক্সপোর্ট' : 'Export JSON'}</button>
+      <button type="button" class="chip-btn" id="deleteAllHistory">${bn ? 'সব হিস্ট্রি মুছুন' : 'Delete all history'}</button>
+      <p id="historyMatches" role="status"></p>
+    </div>
     <div class="drawer-tools"><span>${esc(t('h.recent'))}</span>${state.recent.length ? `<button class="chip-btn" id="clearRecent">${icon('trash')}${esc(t('h.clearRecent'))}</button>` : ''}</div>
     <div class="q-list recent-list">${state.recent.length ? state.recent.map((r, i) => {
       const live = r.expires && r.expires > now && state.jobs.get(r.id)?.status === 'finished';
@@ -1694,18 +1741,33 @@ function renderHistory() {
         <div style="min-width:0"><b>${esc(h.title)}</b><small>${esc(pname(h.platform))}${h.mt ? ' · ' + esc(t('mt.' + h.mt)) : ''} · ${esc(timeAgo(h.ts))}</small></div>
         <span class="chip-btn">${icon('arrow-right')}</span>
       </div>`).join('')}</div>`;
+  const filter = () => {
+    let count = 0;
+    $$('[data-hi], [data-ri]',panel).forEach(el => {
+      const item = el.hasAttribute('data-hi') ? state.history[+el.dataset.hi] : state.recent[+el.dataset.ri];
+      el.hidden = !matchesHistory(item, $('#historySearch').value, $('#historyPlatform').value, $('#historyType').value);
+      if (!el.hidden) count++;
+    });
+    $('#historyMatches').textContent = count ? `${localDigits(count)} ${bn ? 'টি ফলাফল' : 'results'}` : (bn ? 'কোনো ফলাফল নেই। ফিল্টার পরিবর্তন করুন।' : 'No matches. Change your filters.');
+  };
+  ['historySearch','historyPlatform','historyType'].forEach(id => $('#'+id).addEventListener('input',filter)); filter();
+  $('#exportHistory').onclick = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(exportHistory(state.history,state.recent),null,2)],{type:'application/json'}));
+    const a = document.createElement('a'); a.href=url; a.download='mediagrab-history.json'; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  $('#deleteAllHistory').onclick = () => { if (!confirm(bn ? 'এই ব্রাউজারের সব হিস্ট্রি মুছবেন?' : 'Delete all history on this browser? Downloaded files are not deleted.')) return; state.history=[]; state.recent=[]; store.set('history',[]); store.set('recent',[]); renderHistory(); };
   $('#clearHist')?.addEventListener('click', () => { state.history = []; store.set('history', []); renderHistory(); });
   $('#clearRecent')?.addEventListener('click', () => { state.recent = []; store.set('recent', []); renderHistory(); });
   $$('[data-hi]', panel).forEach((el) => {
-    const go = () => { const h = state.history[+el.dataset.hi]; closeDrawer(); fetchInfo(h.url, { playlist: h.type === 'playlist' }); };
+    const go = () => { const h = state.history[+el.dataset.hi]; closeDrawer(); fetchInfo(h.url, { playlist: h.type === 'playlist', force: true }); };
     el.addEventListener('click', go);
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
   });
   $$('[data-rsave]', panel).forEach((b) => b.addEventListener('click', () => {
     const r = state.recent[+b.dataset.rsave];
     const j = state.jobs.get(r.id);
     if (j && j.status === 'finished' && r.expires > Date.now()) return saveFile(j);
-    if (r.req) submitJob(r.req).then(() => openDrawer('queue')).catch(() => {});
+    if (r.req?.url) { closeDrawer(); fetchInfo(r.req.url, { playlist: r.req.playlist_index != null, force: true }); } else toast(ui.lang === 'bn' ? 'আসল লিংক আবার পেস্ট করুন।' : 'Paste the original link again.', 'info');
   }));
 }
 
@@ -1789,7 +1851,7 @@ function renderSettings() {
   $('#setKeys').onclick = showShortcuts;
   $('#resetAll').onclick = () => {
     if (!window.confirm(t('settings.resetConfirm'))) return;
-    ['jobs', 'history', 'recent', 'settings', 'clipLast'].forEach((k) => localStorage.removeItem('mg.' + k));
+    ['jobs', 'history', 'recent', 'settings', 'clipLast', 'qualityPreference'].forEach((k) => localStorage.removeItem('mg.' + k));
     state.history = []; state.recent = []; state.jobMeta = {}; state.jobs.clear(); state.pending = [];
     state.settings = { ...DEFAULT_SETTINGS };
     renderQueue(); renderHistory(); renderSettings(); updateBadge(); renderChips();
