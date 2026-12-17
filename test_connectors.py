@@ -19,7 +19,7 @@ def test_connectors_bilingual_honest_card_and_logo():
             assert 'accounts.google.com' not in html
             assert '<form' not in html
         html=client.get('/app').text
-        assert html.count('href="/connectors"')>=2
+        assert 'href="/connectors"' not in html
         assert '/static/css/connectors.css' not in html
         assert '/connectors' in client.get('/sitemap.xml').text
         assert client.head('/connectors').status_code==200

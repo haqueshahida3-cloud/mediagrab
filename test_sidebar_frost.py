@@ -9,7 +9,7 @@ def test_sidebar_frost_routes_semantics_and_fallbacks():
             assert 'sidebar-frost.css?v=' in html
             assert 'class="sidebar-window-dots" aria-hidden="true"' in html
             assert 'id="sideNav"' in html and 'id="mobileMenu"' in html
-            assert 'href="/connectors"' in html
+            assert 'href="/connectors"' not in html
             assert 'rgba(30,43,78,.72)' not in html
         css=client.get('/static/css/sidebar-frost.css')
         assert css.status_code==200

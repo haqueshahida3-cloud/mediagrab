@@ -1,3 +1,7 @@
+{% macro menu_icon(k, name) -%}
+  {% set brands = {'platforms':'youtube','platforms-fb':'facebook','platforms-ig':'instagram','platforms-tt':'tiktok','platforms-pinterest':'pinterest','platforms-x':'twitter'} %}
+  <span class="menu-glyph{% if k in brands %} menu-brand menu-brand-{{ brands[k] }}{% endif %}" aria-hidden="true">{% if k in brands %}<i data-brand="{{ brands[k] }}"></i>{% else %}<i data-icon="{{ name }}"></i>{% endif %}</span>
+{%- endmacro %}
 {% set groups = [
   ("home", "nav.groupHome", "Home", [
     ("home", "/app", t.nav_home, "nav.downloader", "download", "Download a link"),
@@ -23,7 +27,6 @@
   ("more", "nav.groupMore", "More", [
     ("how-to-use", "/how-to-use", t.nav_how, "nav.howto", "help", "3-step guide"),
     ("faq", "/faq", t.nav_faq, "nav.faq", "message", "Answers & troubleshooting"),
-    ("connectors", "/connectors", "থার্ড-পার্টি অ্যাপ কানেক্টর" if lang == "bn" else "Third-Party App Connectors", "nav.connectors", "layers", "App directory & availability"),
     ("extension", "/extension", t.nav_ext, "nav.ext", "download", "Chrome & Firefox"),
     ("about", "/about", t.about, "nav.about", "info", "Why MediaGrab exists"),
     ("feedback", "/feedback", "Feedback", "nav.feedback", "message", "Report a bug or send an idea"),
@@ -47,13 +50,13 @@
   </div>
 
   <nav class="side-links" aria-label="Main">
-    <a href="/" class="side-link side-link-home"><i data-icon="home"></i><span data-i18n="nav.home">Home</span></a>
+    <a href="/" class="side-link side-link-home">{{ menu_icon("root", "home") }}<span data-i18n="nav.home">Home</span></a>
     {% for gid, gkey, glabel, items in groups %}
     <div class="side-group" data-group="{{ gid }}">
       <span class="side-group-label" data-i18n="{{ gkey }}">{{ glabel }}</span>
       {% for k, href, label, i18n, icon_name, hint in items %}
       <a href="{{ href }}" class="side-link{% if key == k %} active{% endif %}"{% if key == k %} aria-current="page"{% endif %}{% if k == "history" %} data-open-drawer="history"{% endif %} data-i18n-title="{{ hint }}" title="{{ hint }}">
-        <i data-icon="{{ icon_name }}"></i><span data-i18n="{{ i18n }}">{{ label }}</span>
+        {{ menu_icon(k, icon_name) }}<span data-i18n="{{ i18n }}">{{ label }}</span>
       </a>
       {% endfor %}
     </div>
@@ -119,10 +122,10 @@
   <nav class="mm-sheet" aria-label="Mobile">
     <div class="mm-head"><a class="logo" href="/"><span class="logo-mark logo-3d"><i data-icon="play"></i></span><span class="logo-text">Media<b>Grab</b></span></a>
       <button class="icon-btn" type="button" data-close-menu aria-label="Close"><i data-icon="x"></i></button></div>
-    <a href="/"><i data-icon="home"></i><span data-i18n="nav.home">Home</span></a>
+    <a href="/">{{ menu_icon("root", "home") }}<span data-i18n="nav.home">Home</span></a>
     {% for gid, gkey, glabel, items in groups %}
     <div class="mm-group" data-i18n="{{ gkey }}">{{ glabel }}</div>
-    {% for k, href, label, i18n, icon_name, hint in items %}<a href="{{ href }}"{% if key == k %} class="active"{% endif %}{% if k == "history" %} data-open-drawer="history"{% endif %}><i data-icon="{{ icon_name }}"></i><span data-i18n="{{ i18n }}">{{ label }}</span></a>{% endfor %}
+    {% for k, href, label, i18n, icon_name, hint in items %}<a href="{{ href }}"{% if key == k %} class="active"{% endif %}{% if k == "history" %} data-open-drawer="history"{% endif %}>{{ menu_icon(k, icon_name) }}<span data-i18n="{{ i18n }}">{{ label }}</span></a>{% endfor %}
     {% endfor %}
     {% set workspace_guide_id = "mobileWorkspaceGuideTitle" %}
     {% include "_workspace_guide.html" %}
