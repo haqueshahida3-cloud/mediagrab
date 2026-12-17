@@ -13,7 +13,7 @@ def test_header_action_assets_and_accessibility():
         for text in ['[aria-expanded="true"]','prefers-reduced-motion','pointer:fine','[data-state="ready"]']:
             assert text in css
         js=client.get('/static/js/app.js').text
-        assert "queue.dataset.state = active ? 'active' : ready ? 'ready' : 'idle'" in js
+        assert "queue.dataset.state = active ? 'active' : ready ? 'ready' : concerns ? 'review' : 'idle'" in js
         assert "$('#queueBtn')?.setAttribute('aria-expanded', 'true')" in js
         assert "$('#queueBtn')?.setAttribute('aria-expanded', 'false')" in js
         assert 'ready to save' in js

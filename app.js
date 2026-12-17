@@ -1,4 +1,5 @@
-import { movePending, installPlaylistControls, installGalleryFilter, installPresetControls, safeDiagnostics } from './collection-controls.js';
+import { movePending, installPresetControls, safeDiagnostics } from './collection-controls.js';
+import { appliedProfileOptions, collectionQuery, downloadPlan, galleryManifest, installGalleryFilter, installPlaylistControls, installProfiles, isUncertainSubmissionError } from './advanced-workspace.js';
 import { readJobBatches } from './queue-recovery.js';
 import { linkHint, canonicalLink, preferredFormat, matchesHistory, exportHistory } from './polish.js';
 import { downloadProgress, renderDownloadProgress } from './download-progress.js';
@@ -9,7 +10,7 @@ import {
   fmtDate, timeAgo, applyI18n, setLang, onLang, extractUrl, detectPlatform, pname, api, toast, openModal, closeModal,
   modalOpen, icon, brandIcon, hydrateIcons, initChrome, showShortcuts, THEMES, ACCENTS, BACKGROUNDS, themePref, setTheme,
   langName, openWallpaperPicker,
-  accentKey, setAccent, bgPref, setBg, setBgImage, motionReduced, setMotion, saveUrl, PLATFORM_META,
+  accentKey, setAccent, bgPref, setBg, setBgImage, motionReduced, setMotion, saveUrl, saveBlob, PLATFORM_META,
   themeCardsHTML, accentPickerHTML, bgCardsHTML, liveStripHTML, bindAccentCustom, bindThemePreview, paintBgPreviews, endThemePreview,
 } from './core.js';
 import { attachInlinePreview, attachPhotoFullscreen } from './inline-preview.js';
@@ -30,6 +31,7 @@ const state = {
   jobs: new Map(),
   jobMeta: store.get('jobs', {}),
   pending: store.get('pending', []),
+  uncertain: store.get('uncertainSubmissions', []),
   queuePaused: store.get('queuePaused', false) === true,
   pendingMap: {},
   rowJobs: {},
@@ -43,6 +45,9 @@ const state = {
   pollTimer: null,
   clipLast: store.raw('clipLast') || '',
 };
+state.uncertain = Array.isArray(state.uncertain)
+  ? state.uncertain.filter((item) => item && typeof item.id === 'string' && item.body?.url).slice(0, 20)
+  : [];
 const maxParallel = () => Math.min(5, Math.max(1, +state.settings.parallel || 3));
 const saveSettings = () => store.set('settings', state.settings);
 
@@ -159,9 +164,17 @@ function setMode(mode, focus = true) {
   if (focus) (mode === 'single' ? input() : $('#batchInput')).focus();
 }
 
+function parsedBatchUrls() {
+  return $('#batchInput').value.split(/\s+/).map(extractUrl).filter(Boolean);
+}
 function batchUrls() {
   const seen = new Set();
-  return $('#batchInput').value.split(/\s+/).map(extractUrl).filter((u) => u && !seen.has(u) && seen.add(u));
+  return parsedBatchUrls().filter((url) => {
+    const key = canonicalLink(url);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 function renderBatchCount() {
   $('#batchCount').textContent = t('batch.count', { n: fmtNum(batchUrls().length) });
@@ -247,10 +260,10 @@ function setLoading(on) {
 
 async function fetchInfo(raw, { playlist = false, force = false } = {}) {
   const url = extractUrl(raw);
-  if (!url) { toast(t('err.invalidUrl'), 'err'); input().focus(); return; }
+  if (!url) { toast(t('err.invalidUrl'), 'err'); input().focus(); return false; }
   playlist = playlist || !!linkHint(url)?.playlist;
   const key = infoKey(url, playlist);
-  if (!force && infoInflight.has(key) && !infoInflight.get(key).controller?.signal.aborted) return;
+  if (!force && infoInflight.has(key) && !infoInflight.get(key).controller?.signal.aborted) return false;
   setMode('single', false);
   hideClipSuggest();
   input().value = url;
@@ -274,7 +287,7 @@ async function fetchInfo(raw, { playlist = false, force = false } = {}) {
     setLoading(false);
     clearInterval(skeletonTimer);
     requestAnimationFrame(() => scrollToResult(true));
-    return;
+    return true;
   }
 
   setLoading(true);
@@ -297,15 +310,17 @@ async function fetchInfo(raw, { playlist = false, force = false } = {}) {
 
   try {
     const data = await request;
-    if (token !== state.fetchToken) return;  // a newer submit already took over
+    if (token !== state.fetchToken) return false;  // a newer submit already took over
     state.info = data;
     renderInfo(data);
     addHistory(data, url);
     requestAnimationFrame(() => scrollToResult(true));
+    return true;
   } catch (e) {
-    if (token !== state.fetchToken || e.name === 'AbortError') return;
+    if (token !== state.fetchToken || e.name === 'AbortError') return false;
     state.info = null;
     renderError(e, url, playlist);
+    return false;
   } finally {
     if (token === state.fetchToken) { setLoading(false); clearInterval(skeletonTimer); clearTimeout(slowInfoTimer); }
   }
@@ -780,7 +795,7 @@ async function onRowDownload(btn) {
 }
 
 function updateRowButtons() {
-  $$('[data-dl]').forEach((btn) => {
+  collectionQuery('[data-dl]').forEach((btn) => {
     const job = state.jobs.get(state.rowJobs[rowJobKey(btn)]);
     btn.classList.remove('is-busy', 'is-done', 'is-error', 'indeterminate');
     btn.style.removeProperty('--p');
@@ -857,10 +872,24 @@ function renderGallery(d, keep = false) {
     d.counts.audio ? `<span>${icon('music')} ${esc(t('g.sound'))}</span>` : '',
   ].filter(Boolean).join('');
   const note = d.note === 'partial' ? t('g.partial', { n: localDigits(d.counts.image), t: localDigits(d.total || '?') }) : d.note === 'preview_only' ? t('g.preview') : '';
+  const mediaRows = d.items.map((it) => it.type === 'audio' ? `
+    <div class="g-audio" data-gaudio="${it.index}"><div class="ga-ic">${icon('music')}</div>
+      <div class="grow" style="min-width:0"><b>${esc(it.title || t('g.audioTitle'))}</b><div class="muted" style="font-size:.82rem">${esc(t('g.audioTitle'))}${it.duration ? ' · ' + fmtDur(it.duration) : ''} · ${esc((it.ext || 'mp3').toUpperCase())}</div></div>
+      ${dlButton('gallery', 'i' + it.index, 'audio', `data-items="${it.index}"`)}</div>` : `
+    <div class="g-item ${state.gsel.has(it.index) ? 'selected' : ''}" data-gi="${it.index}">
+      <label class="g-check" aria-label="${esc(t('g.of', { i: localDigits(it.index), n: localDigits(visual.length) }))}"><input type="checkbox" data-gsel="${it.index}" ${state.gsel.has(it.index) ? 'checked' : ''}>${icon('check')}</label>
+      ${visual.length > 1 ? `<span class="g-idx">${localDigits(it.index)}/${localDigits(visual.length)}</span>` : ''}
+      <div class="g-media" data-view="${it.index}" role="button" tabindex="0" aria-label="${esc(t('g.view'))}">
+        ${it.preview ? `<img loading="lazy" decoding="async" src="${esc(safeMediaUrl(it.preview))}" alt="${esc(it.alt || '')}" data-fallback>` : icon(it.type === 'video' ? 'film' : 'image')}
+        ${it.type === 'video' ? `<span class="g-type">${icon('play')}${it.duration ? fmtDur(it.duration) : esc(t('mt.video'))}</span>` : ''}
+      </div>
+      <div class="g-foot"><span>${esc(it.label ? localDigits(it.label) : (it.ext || '').toUpperCase())}${it.label && it.ext ? ' · ' + esc(it.ext.toUpperCase()) : ''}</span>
+        ${dlButton('gallery', 'i' + it.index, it.type, `data-items="${it.index}"`)}</div>
+    </div>`).join('');
   $('#result').innerHTML = `
   <article class="card gallery-card">
     <div class="g-head">
-      <div class="g-cover">${d.thumbnail ? `<img src="${esc(safeMediaUrl(d.thumbnail))}" alt="" decoding="async" data-fallback>` : ''}</div>
+      <div class="g-cover">${d.thumbnail ? `<img loading="lazy" src="${esc(safeMediaUrl(d.thumbnail))}" alt="" decoding="async" data-fallback>` : ''}</div>
       <div style="min-width:0">
         <div class="rc-kickers">${mtBadge(d.media_type)}<span class="pl-kicker pf-${esc(d.platform)}">${brandIcon(d.platform)}${esc(pname(d.platform))}</span></div>
         <h2>${esc(d.title)}</h2>
@@ -870,35 +899,25 @@ function renderGallery(d, keep = false) {
       </div>
     </div>
     ${note ? `<div class="max-note warn" style="margin-top:14px">${icon('info')}<div>${esc(note)}</div></div>` : ''}
-    ${visual.length > 1 ? `<div class="g-toolbar">
-      <label class="check"><input type="checkbox" id="gAll" checked><span>${esc(t('g.selectAll'))}</span></label>
-      <span class="muted" id="gCount"></span><span class="grow"></span>
+    ${visual.length ? `<div class="g-toolbar">
+      <label class="check"><input type="checkbox" id="gAll" checked><span>${esc(t('g.selectAll'))} ${ui.lang === 'bn' ? 'দৃশ্যমান মিডিয়া' : 'visual items'}</span></label>
+      <span class="muted" id="gCount" role="status" aria-live="polite"></span><span class="grow"></span>
       <button class="btn btn-ghost btn-sm" type="button" id="gSel">${icon('download')}<span id="gSelLabel"></span></button>
-      ${dlButton('gallery', 'all', 'ZIP', 'data-items="" data-icon="archive" data-text="' + esc(t('g.dlAll')) + '" id="gZip"')}
+      ${visual.length > 1 ? dlButton('gallery', 'all', 'ZIP', 'data-items="" data-icon="archive" data-text="' + esc(t('g.dlAll')) + '" id="gZip"') : ''}
     </div>` : ''}
-    <div class="g-grid" id="gGrid" style="${visual.length > 1 ? '' : 'margin-top:16px'}">
-      ${visual.map((it) => `
-        <div class="g-item ${state.gsel.has(it.index) ? 'selected' : ''}" data-gi="${it.index}">
-          ${visual.length > 1 ? `<label class="g-check" aria-label="${esc(t('g.of', { i: localDigits(it.index), n: localDigits(visual.length) }))}"><input type="checkbox" data-gsel="${it.index}" ${state.gsel.has(it.index) ? 'checked' : ''}>${icon('check')}</label>` : ''}
-          ${visual.length > 1 ? `<span class="g-idx">${localDigits(it.index)}/${localDigits(visual.length)}</span>` : ''}
-          <div class="g-media" data-view="${it.index}" role="button" tabindex="0" aria-label="${esc(t('g.view'))}">
-            ${it.preview ? `<img loading="lazy" decoding="async" src="${esc(safeMediaUrl(it.preview))}" alt="${esc(it.alt || '')}" data-fallback>` : icon(it.type === 'video' ? 'film' : 'image')}
-            ${it.type === 'video' ? `<span class="g-type">${icon('play')}${it.duration ? fmtDur(it.duration) : esc(t('mt.video'))}</span>` : ''}
-          </div>
-          <div class="g-foot"><span>${esc(it.label ? localDigits(it.label) : (it.ext || '').toUpperCase())}${it.label && it.ext ? ' · ' + esc(it.ext.toUpperCase()) : ''}</span>
-            ${dlButton('gallery', 'i' + it.index, it.type, `data-items="${it.index}"`)}</div>
-        </div>`).join('')}
-      ${d.items.filter((i) => i.type === 'audio').map((it) => `
-        <div class="g-audio"><div class="ga-ic">${icon('music')}</div>
-          <div class="grow" style="min-width:0"><b>${esc(it.title || t('g.audioTitle'))}</b><div class="muted" style="font-size:.82rem">${esc(t('g.audioTitle'))}${it.duration ? ' · ' + fmtDur(it.duration) : ''} · ${esc((it.ext || 'mp3').toUpperCase())}</div></div>
-          ${dlButton('gallery', 'i' + it.index, 'audio', `data-items="${it.index}"`)}</div>`).join('')}
-    </div>
-    ${visual.length > 1 ? `<p class="muted" style="font-size:.8rem;margin:14px 2px 0">${icon('archive')} ${esc(t('g.zipNote'))}</p>` : ''}
+    <div class="g-grid" id="gGrid" style="${visual.length > 1 ? '' : 'margin-top:16px'}">${mediaRows}</div>
   </article>`;
-  installGalleryFilter(d, ui.lang === 'bn');
+  installGalleryFilter(d, ui.lang === 'bn', document, updateGallerySel, selectGalleryVisiblePage);
   bindGallery(d);
   updateGallerySel();
   updateRowButtons();
+}
+
+function selectGalleryVisiblePage(indexes) {
+  const list = (indexes || []).map(Number).filter((index) => state.info?.items?.some((item) => item.index === index && item.type !== 'audio'));
+  const select = !list.length || !list.every((index) => state.gsel.has(index));
+  list.forEach((index) => select ? state.gsel.add(index) : state.gsel.delete(index));
+  updateGallerySel();
 }
 
 function updateGallerySel() {
@@ -906,43 +925,124 @@ function updateGallerySel() {
   if (!d || d.type !== 'gallery') return;
   const visual = d.items.filter((i) => i.type !== 'audio');
   const n = state.gsel.size;
-  $$('.g-item').forEach((el) => el.classList.toggle('selected', state.gsel.has(+el.dataset.gi)));
+  collectionQuery('.g-item').forEach((el) => el.classList.toggle('selected', state.gsel.has(+el.dataset.gi)));
+  collectionQuery('[data-gsel]').forEach((checkbox) => { checkbox.checked = state.gsel.has(+checkbox.dataset.gsel); });
   const all = $('#gAll');
-  if (all) { all.checked = n === visual.length; all.indeterminate = n > 0 && n < visual.length; }
-  $('#gCount') && ($('#gCount').textContent = t('g.selected', { n: localDigits(n) }));
+  if (all) { all.checked = visual.length > 0 && n === visual.length; all.indeterminate = n > 0 && n < visual.length; }
+  const filter = $('[data-gallery-filter]')?.value || '';
+  const matching = visual.filter((item) => !filter || item.type === filter);
+  const hiddenSelected = visual.filter((item) => state.gsel.has(item.index) && filter && item.type !== filter).length;
+  const count = $('#gCount');
+  if (count) count.textContent = `${t('g.selected', { n: localDigits(n) })} · ${localDigits(matching.length)} ${ui.lang === 'bn' ? 'টি মিলছে' : 'match filter'}${hiddenSelected ? ` · ${localDigits(hiddenSelected)} ${ui.lang === 'bn' ? 'টি ফিল্টারে লুকানো' : 'selected hidden by filter'}` : ''}`;
   const selBtn = $('#gSel');
   if (selBtn) { $('#gSelLabel').textContent = t('g.dlSelected', { n: localDigits(n) }); selBtn.disabled = n === 0; }
 }
 
+function gallerySafeName(value, limit) {
+  const cleaned = String(value || '').normalize('NFC').replace(/[\\/:*?"<>|\x00-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[ ._-]+|[ ._-]+$/g, '').slice(0, limit).replace(/[ ._-]+$/g, '');
+  return cleaned || 'media';
+}
+function galleryBaseName(d) {
+  const who = gallerySafeName(d.uploader || d.platform || 'media', 40);
+  const what = gallerySafeName(d.title || d.id || 'post', 70);
+  return gallerySafeName(what.toLocaleLowerCase().startsWith(who.toLocaleLowerCase()) ? what : `${who} - ${what}`, 110);
+}
+function galleryItemNamePreview(d, item, visualCount) {
+  const base = galleryBaseName(d);
+  const stem = visualCount === 1 ? base : `${base} (${String(item.index).padStart(2, '0')} of ${String(visualCount).padStart(2, '0')})`;
+  const ext = typeof item.ext === 'string' && /^[a-z0-9]{1,12}$/i.test(item.ext) ? item.ext.toLowerCase() : null;
+  return ext ? `${stem}.${ext}` : `${stem} · ${ui.lang === 'bn' ? 'এক্সটেনশন সোর্স নির্ধারণ করবে' : 'extension set by source response'}`;
+}
+
+function openGalleryPlanner(d, items, token, rowKey) {
+  const bn = ui.lang === 'bn';
+  const visualCount = d.items.filter((item) => item.type !== 'audio').length;
+  const rows = items.map((item, index) => `
+    <label class="gallery-plan-row"><input type="checkbox" data-gallery-plan-index="${item.index}" checked>
+      ${item.preview ? `<img loading="lazy" src="${esc(safeMediaUrl(item.preview))}" alt="">` : `<span class="gallery-plan-thumb">${icon(item.type === 'video' ? 'film' : 'image')}</span>`}
+      <span><b>${bn ? 'সোর্স ক্রম' : 'Source order'} ${localDigits(index + 1)} · ${bn ? 'আইটেম' : 'item'} ${localDigits(item.index)}</b><small>${esc(item.type)} · ${esc(galleryItemNamePreview(d, item, visualCount))}</small></span>
+    </label>`).join('');
+  const html = `
+    <div class="gallery-plan">
+      <p>${esc(bn ? 'নির্বাচিত ভিজ্যুয়াল মিডিয়া যাচাই করুন। তালিকা সোর্সের ক্রমে; একটির বেশি হলে সার্ভার ZIP তৈরি করতে পারে। সাইজ এখন জানা নেই।' : 'Review the selected visual media. Rows follow source order. More than one selected item is packaged as a ZIP by the server. Size is unknown.')}</p>
+      <div class="gallery-plan-summary"><b data-gallery-plan-count></b><span data-gallery-plan-output></span></div>
+      <div class="gallery-plan-list">${rows}</div>
+      <label class="check gallery-manifest-option"><input type="checkbox" id="galleryManifest">${esc(bn ? 'সোর্স মেটাডেটাসহ আলাদা JSON manifest সেভ করুন' : 'Save a separate JSON manifest with source metadata')}</label>
+      <small>${esc(bn ? 'নামগুলো পূর্বরূপ; সোর্সের প্রাপ্ত ফাইল এক্সটেনশন আলাদা হতে পারে। কোনো সাইজ অনুমান বা media URL manifest-এ যোগ হয় না।' : 'Names are previews; the received file extension may differ. No size estimate or media URL is added to the manifest.')}</small>
+      <div class="gallery-plan-actions"><button type="button" class="chip-btn" id="cancelGalleryPlan">${esc(bn ? 'ফিরে যান' : 'Back')}</button><button type="button" class="btn btn-primary" id="confirmGalleryPlan">${esc(bn ? 'নির্বাচিত ডাউনলোড' : 'Download selected')}</button></div>
+    </div>`;
+  openModal(bn ? 'গ্যালারি এক্সপোর্ট পরিকল্পনা' : 'Gallery export planner', html, { wide: true });
+  const modal = $('#modal');
+  const getSelected = () => items.filter((item) => modal.querySelector(`[data-gallery-plan-index="${item.index}"]`)?.checked);
+  const count = modal.querySelector('[data-gallery-plan-count]');
+  const output = modal.querySelector('[data-gallery-plan-output]');
+  const confirm = modal.querySelector('#confirmGalleryPlan');
+  const refresh = () => {
+    const selected = getSelected();
+    count.textContent = bn ? `${localDigits(selected.length)} টি নির্বাচিত` : `${selected.length} selected`;
+    const base = galleryBaseName(d);
+    output.textContent = selected.length > 1
+      ? `${bn ? 'ZIP নামের পূর্বরূপ' : 'ZIP name preview'}: ${base} (${selected.length} files).zip`
+      : selected.length === 1
+        ? `${bn ? 'ফাইলের নামের পূর্বরূপ' : 'File name preview'}: ${galleryItemNamePreview(d, selected[0], visualCount)}`
+        : (bn ? 'কমপক্ষে একটি আইটেম বাছুন।' : 'Select at least one item.');
+    confirm.disabled = selected.length === 0;
+  };
+  modal.querySelectorAll('[data-gallery-plan-index]').forEach((checkbox) => checkbox.addEventListener('change', refresh));
+  modal.querySelector('#cancelGalleryPlan').addEventListener('click', closeModal);
+  confirm.addEventListener('click', async () => {
+    const selected = getSelected();
+    if (!selected.length) return;
+    if (token !== state.fetchToken) { closeModal(); toast(bn ? 'সোর্স নির্বাচন বদলে গেছে; নতুন করে পরিকল্পনা করুন।' : 'The source changed. Review the selection again.', 'info'); return; }
+    const indexes = selected.map((item) => item.index);
+    const body = { url: state.infoUrl, kind: 'gallery', items: indexes, title: d.title, thumbnail: d.thumbnail };
+    if (modal.querySelector('#galleryManifest').checked) {
+      const manifest = galleryManifest(d, indexes);
+      saveBlob(new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' }), 'mediagrab-gallery-manifest.json');
+    }
+    closeModal();
+    try {
+      const job = await submitJob(body);
+      if (token === state.fetchToken) state.rowJobs[rowKey] = job.id;
+      updateRowButtons();
+    } catch { /* safe error and uncertain-submission state are handled by submitJob */ }
+  });
+  refresh();
+}
+
 function bindGallery(d) {
   const root = $('#result');
-  $$('[data-dl]', root).forEach((btn) => btn.addEventListener('click', () => onRowDownload(btn)));
   root.addEventListener('change', (e) => {
     const cb = e.target.closest('[data-gsel]');
     if (cb) { cb.checked ? state.gsel.add(+cb.dataset.gsel) : state.gsel.delete(+cb.dataset.gsel); updateGallerySel(); }
     if (e.target.id === 'gAll') {
       const visual = d.items.filter((i) => i.type !== 'audio');
       state.gsel = e.target.checked ? new Set(visual.map((i) => i.index)) : new Set();
-      $$('[data-gsel]').forEach((x) => { x.checked = e.target.checked; });
+      collectionQuery('[data-gsel]').forEach((x) => { x.checked = e.target.checked; });
       updateGallerySel();
     }
   });
   const view = (el) => openLightbox(d, +el.dataset.view);
-  root.addEventListener('click', (e) => { const m = e.target.closest('[data-view]'); if (m) view(m); });
-  root.addEventListener('keydown', (e) => { const m = e.target.closest('[data-view]'); if (m && ['Enter', ' '].includes(e.key)) { e.preventDefault(); view(m); } });
-  $('#gSel')?.addEventListener('click', async () => {
-    const token = state.fetchToken;
-    const items = [...state.gsel].sort((a, b) => a - b);
-    if (!items.length) return toast(t('g.noneSel'), 'err');
-    const visual = d.items.filter((i) => i.type !== 'audio');
-    const key = `gallery:${items.length === 1 ? 'i' + items[0] : 'sel' + items.join('-')}`;
+  root.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-dl]');
+    if (button && root.contains(button)) { onRowDownload(button); return; }
+    const media = e.target.closest('[data-view]');
+    if (media && root.contains(media)) view(media);
+  });
+  root.addEventListener('keydown', (e) => {
+    const media = e.target.closest('[data-view]');
+    if (media && ['Enter', ' '].includes(e.key)) { e.preventDefault(); view(media); }
+  });
+  $('#gSel')?.addEventListener('click', () => {
+    const selected = d.items.filter((item) => item.type !== 'audio' && state.gsel.has(item.index));
+    if (!selected.length) return toast(t('g.noneSel'), 'err');
+    const indexes = selected.map((item) => item.index);
+    const key = `gallery:${indexes.length === 1 ? 'i' + indexes[0] : 'sel' + indexes.join('-')}`;
     const existing = state.jobs.get(state.rowJobs[key]);
-    if (existing && existing.status === 'finished') return saveFile(existing);
-    try {
-      const job = await submitJob({ url: state.infoUrl, kind: 'gallery', items, title: d.title, thumbnail: d.thumbnail });
-      if (token === state.fetchToken) state.rowJobs[key] = job.id;
-      updateRowButtons();
-    } catch { /* toast shown */ }
+    if (existing?.status === 'finished') return saveFile(existing);
+    if (existing && (ACTIVE.has(existing.status) || existing.status === 'paused')) return openDrawer('queue');
+    if (existing && (existing.status === 'error' || existing.status === 'cancelled')) return retryJob(existing.id);
+    openGalleryPlanner(d, selected, state.fetchToken, key);
   });
 }
 
@@ -975,7 +1075,7 @@ function openLightbox(d, index) {
     $('#lbPrev')?.addEventListener('click', () => { if (pos > 0) { pos--; draw(); } });
     $('#lbNext')?.addEventListener('click', () => { if (pos < visual.length - 1) { pos++; draw(); } });
     $('#lbDl')?.addEventListener('click', () => {
-      const btn = document.querySelector(`[data-dl][data-quality="i${it.index}"]`);
+      const btn = collectionQuery('[data-dl]').find((candidate) => candidate.dataset.quality === `i${it.index}`);
       closeModal();
       if (btn) onRowDownload(btn);
     });
@@ -993,12 +1093,12 @@ function presetSelect(id, selected = 'video:720') {
 }
 
 function renderPlaylist(d, keep = false) {
-  const prevChecked = keep ? new Set($$('.pl-check:checked').map((c) => +c.dataset.idx)) : null;
+  const prevChecked = keep ? new Set(collectionQuery('.pl-check:checked').map((c) => +c.dataset.idx)) : null;
   const prevPreset = keep ? $('#plPreset')?.value : null;
   $('#result').innerHTML = `
   <article class="card pl-card">
     <div class="pl-head">
-      <div class="ph">${d.thumbnail ? `<img src="${esc(safeMediaUrl(d.thumbnail))}" alt="" data-fallback>` : ''}</div>
+      <div class="ph">${d.thumbnail ? `<img loading="lazy" src="${esc(safeMediaUrl(d.thumbnail))}" alt="" data-fallback>` : ''}</div>
       <div style="min-width:0">
         <div class="rc-kickers">${mtBadge('playlist')}<span class="pl-kicker pf-${esc(d.platform)}">${brandIcon(d.platform)}${esc(t('pl.kicker', { p: pname(d.platform) }))}</span></div>
         <h2>${esc(d.title)}</h2>
@@ -1006,10 +1106,10 @@ function renderPlaylist(d, keep = false) {
       </div>
     </div>
     <div class="pl-toolbar">
-      <label class="check"><input type="checkbox" id="plAll" checked><span>${esc(t('pl.selectAll'))}</span></label>
-      <span class="grow"></span>
+      <label class="check"><input type="checkbox" id="plAll" checked><span>${esc(t('pl.selectAll'))} ${ui.lang === 'bn' ? 'উপলব্ধ আইটেম' : 'available items'}</span></label>
+      <span class="muted" id="plSelectionCount" role="status" aria-live="polite"></span><span class="grow"></span>
       ${presetSelect('plPreset', prevPreset || 'video:720')}
-      <button class="btn btn-primary" type="button" id="plGo">${icon('download')}<span id="plGoLabel"></span></button>
+      <button class="btn btn-primary" type="button" id="plGo"><i data-icon="download"></i><span id="plGoLabel"></span></button>
     </div>
     <div class="pl-list">${d.entries.map((e) => `
       <div class="pl-item">
@@ -1020,32 +1120,48 @@ function renderPlaylist(d, keep = false) {
         <div class="pa"><span class="pl-state hidden" data-plstate="${e.index}"></span>${e.url ? `<button class="chip-btn" type="button" data-plopen="${esc(e.url)}">${icon('eye')}${esc(t('pl.open'))}</button>` : ''}</div>
       </div>`).join('')}</div>
   </article>`;
-  if (prevChecked) $$('.pl-check').forEach((c) => { c.checked = !c.disabled && prevChecked.has(+c.dataset.idx); });
+  if (prevChecked) collectionQuery('.pl-check').forEach((c) => { c.checked = !c.disabled && prevChecked.has(+c.dataset.idx); });
+  const allChecks = () => collectionQuery('.pl-check');
   const refresh = () => {
-    const n = $$('.pl-check:checked').length;
+    const checks = allChecks();
+    const n = checks.filter((c) => c.checked && !c.disabled).length;
     $('#plGoLabel').textContent = t('pl.download', { n: fmtNum(n) });
     $('#plGo').disabled = n === 0;
-    const all = $$('.pl-check:not(:disabled)');
-    $('#plAll').checked = all.length > 0 && all.every((c) => c.checked);
-    $('#plAll').indeterminate = all.some(c => c.checked) && !$('#plAll').checked;
+    const selectable = checks.filter((c) => !c.disabled);
+    $('#plAll').checked = selectable.length > 0 && selectable.every((c) => c.checked);
+    $('#plAll').indeterminate = selectable.some((c) => c.checked) && !$('#plAll').checked;
+    $('#plSelectionCount').textContent = `${localDigits(n)} ${ui.lang === 'bn' ? 'নির্বাচিত' : 'selected'} · ${localDigits(selectable.length)} ${ui.lang === 'bn' ? 'উপলব্ধ' : 'available'}`;
   };
   installPlaylistControls(d, refresh, ui.lang === 'bn');
   installPresetControls($('#plPreset'), store, ui.lang === 'bn');
-  $('#plAll').addEventListener('change', (e) => { $$('.pl-check:not(:disabled)').forEach((c) => { c.checked = e.target.checked; }); refresh(); });
-  $$('.pl-check').forEach((c) => c.addEventListener('change', refresh));
-  $$('[data-plopen]').forEach((b) => b.addEventListener('click', () => fetchInfo(b.dataset.plopen)));
+  installProfiles($('#plPreset'), store, ui.lang === 'bn');
+  $('#plAll').addEventListener('change', (e) => { allChecks().forEach((c) => { c.checked = !c.disabled && e.target.checked; }); refresh(); });
+  collectionQuery('.pl-check').forEach((c) => c.addEventListener('change', refresh));
+  collectionQuery('[data-plopen]').forEach((button) => button.addEventListener('click', () => fetchInfo(button.dataset.plopen)));
   $('#plGo').addEventListener('click', () => {
     const [kind, quality] = $('#plPreset').value.split(':');
     const label = quality === 'best' ? 'best' : (kind === 'video' ? `${quality}p` : quality.toUpperCase());
-    const chosen = $$('.pl-check:checked').map((c) => d.entries.find((e) => e.index === +c.dataset.idx)).filter(Boolean);
-    chosen.forEach((e) => {
-      const body = e.url
-        ? { url: e.url, kind, quality, label, title: e.title, thumbnail: e.thumbnail, options: { prefer_h264: state.settings.preferH264 } }
-        : { url: d.url, playlist_index: e.index, kind, quality, label, title: e.title, thumbnail: e.thumbnail, options: { prefer_h264: state.settings.preferH264 } };
-      state.plMap[e.index] = enqueue(body);
+    const options = appliedProfileOptions($('#plPreset'), kind, state.settings.preferH264);
+    const chosen = allChecks().filter((c) => c.checked && !c.disabled).map((c) => d.entries.find((entry) => entry.index === +c.dataset.idx)).filter(Boolean);
+    if (!chosen.length) return;
+    const requests = chosen.map((entry) => entry.url
+      ? { url: entry.url, kind, quality, label, title: entry.title, thumbnail: entry.thumbnail, options: { ...options } }
+      : { url: d.url, playlist_index: entry.index, kind, quality, label, title: entry.title, thumbnail: entry.thumbnail, options: { ...options } });
+    const sourceIndexes = new Map(requests.map((body, index) => [body, chosen[index].index]));
+    const skipped = d.entries.filter((entry) => entry.nested || entry.unavailable).length;
+    reviewDownloadPlan({
+      title: bnText('প্লেলিস্ট ডাউনলোড পরিকল্পনা', 'Playlist download plan'),
+      requests,
+      existing: existingPlanRequests(),
+      unavailableSkipped: skipped,
+      note: bnText('ফিল্টারে লুকানো নির্বাচিত আইটেমও অন্তর্ভুক্ত। উৎসের অবস্থা পরিবর্তিত হতে পারে; আকারের নির্ভরযোগ্য তথ্য নেই।', 'Selections hidden by search are included. Source availability may change; no reliable size metadata is available.'),
+      token: state.fetchToken,
+      onConfirm: (items) => {
+        items.forEach((body) => { const sourceIndex = sourceIndexes.get(body); if (sourceIndex != null) state.plMap[sourceIndex] = enqueue(body); });
+        toast(t('toast.addedMany', { n: fmtNum(items.length) }), 'ok', { action: t('toast.view'), onAction: () => openDrawer('queue') });
+        updatePlaylistStates();
+      },
     });
-    toast(t('toast.addedMany', { n: fmtNum(chosen.length) }), 'ok', { action: t('toast.view'), onAction: () => openDrawer('queue') });
-    updatePlaylistStates();
   });
   refresh();
   updatePlaylistStates();
@@ -1053,12 +1169,13 @@ function renderPlaylist(d, keep = false) {
 
 function updatePlaylistStates() {
   if (!state.info || state.info.type !== 'playlist') return;
+  const cells = new Map(collectionQuery('[data-plstate]').map((cell) => [Number(cell.dataset.plstate), cell]));
   for (const [idx, ref] of Object.entries(state.plMap)) {
-    const el = document.querySelector(`[data-plstate="${idx}"]`);
+    const el = cells.get(Number(idx));
     if (!el) continue;
     const realId = state.pendingMap[ref] || ref;
     const job = state.jobs.get(realId);
-    const pend = state.pending.find((p) => p.cid === ref);
+    const pend = state.pending.find((item) => item.cid === ref);
     el.classList.remove('hidden', 'ok', 'err');
     if (pend) el.textContent = t('stage.short.waiting');
     else if (!job) el.classList.add('hidden');
@@ -1074,6 +1191,69 @@ function updatePlaylistStates() {
 // then happily start two jobs for one file.
 const pendingSubmits = new Map(); // dedupe key -> Promise<Job>
 const submitKey = (b) => JSON.stringify([canonicalLink(b.url), b.playlist_index ?? null, b.kind || '', b.quality || '', b.label || '', b.items || null, b.options || null]);
+const planRequestKey = (b) => JSON.stringify([canonicalLink(b.url), b.playlist_index ?? null, b.kind || '', b.quality || '']);
+const bnText = (bangla, english) => ui.lang === 'bn' ? bangla : english;
+
+function existingPlanRequests() {
+  const storedJobs = Object.entries(state.jobMeta)
+    .filter(([id]) => { const job = state.jobs.get(id); return !job || ACTIVE.has(job.status) || job.status === 'paused'; })
+    .map(([, meta]) => meta?.req).filter(Boolean);
+  return [
+    ...state.pending.map((item) => item.body),
+    ...storedJobs,
+    ...state.uncertain.map((item) => item.body),
+  ];
+}
+
+function rememberUncertainSubmission(body, error) {
+  const key = planRequestKey(body);
+  const existing = state.uncertain.find((item) => planRequestKey(item.body) === key);
+  if (existing) {
+    existing.lastSeen = Date.now();
+    existing.errorCode = error?.code || 'network';
+  } else {
+    state.uncertain.unshift({
+      id: `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
+      body: JSON.parse(JSON.stringify(body)),
+      title: truncate(body.title || body.url, 160),
+      created: Date.now(),
+      errorCode: error?.code || 'network',
+      sourceReviewedAt: null,
+    });
+    state.uncertain = state.uncertain.slice(0, 20);
+  }
+  persistJobs();
+  renderQueue();
+}
+
+function reviewDownloadPlan({ title, requests, existing = [], unavailableSkipped = 0, note = '', token = state.fetchToken, onConfirm = () => {} }) {
+  const plan = downloadPlan(requests, existing, planRequestKey);
+  const bn = ui.lang === 'bn';
+  const unknown = bn ? 'অজানা' : 'Unknown';
+  const estimate = plan.estimatedBytes == null ? unknown : fmtBytes(plan.estimatedBytes);
+  const html = `
+    <section class="download-plan">
+      <p>${esc(bn ? 'পরিকল্পনা যাচাই করুন। নিশ্চিত না করা পর্যন্ত কোনো download request পাঠানো হবে না।' : 'Review this plan. No download request is sent until you confirm.')}</p>
+      <dl class="download-plan-facts">
+        <div><dt>${esc(bn ? 'নির্বাচিত অনুরোধ' : 'Selected requests')}</dt><dd>${localDigits(requests.length)}</dd></div>
+        <div><dt>${esc(bn ? 'নতুন অনুরোধ' : 'New requests')}</dt><dd data-plan-new>${localDigits(plan.items.length)}</dd></div>
+        <div><dt>${esc(bn ? 'ডুপ্লিকেট বাদ' : 'Duplicate requests skipped')}</dt><dd>${localDigits(plan.duplicates)}</dd></div>
+        <div><dt>${esc(bn ? 'জানা unavailable/nested বাদ' : 'Known unavailable/nested skipped')}</dt><dd>${localDigits(unavailableSkipped)}</dd></div>
+        <div><dt>${esc(bn ? 'সম্ভাব্য মোট আকার' : 'Estimated total size')}</dt><dd>${esc(estimate)}</dd></div>
+      </dl>
+      <p class="muted">${esc(note || (bn ? 'সোর্সে নির্ভরযোগ্য আকারের তথ্য নেই; তাই অজানা দেখানো হয়েছে।' : 'No reliable source size metadata is available, so the estimate is unknown.'))}</p>
+      <div class="download-plan-actions"><button type="button" class="chip-btn" id="cancelDownloadPlan">${esc(bn ? 'ফিরে যান' : 'Back')}</button><button type="button" class="btn btn-primary" id="confirmDownloadPlan" ${plan.items.length ? '' : 'disabled'}>${esc(plan.items.length ? (bn ? `${localDigits(plan.items.length)} টি কিউতে যোগ করুন` : `Add ${plan.items.length} to queue`) : (bn ? 'নতুন অনুরোধ নেই' : 'No new requests'))}</button></div>
+    </section>`;
+  openModal(title, html, { wide: true });
+  $('#cancelDownloadPlan').addEventListener('click', closeModal);
+  $('#confirmDownloadPlan').addEventListener('click', () => {
+    if (!plan.items.length) return;
+    if (token !== state.fetchToken) { closeModal(); toast(bn ? 'সোর্স নির্বাচন বদলে গেছে; নতুন করে পরিকল্পনা করুন।' : 'The source changed. Review the plan again.', 'info'); return; }
+    closeModal();
+    onConfirm(plan.items);
+  });
+  return plan;
+}
 
 async function submitJob(body, { silent = false } = {}) {
   if (recoveryPending) {
@@ -1085,17 +1265,35 @@ async function submitJob(body, { silent = false } = {}) {
     }
   }
   const key = submitKey(body);
+  const uncertain = state.uncertain.find((item) => planRequestKey(item.body) === planRequestKey(body));
+  if (uncertain) {
+    const error = new Error(ui.lang === 'bn' ? 'আগের submission-এর উত্তর অনিশ্চিত। নতুন করে পাঠানো হয়নি; Recovery Center থেকে সোর্স যাচাই করুন।' : 'A previous submission has an unknown outcome. No new request was sent; re-resolve the source in Recovery Center.');
+    error.code = 'uncertain_submission';
+    if (!silent) toast(error.message, 'err');
+    throw error;
+  }
   const existing = [...state.jobs.values()].find(j => ACTIVE.has(j.status) && state.jobMeta[j.id]?.req && submitKey(state.jobMeta[j.id].req) === key);
   if (existing) { if (!silent) toast(ui.lang === 'bn' ? 'এই লিংক ও ফরম্যাট ইতিমধ্যে কিউতে আছে।' : 'This link and format are already in the queue.', 'info'); return existing; }
   const running = pendingSubmits.get(key);
   if (running) {
     // Re-use the request already on the wire: no second job, no second toast.
-    try { return await running; } catch (e) { if (!silent) toast(e.message, 'err'); throw e; }
+    try { return await running; } catch (e) {
+      if (!silent) toast(e.uncertainSubmission ? (ui.lang === 'bn' ? 'Submission-এর ফল জানা যায়নি; স্বয়ংক্রিয়ভাবে আবার পাঠানো হয়নি। Recovery Center খুলুন।' : 'Submission outcome is unknown; it was not retried. Open Recovery Center.') : e.message, 'err');
+      throw e;
+    }
   }
   const p = (async () => {
-    const job = await api('/api/download', { method: 'POST', body });
-    registerJob(job, body);
-    return job;
+    try {
+      const job = await api('/api/download', { method: 'POST', body });
+      registerJob(job, body);
+      return job;
+    } catch (error) {
+      if (isUncertainSubmissionError(error)) {
+        error.uncertainSubmission = true;
+        rememberUncertainSubmission(body, error);
+      }
+      throw error;
+    }
   })();
   pendingSubmits.set(key, p);
   try {
@@ -1103,7 +1301,7 @@ async function submitJob(body, { silent = false } = {}) {
     if (!silent) toast(t('toast.queued', { t: truncate(job.title || body.title || job.url, 42) }), 'ok', { action: t('toast.view'), onAction: () => openDrawer('queue') });
     return job;
   } catch (e) {
-    if (!silent) toast(e.message, 'err');
+    if (!silent) toast(e.uncertainSubmission ? (ui.lang === 'bn' ? 'Submission-এর ফল জানা যায়নি; স্বয়ংক্রিয়ভাবে আবার পাঠানো হয়নি। Recovery Center খুলুন।' : 'Submission outcome is unknown; it was not retried. Open Recovery Center.') : e.message, 'err');
     throw e;
   } finally {
     pendingSubmits.delete(key);
@@ -1128,6 +1326,7 @@ function persistJobs() {
   store.set('jobs', keep);
   store.set('pending', state.pending);
   store.set('queuePaused', state.queuePaused);
+  store.set('uncertainSubmissions', state.uncertain);
 }
 
 let cidSeq = 0;
@@ -1161,7 +1360,9 @@ async function pumpPending() {
         persistJobs();
       } catch (e) {
         if (e.status === 429) { state.pending.unshift(item); pumpBlockedUntil = Date.now() + Math.max(10000, e.retryAfter || 0); ensurePolling(); break; }
-        toast(`${truncate(item.title, 40)}: ${e.message}`, 'err');
+        toast(e.uncertainSubmission
+          ? `${truncate(item.title, 40)}: ${ui.lang === 'bn' ? 'উত্তর অনিশ্চিত; আবার পাঠানো হয়নি। Recovery Center থেকে সোর্স যাচাই করুন।' : 'submission outcome unknown; not retried. Re-resolve the source in Recovery Center.'}`
+          : `${truncate(item.title, 40)}: ${e.message}`, 'err');
       }
       renderQueue();
       updatePlaylistStates();
@@ -1301,6 +1502,13 @@ async function jobAction(id, action) {
   } catch (e) {
     if (e.status === 404 && action === 'retry') return resubmit(id);
     if (e.status === 429) retryCooldown.set(id, Date.now() + (e.retryAfter || 30000));
+    if (action === 'retry' && isUncertainSubmissionError(e)) {
+      recoveryPending = true;
+      renderQueue(); updateBadge();
+      toast(ui.lang === 'bn' ? 'Retry-এর উত্তর অনিশ্চিত; আরেকটি POST পাঠানো হয়নি। GET দিয়ে job যাচাই করছি।' : 'Retry response is uncertain; no second POST was sent. Checking the job with GET.', 'info');
+      restoreJobs().then(() => pumpPending());
+      return null;
+    }
     toast(e.message, 'err');
     return null;
   } finally { jobActionsInFlight.delete(id); }
@@ -1339,18 +1547,19 @@ async function removeJob(id) {
 function updateBadge() {
   const active = [...state.jobs.values()].filter((j) => ACTIVE.has(j.status)).length + state.pending.length;
   const ready = [...state.jobs.values()].filter((j) => j.status === 'finished' && !state.jobMeta[j.id]?.saved).length;
-  const n = active || ready;
+  const concerns = state.uncertain.length + (recoveryPending ? 1 : 0);
+  const n = active || ready || concerns;
   const b = $('#queueBadge');
   b.textContent = localDigits(n > 99 ? '99+' : n);
   b.classList.toggle('show', n > 0);
   const queue = $('#queueBtn');
   queue.classList.toggle('pulse', active > 0);
-  queue.dataset.state = active ? 'active' : ready ? 'ready' : 'idle';
-  const description = ui.lang === 'bn' ? `ডাউনলোডগুলো · ${localDigits(active)}টি চলমান · ${localDigits(ready)}টি সেভের জন্য প্রস্তুত` : `Downloads · ${active} active · ${ready} ready to save`;
+  queue.dataset.state = active ? 'active' : ready ? 'ready' : concerns ? 'review' : 'idle';
+  const description = ui.lang === 'bn' ? `ডাউনলোডগুলো · ${localDigits(active)}টি চলমান · ${localDigits(ready)}টি সেভের জন্য প্রস্তুত · ${localDigits(concerns)}টি যাচাই দরকার` : `Downloads · ${active} active · ${ready} ready to save · ${concerns} need review`;
   queue.setAttribute('aria-label', description); queue.title = description;
   const dq = $('#dqCount');
-  dq.textContent = localDigits(state.jobs.size + state.pending.length);
-  dq.classList.toggle('hidden', state.jobs.size + state.pending.length === 0);
+  dq.textContent = localDigits(state.jobs.size + state.pending.length + state.uncertain.length);
+  dq.classList.toggle('hidden', state.jobs.size + state.pending.length + state.uncertain.length === 0);
 }
 function pulseQueue() {
   if (motionReduced()) return;
@@ -1574,12 +1783,134 @@ function renderActiveJobCard() {
   if (bar && fill && !c.indet) springTo(bar, c.pct, { bar: fill });
 }
 
+function recoveryRecords() {
+  const records = [];
+  for (const [id, meta] of Object.entries(state.jobMeta)) {
+    const job = state.jobs.get(id);
+    let status = 'verifying';
+    if (job?.error_code === 'expired') status = 'expired';
+    else if (job && (job.status === 'error' || job.status === 'cancelled')) status = 'failed';
+    else if (job?.status === 'finished') status = 'finished';
+    else if (job?.status === 'paused') status = 'paused';
+    else if (job && ACTIVE.has(job.status)) status = 'running';
+    else if (job) status = 'unknown';
+    records.push({ kind: 'job', id, req: meta?.req || job, job, status, title: job?.title || meta?.req?.title || meta?.req?.url || 'Download', created: meta?.created || 0 });
+  }
+  for (const item of state.uncertain) records.push({ kind: 'uncertain', id: item.id, req: item.body, item, status: 'uncertain', title: item.title || item.body?.title || item.body?.url || 'Submission', created: item.created || 0 });
+  for (const item of state.pending) records.push({ kind: 'pending', id: item.cid, req: item.body, item, status: 'pending', title: item.title || item.body?.url || 'Pending request', created: item.added || 0 });
+  return records.sort((a, b) => b.created - a.created);
+}
+
+function recoveryStatusText(status, bn) {
+  const words = {
+    verifying: ['যাচাই বাকি', 'Not verified yet'], running: ['সার্ভারে চলছে', 'Running on server'], paused: ['সার্ভারে থামানো', 'Paused on server'],
+    expired: ['মেয়াদ শেষ / job নেই', 'Expired / job not found'], failed: ['ব্যর্থ বা বাতিল', 'Failed or cancelled'], finished: ['সম্পন্ন', 'Finished'],
+    uncertain: ['POST-এর উত্তর অনিশ্চিত', 'POST response uncertain'], pending: ['লোকাল pending queue', 'Local pending queue'], unknown: ['অজানা অবস্থা', 'Unknown status'],
+  };
+  const pair = words[status] || words.unknown;
+  return bn ? pair[0] : pair[1];
+}
+
+function drawRecoveryCenter() {
+  const host = $('#recoveryCenterBody');
+  if (!host) return;
+  const bn = ui.lang === 'bn';
+  const records = recoveryRecords();
+  const count = (status) => records.filter((record) => record.status === status).length;
+  host.innerHTML = `
+    <div class="recovery-center-tools">
+      <p>${esc(bn ? 'সার্ভার অবস্থা শুধু bounded GET দিয়ে যাচাই হয়। অনিশ্চিত download POST কখনও স্বয়ংক্রিয়ভাবে পুনরায় পাঠানো হয় না।' : 'Server state is checked with bounded GET requests. An uncertain download POST is never replayed automatically.')}</p>
+      ${recoveryPending ? `<p class="notice warn" role="status">${esc(bn ? (navigator.onLine === false ? 'অফলাইন: আগের job যাচাই করা যায়নি। সংযোগ ফিরলে status check করুন।' : 'আগের job যাচাই চলছে বা ব্যর্থ হয়েছে; এখনো submission বন্ধ।') : (navigator.onLine === false ? 'Offline: prior jobs could not be verified. Check status after reconnecting.' : 'Prior jobs are still being checked; submissions remain gated until verified.'))}</p>` : ''}
+      <div class="recovery-center-actions"><button type="button" class="chip-btn" id="checkRecoveryStatus">${esc(bn ? 'সার্ভার স্ট্যাটাস যাচাই (GET)' : 'Check server status (GET)')}</button><button type="button" class="chip-btn" id="recoveryRetrySelected" disabled>${esc(bn ? `নির্বাচিত retry (${localDigits(count('expired') + count('failed'))} সম্ভাব্য)` : `Retry selected (${count('expired') + count('failed')} available)`)}</button></div>
+      <p class="muted">${esc(bn ? `চলমান ${localDigits(count('running') + count('paused'))} · মেয়াদ শেষ ${localDigits(count('expired'))} · ব্যর্থ ${localDigits(count('failed'))} · অনিশ্চিত ${localDigits(count('uncertain'))} · pending ${localDigits(count('pending'))}` : `Running ${count('running') + count('paused')} · expired ${count('expired')} · failed ${count('failed')} · uncertain ${count('uncertain')} · pending ${count('pending')}`)}</p>
+    </div>
+    <div class="recovery-list">${records.length ? records.map((record) => {
+      const canRetry = record.kind === 'job' && (record.status === 'expired' || record.status === 'failed');
+      const hasSource = typeof record.req?.url === 'string' && !!record.req.url;
+      const detail = record.status === 'uncertain'
+        ? (record.item?.sourceReviewedAt ? (bn ? 'সোর্স পুনরায় খোলা হয়েছে, কিন্তু এতে আগের POST গৃহীত হয়েছিল কি না বোঝা যায় না।' : 'The source was re-opened, but that cannot confirm whether the earlier POST was accepted.') : (bn ? 'উত্তর হারিয়েছে বা নেটওয়ার্ক ত্রুটি হয়েছে। অটোমেটিক retry হয়নি; সোর্স খুলে নিজে যাচাই করুন।' : 'The response was lost or the network failed. No automatic retry was made; re-open the source and review it first.'))
+        : record.status === 'expired'
+          ? (bn ? 'সার্ভার এই job ID খুঁজে পায়নি। Retry নির্বাচন করলে নতুন submission হতে পারে।' : 'The server no longer has this job ID. A selected retry may create a new submission.')
+          : record.status === 'failed'
+            ? (bn ? 'সার্ভার job-কে ব্যর্থ/বাতিল বলেছে। Retry কেবল স্পষ্টভাবে নির্বাচন করলে হবে।' : 'The server reports failure/cancellation. Retry runs only after explicit selection.')
+            : record.status === 'verifying'
+              ? (bn ? 'আগের local record আছে; সার্ভার status এখনো নিশ্চিত নয়।' : 'A local record exists, but its server status is not verified yet.')
+              : record.status === 'pending'
+                ? (bn ? 'এটি এই ব্রাউজারের pending queue-তে; এখনও POST পাঠানো হয়নি।' : 'This request is in this browser’s pending queue; no POST has been sent yet.')
+                : record.status === 'finished'
+                  ? (bn ? 'সার্ভার job সম্পন্ন বলেছে; ডাউনলোড ফাইলের মেয়াদ শেষ হতে পারে।' : 'The server reports completion; the download file may expire.')
+                  : record.status === 'paused'
+                    ? (bn ? 'সার্ভার job থামানো আছে; কিউ থেকে resume করা যাবে।' : 'The server job is paused; resume it from Downloads.')
+                    : record.status === 'running'
+                      ? (pollFailures ? (bn ? 'এটি শেষ যাচাইকৃত চলমান অবস্থা; সাম্প্রতিক status poll ব্যর্থ হয়েছে।' : 'This is the last verified running state; a recent status poll failed.') : (bn ? 'সার্ভারের সাম্প্রতিক GET-এ job চলমান দেখা গেছে।' : 'A recent server GET reported this job as active.'))
+                      : (bn ? 'এই record-এর বর্তমান সার্ভার অবস্থা নির্ধারণ করা যায়নি।' : 'The current server state for this record is unknown.');
+      return `<article class="recovery-row" data-recovery-row>
+        <div class="recovery-row-head"><b>${esc(truncate(record.title, 100))}</b><span class="recovery-state ${record.status}">${esc(recoveryStatusText(record.status, bn))}</span></div>
+        <p>${esc(detail)}</p>
+        <div class="recovery-row-actions">
+          ${canRetry ? `<label class="recovery-select"><input type="checkbox" data-recovery-select="${esc(record.id)}">${esc(bn ? 'Retry-তে নির্বাচন' : 'Select for retry')}</label>` : ''}
+          ${hasSource ? `<button type="button" class="chip-btn" data-recovery-resolve="${esc(record.id)}" data-recovery-kind="${record.kind}">${esc(bn ? 'মূল সোর্স আবার খুলুন' : 'Re-resolve original source')}</button>` : ''}
+          ${record.kind === 'uncertain' ? `<button type="button" class="chip-btn danger" data-recovery-dismiss="${esc(record.id)}">${esc(bn ? 'সতর্কতা মুছুন…' : 'Dismiss warning…')}</button>` : ''}
+        </div>
+      </article>`;
+    }).join('') : `<div class="drawer-empty"><b>${esc(bn ? 'পুনরুদ্ধারের কিছু নেই' : 'Nothing to recover')}</b><p>${esc(bn ? 'এখানে job ও অনিশ্চিত submission-এর অবস্থা দেখা যায়।' : 'Job and uncertain-submission states will appear here.')}</p></div>`}</div>`;
+
+  $('#checkRecoveryStatus').onclick = async () => {
+    if (navigator.onLine === false) { toast(bn ? 'অফলাইন; status যাচাই সম্ভব নয়।' : 'Offline; server status cannot be checked.', 'info'); return; }
+    if (!Object.keys(state.jobMeta).length) { drawRecoveryCenter(); return; }
+    recoveryPending = true;
+    drawRecoveryCenter();
+    await restoreJobs();
+    drawRecoveryCenter();
+  };
+  const retrySelected = $('#recoveryRetrySelected');
+  const retryChecks = [...host.querySelectorAll('[data-recovery-select]')];
+  const refreshRetryButton = () => { retrySelected.disabled = !retryChecks.some((checkbox) => checkbox.checked); };
+  retryChecks.forEach((checkbox) => checkbox.addEventListener('change', refreshRetryButton));
+  retrySelected.onclick = async () => {
+    const ids = retryChecks.filter((checkbox) => checkbox.checked).map((checkbox) => checkbox.dataset.recoverySelect);
+    for (const id of ids) await retryJob(id);
+    drawRecoveryCenter();
+  };
+  host.querySelectorAll('[data-recovery-resolve]').forEach((button) => button.addEventListener('click', async () => {
+    const record = recoveryRecords().find((item) => item.id === button.dataset.recoveryResolve && item.kind === button.dataset.recoveryKind);
+    if (!record?.req?.url) return;
+    closeModal();
+    const resolved = await fetchInfo(record.req.url, { playlist: record.req.playlist_index != null || !!linkHint(record.req.url)?.playlist, force: true });
+    if (record.kind === 'uncertain' && resolved) {
+      const item = state.uncertain.find((candidate) => candidate.id === record.id);
+      if (item) { item.sourceReviewedAt = Date.now(); persistJobs(); }
+      toast(bn ? 'সোর্স খোলা হয়েছে; আগের job গৃহীত হয়েছিল কি না এটি যাচাই করে না। POST আবার পাঠানো হয়নি।' : 'Source re-opened; this does not verify whether a job was accepted. No POST was resent.', 'info');
+    }
+  }));
+  host.querySelectorAll('[data-recovery-dismiss]').forEach((button) => button.addEventListener('click', () => {
+    const item = state.uncertain.find((candidate) => candidate.id === button.dataset.recoveryDismiss);
+    if (!item) return;
+    const warning = bn
+      ? 'সার্ভারে আগের ডাউনলোড তৈরি হয়ে থাকতে পারে। সতর্কতা মুছলে একই লিংক আবার পাঠালে duplicate হতে পারে। তবুও মুছবেন?'
+      : 'The earlier download may exist on the server. Dismissing this warning can allow a duplicate if you submit the same link again. Dismiss anyway?';
+    if (!window.confirm(warning)) return;
+    state.uncertain = state.uncertain.filter((candidate) => candidate.id !== item.id);
+    persistJobs();
+    drawRecoveryCenter();
+    renderQueue();
+  }));
+}
+
+function openRecoveryCenter() {
+  const bn = ui.lang === 'bn';
+  openModal(bn ? 'কিউ পুনরুদ্ধার কেন্দ্র' : 'Queue Recovery Center', '<section id="recoveryCenterBody"></section>', { wide: true });
+  drawRecoveryCenter();
+}
+
 function renderQueue() {
   const panel = $('#queuePanel');
   const jobs = [...state.jobs.values()].sort((a, b) => b.created - a.created);
   renderActiveJobCard();
-  if (!jobs.length && !state.pending.length) {
-    panel.innerHTML = `<div class="drawer-empty"><div class="de-icon">${icon('download')}</div><b>${esc(t('q.emptyTitle'))}</b><p>${esc(t('q.empty'))}</p></div>`;
+  const hasRecovery = state.uncertain.length > 0 || Object.keys(state.jobMeta).length > 0 || recoveryPending;
+  if (!jobs.length && !state.pending.length && !hasRecovery) {
+    panel.innerHTML = `<div class="drawer-empty"><div class="de-icon">${icon('download')}</div><b>${esc(t('q.emptyTitle'))}</b><p>${esc(t('q.empty'))}</p><button class="chip-btn" type="button" id="openRecoveryCenter">${esc(ui.lang === 'bn' ? 'পুনরুদ্ধার কেন্দ্র' : 'Recovery center')}</button></div>`;
+    $('#openRecoveryCenter').onclick = openRecoveryCenter;
     return;
   }
   const finished = jobs.filter((j) => j.status === 'finished');
@@ -1587,6 +1918,7 @@ function renderQueue() {
   const pausable = jobs.filter((j) => j.pausable && j.status !== 'queued');
   const paused = jobs.filter((j) => j.status === 'paused');
   const failed = jobs.filter((j) => j.status === 'error' || j.status === 'cancelled');
+  const needsReview = state.uncertain.length + (recoveryPending ? 1 : 0) + failed.length;
   panel.innerHTML = `
     <div class="drawer-tools">
       <span>${esc(t('q.summary', { a: localDigits(jobs.filter((j) => ACTIVE.has(j.status)).length + state.pending.length), d: localDigits(finished.length) }))}</span>
@@ -1596,9 +1928,11 @@ function renderQueue() {
         ${paused.length > 1 ? `<button class="chip-btn" id="resumeAll">${icon('play')}${esc(t('q.resumeAll'))}</button>` : ''}
         ${failed.length > 1 ? `<button class="chip-btn" id="retryAll">${icon('refresh')}${esc(t('q.retryAll'))}</button>` : ''}
         ${unsaved.length > 1 ? `<button class="chip-btn" id="saveAll">${icon('save')}${esc(t('q.saveAll'))}</button>` : ''}
+        <button class="chip-btn" type="button" id="openRecoveryCenter" aria-label="${esc(ui.lang === 'bn' ? `পুনরুদ্ধার কেন্দ্র, ${localDigits(needsReview)}টি পর্যালোচনা` : `Recovery center, ${needsReview} to review`)}">${esc(ui.lang === 'bn' ? 'পুনরুদ্ধার কেন্দ্র' : 'Recovery center')}${needsReview ? ` · ${localDigits(needsReview)}` : ''}</button>
         <button class="chip-btn" id="clearDone">${icon('trash')}${esc(t('q.clear'))}</button>
       </span>
     </div>
+    ${state.uncertain.length ? `<p class="notice warn" role="status">${esc(ui.lang === 'bn' ? 'কমপক্ষে একটি submission-এর উত্তর অনিশ্চিত। এটি আবার পাঠানো হয়নি; পুনরুদ্ধার কেন্দ্রে সোর্স যাচাই করুন।' : 'At least one submission outcome is uncertain. It was not retried; re-resolve its source in Recovery Center.')}</p>` : recoveryPending ? `<p class="notice warn" role="status">${esc(ui.lang === 'bn' ? 'আগের কিউ সার্ভারের সঙ্গে যাচাই না হওয়া পর্যন্ত নতুন submission বন্ধ।' : 'New submissions stay gated until the previous queue is verified with the server.')}</p>` : ''}
     <p class="muted">${esc(ui.lang === 'bn' ? 'পেন্ডিং কিউ থামালে নতুন submission বন্ধ থাকে; চলমান server job বা ইতিমধ্যে পাঠানো request থামে না।' : 'Pending pause stops new submissions, not running server jobs or requests already sent.')}</p>
     <p class="muted" style="font-size:.76rem;margin:0 2px 10px">${esc(t('q.parallelInfo', { n: localDigits(maxParallel()) }))}</p>
     <div class="q-list">
@@ -1611,6 +1945,7 @@ function renderQueue() {
     </div>`;
   jobs.forEach((j) => renderedIds.add(j.id));
   $('#togglePendingQueue')?.addEventListener('click', () => { state.queuePaused = !state.queuePaused; persistJobs(); renderQueue(); if (!state.queuePaused) pumpPending(); });
+  $('#openRecoveryCenter')?.addEventListener('click', openRecoveryCenter);
   $$('[data-pmove]',panel).forEach(b=>b.addEventListener('click',()=>{ if(movePending(state.pending,b.dataset.pmove,Number(b.dataset.direction))) { persistJobs(); renderQueue(); } }));
   $('#clearDone')?.addEventListener('click', () => {
     for (const j of [...state.jobs.values()]) if (!ACTIVE.has(j.status) && j.status !== 'paused') { state.jobs.delete(j.id); delete state.jobMeta[j.id]; }
@@ -1890,9 +2225,11 @@ function renderSettings() {
   $('#openDiagnostics').onclick = showReleaseDiagnostics;
   $('#resetAll').onclick = () => {
     if (!window.confirm(t('settings.resetConfirm'))) return;
-    ['jobs', 'history', 'recent', 'settings', 'clipLast', 'qualityPreference', 'collectionPreset', 'queuePaused'].forEach((k) => localStorage.removeItem('mg.' + k));
-    state.history = []; state.recent = []; state.jobMeta = {}; state.jobs.clear(); state.pending = []; state.queuePaused = false;
+    ['jobs', 'history', 'recent', 'settings', 'clipLast', 'qualityPreference', 'collectionPreset', 'downloadProfiles', 'queuePaused', 'uncertainSubmissions'].forEach((k) => localStorage.removeItem('mg.' + k));
+    state.history = []; state.recent = []; state.jobMeta = {}; state.jobs.clear(); state.pending = []; state.uncertain = []; state.queuePaused = false;
+    recoveryPending = false; recoveryFailures = 0; clearTimeout(recoveryTimer); recoveryTimer = null;
     state.settings = { ...DEFAULT_SETTINGS };
+    if (state.info) renderInfo(state.info, true);
     renderQueue(); renderHistory(); renderSettings(); updateBadge(); renderChips();
     toast(t('toast.reset'), 'ok');
   };
@@ -1927,9 +2264,13 @@ async function restoreJobs() {
   clearTimeout(recoveryTimer); recoveryTimer = null;
   recoveryRunning = true;
   const ids = Object.keys(state.jobMeta).filter((id) => /^[a-f0-9]{16}$/.test(id));
+  recoveryPending = ids.length > 0;
   renderQueue(); updateBadge();
-  if (!ids.length) { recoveryPending = false; recoveryRunning = false; return; }
-  recoveryPending = true;
+  if (!ids.length) {
+    recoveryPending = false; recoveryRunning = false;
+    renderQueue(); updateBadge(); drawRecoveryCenter();
+    return;
+  }
   try {
     if (navigator.onLine === false) throw new Error('offline');
     const res = await readJobBatches(ids, api);
@@ -1937,13 +2278,15 @@ async function restoreJobs() {
     res.jobs.forEach((j) => { if (!state.jobs.has(j.id)) state.jobs.set(j.id, j); });
     res.missing.forEach((id) => {
       const req = state.jobMeta[id]?.req;
-      if (req && !state.jobs.has(id)) state.jobs.set(id, { ...req, id, status: 'error', stage: 'error', error: 'Server job expired. Retry to submit again.', retryable: true });
+      if (!state.jobs.has(id)) state.jobs.set(id, { ...(req || {}), id, status: 'error', stage: 'error', error: 'Server job expired. Retry to submit again.', error_code: 'expired', retryable: true });
     });
     recoveryPending = false; recoveryFailures = 0;
     persistJobs();
-    renderQueue(); updateBadge(); ensurePolling();
+    renderQueue(); updateBadge(); ensurePolling(); drawRecoveryCenter();
   } catch {
     recoveryFailures++;
+    recoveryPending = true;
+    renderQueue(); updateBadge(); drawRecoveryCenter();
     recoveryTimer = setTimeout(() => restoreJobs().then(() => pumpPending()), Math.min(5000 * 2 ** Math.min(recoveryFailures - 1, 3), 30000));
   } finally { recoveryRunning = false; }
 }
@@ -1980,18 +2323,32 @@ function bindEvents() {
     });
   });
   installPresetControls($('#batchPreset'), store, ui.lang === 'bn');
+  installProfiles($('#batchPreset'), store, ui.lang === 'bn');
   $('#batchInput').addEventListener('input', renderBatchCount);
   $('#batchForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    const urls = batchUrls();
+    const inputSnapshot = $('#batchInput').value;
+    const urls = parsedBatchUrls();
     if (!urls.length) { toast(t('err.noLinks'), 'err'); return; }
     const [kind, quality] = $('#batchPreset').value.split(':');
     const label = quality === 'best' ? 'best' : (kind === 'video' ? `${quality}p` : quality.toUpperCase());
-    urls.forEach((url) => enqueue({ url, kind, quality, label, options: { prefer_h264: state.settings.preferH264 } }));
-    toast(t('toast.addedMany', { n: fmtNum(urls.length) }), 'ok');
-    $('#batchInput').value = '';
-    renderBatchCount();
-    openDrawer('queue');
+    const options = appliedProfileOptions($('#batchPreset'), kind, state.settings.preferH264);
+    const requests = urls.map((url) => ({ url, kind, quality, label, options: { ...options } }));
+    reviewDownloadPlan({
+      title: bnText('ব্যাচ ডাউনলোড পরিকল্পনা', 'Batch download plan'),
+      requests,
+      existing: existingPlanRequests(),
+      unavailableSkipped: 0,
+      note: bnText('ব্যাচ লিংকের availability আগেই যাচাই করা হয় না। প্রত্যেক সোর্স ডাউনলোডের সময় যাচাই হবে; আকার অজানা।', 'Batch-link availability is not prechecked. Each source is checked during its request; size is unknown.'),
+      token: state.fetchToken,
+      onConfirm: (items) => {
+        items.forEach(enqueue);
+        toast(t('toast.addedMany', { n: fmtNum(items.length) }), 'ok');
+        if ($('#batchInput').value === inputSnapshot) $('#batchInput').value = '';
+        renderBatchCount();
+        openDrawer('queue');
+      },
+    });
   });
   $('#platformChips').addEventListener('click', (e) => {
     const fav = e.target.closest('[data-fav]');
@@ -2114,7 +2471,16 @@ function bindEvents() {
   });
   window.addEventListener('mg:privacy', (event) => {
     if (event.detail?.history === false) { state.history = []; state.recent = []; renderHistory(); }
-    if (event.detail?.preferences === false) { state.settings = { ...DEFAULT_SETTINGS }; renderChips(); if (!$('#settingsPanel').classList.contains('hidden')) renderSettings(); }
+    if (event.detail?.recovery === false) {
+      state.pending = []; state.uncertain = []; state.queuePaused = false; recoveryPending = false;
+      clearTimeout(recoveryTimer); recoveryTimer = null;
+      renderQueue(); updateBadge();
+    }
+    if (event.detail?.preferences === false) {
+      state.settings = { ...DEFAULT_SETTINGS }; renderChips();
+      if (state.info) renderInfo(state.info, true);
+      if (!$('#settingsPanel').classList.contains('hidden')) renderSettings();
+    }
   });
   window.addEventListener('focus', checkClipboard);
 }
