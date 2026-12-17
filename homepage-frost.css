@@ -1,0 +1,44 @@
+/* v6.1.0: reference-inspired satin glass. No wallpaper or preference replacement. */
+body[data-page="home"] {
+  --frost-surface:var(--bg-elev);
+  --frost-edge:var(--border-strong);
+  --frost-highlight:rgb(255 255 255 / .13);
+}
+/* Add soft color only to the existing Aurora choice, never user image/library modes. */
+html[data-bg="aurora"] body[data-page="home"] .bg-fx::before {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(ellipse at 22% 14%,color-mix(in srgb,var(--a2) 26%,transparent),transparent 42%),radial-gradient(ellipse at 82% 48%,color-mix(in srgb,var(--a3) 18%,transparent),transparent 44%),radial-gradient(ellipse at 18% 90%,color-mix(in srgb,var(--a1) 18%,transparent),transparent 40%);
+}
+body[data-page="home"] :is(.hero-dock,.qcard,.premium-feature,.pcard,.step,.tool-card,.faq details,.footer-glass,.mgda,.result-card) {
+  background-color:var(--frost-surface);
+  background-image:linear-gradient(145deg,var(--frost-highlight),transparent 45%,rgb(255 255 255 / .025));
+  border:1px solid var(--frost-edge); border-radius:24px;
+  box-shadow:inset 0 1px 0 rgb(255 255 255 / .2),inset 0 -1px 0 rgb(255 255 255 / .04),0 12px 34px rgb(0 0 0 / .1);
+}
+body[data-page="home"] .hero-copy { padding-block:18px; }
+body[data-page="home"] .hero-title { letter-spacing:-.045em; line-height:1.15; }
+body[data-page="home"] .hero-sub { color:var(--text-2); line-height:1.9; }
+body[data-page="home"] :is(.qcard,.premium-feature,.pcard,.step,.tool-card) { padding:clamp(20px,3vw,28px); }
+body[data-page="home"] :is(.section-head,.section-heading) { gap:18px; }
+body[data-page="home"] .hero-dock .search-box { background:var(--bg-elev); border-color:var(--border-strong); }
+body[data-page="home"] :is(.qcard-ic,.step .num) { border:1px solid var(--border-strong); box-shadow:inset 0 1px 0 rgb(255 255 255 / .18); }
+body[data-page="home"] :is(.mgda-card,.mgda-panel) { border-radius:18px; background:var(--surface-2); }
+body[data-page="home"] .faq summary { min-height:56px; }
+body[data-page="home"] .footer-support { padding-bottom:26px; border-bottom:1px solid var(--border); }
+body[data-page="home"] :is(.hero-dock,.qcard,.premium-feature,.pcard,.step,.tool-card,.faq,.footer-glass,.mgda) :is(a,button,summary,input,select):focus-visible { outline:3px solid var(--a2); outline-offset:3px; }
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  body[data-page="home"] { --frost-surface:color-mix(in srgb,var(--bg-elev) 86%,transparent); }
+  /* Only the input workspace gets a new blur: repeated panels remain cheap gradients. */
+  body[data-page="home"] .hero-dock { backdrop-filter:blur(18px) saturate(120%); -webkit-backdrop-filter:blur(18px) saturate(120%); }
+}
+html[data-theme="light"] body[data-page="home"] { --frost-highlight:rgb(255 255 255 / .44); }
+@media(max-width:600px) {
+  body[data-page="home"] :is(.hero-dock,.qcard,.premium-feature,.pcard,.step,.tool-card,.faq details,.footer-glass,.mgda,.result-card) { border-radius:19px; }
+  body[data-page="home"] .hero-dock { padding:18px; }
+}
+@media(prefers-reduced-transparency:reduce), (forced-colors:active) {
+  body[data-page="home"] { --frost-surface:var(--bg-elev); --frost-highlight:transparent; }
+  body[data-page="home"] :is(.hero-dock,.qcard,.premium-feature,.pcard,.step,.tool-card,.faq details,.footer-glass,.mgda,.result-card) { backdrop-filter:none; -webkit-backdrop-filter:none; background:var(--bg-elev); box-shadow:none; }
+}
+html:is(.prism-constrained,[data-prism-quality="low"]) body[data-page="home"] { --frost-surface:var(--bg-elev); --frost-highlight:transparent; }
+html:is(.prism-constrained,[data-prism-quality="low"]) body[data-page="home"] :is(.hero-dock,.qcard,.premium-feature,.pcard,.step,.tool-card,.faq details,.footer-glass,.mgda,.result-card) { backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:none; }
