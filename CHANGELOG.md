@@ -1,5 +1,7 @@
 # v6.1.1 — Reliability & polish
 
+- Follow-up flow QA: batched/bounded status reads, offline restoration gating, cancel-race and retry-record fixes, cooperative gallery/converter finalization check, separate local storage controls and dynamic viewport/slow-connection polish. See docs/DOWNLOAD-FLOW-QA.md for automated coverage and pending real-device checks.
+
 - Conservative pasted-link media/playlist hints, playlist routing and canonical single-flight protection.
 - Saved best/small-file/audio preference highlights available formats without auto-downloading; unavailable estimates are disclosed.
 - Local history search/platform/type filters, safe JSON export, confirmed clear-all and fresh source resolution for expired files.

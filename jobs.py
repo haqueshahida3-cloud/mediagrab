@@ -452,6 +452,10 @@ class JobManager:
                     path = self._ensure_mp3_bitrate(job, path)
                     path = self._apply_aspect_ratio(job, path)
                     self._verify_output(job, path)
+                # Gallery/converter can finish their last step just as cancellation arrives.
+                # Do not publish that output as a completed download after acknowledging stop.
+                if self._stop_requested(job):
+                    raise DownloadCancelled("stopped")
                 job.filepath = str(path)
                 job.filesize = path.stat().st_size
                 if not job.filename:

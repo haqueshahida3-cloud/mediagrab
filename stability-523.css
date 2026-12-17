@@ -34,3 +34,11 @@ html:is(.prism-constrained,[data-prism-quality="low"]) body :is(.hero-dock,.mgda
 @media(max-width:420px) { #historyPanel .h-item { grid-template-columns:44px minmax(0,1fr); } #historyPanel .h-item > button { grid-column:2; justify-self:start; } #historyPanel .h-item .ht { width:44px; height:44px; } .polish-quality select { width:100%; } }
 @media(prefers-reduced-motion:reduce) { .skeleton-card .sk,.skeleton-card .spinner { animation:none !important; } }
 @media(prefers-reduced-data:reduce) { .skeleton-card .sk { animation:none !important; } }
+
+/* Flow QA: usable drawer height with keyboard/landscape; no page-width controls. */
+@supports(height:100dvh) { .drawer { max-height:100dvh; } .mm-sheet { max-height:calc(100dvh - 24px); overflow-y:auto; } }
+.privacy-storage { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0; }
+.privacy-storage p { flex-basis:100%; overflow-wrap:anywhere; }
+.privacy-storage button { min-height:44px; white-space:normal; }
+@media(max-width:420px) { .polish-history-tools label { flex-basis:100%; } .polish-history-tools input,.polish-history-tools select { width:100%; min-width:0; } }
+@media(prefers-reduced-motion:reduce) { .h-item:hover { transform:none; } }
