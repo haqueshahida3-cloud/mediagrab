@@ -350,3 +350,17 @@ for (const host of [nav,mobile].filter(Boolean)) {
   grip.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();width(e.key==='Home'?220:e.key==='End'?360:(Number(prefs.width)||256)+(e.key==='ArrowRight'?10:-10)*direction());});
   grip.addEventListener('dblclick',()=>width(256));
 }
+
+/* Dual glass sidebar: direct mode switch, existing navigation preserved. */
+if(nav){
+  const toggle=control('button','Toggle expanded or compact sidebar');
+  toggle.type='button';toggle.className='prism-dual-toggle';
+  const dots=document.createElement('span');dots.className='prism-dual-dots';dots.setAttribute('aria-hidden','true');
+  for(let i=0;i<3;i++)dots.append(document.createElement('i'));
+  const label=document.createElement('span');label.className='prism-dual-label';
+  toggle.append(dots,label);nav.prepend(toggle);
+  const sync=()=>{const compact=root.dataset.navCompact==='true';label.textContent=compact?'»':'«';toggle.setAttribute('aria-expanded',String(!compact));toggle.title=compact?'Expand sidebar':'Collapse sidebar';};
+  toggle.onclick=()=>{prefs.compact=!prefs.compact;applyNav();syncStudio();sync();};
+  new MutationObserver(sync).observe(root,{attributes:true,attributeFilter:['data-nav-compact']});sync();
+  for(const a of nav.querySelectorAll('.side-link')){const name=a.textContent.trim();if(name){if(!a.hasAttribute('aria-label'))a.setAttribute('aria-label',name);if(!a.title)a.title=name;}}
+}

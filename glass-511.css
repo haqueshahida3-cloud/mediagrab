@@ -241,3 +241,18 @@ html[data-nav-speed] .mobile-menu .mm-sheet{width:min(var(--prism-width,256px),9
 .prism-resize-grip{position:sticky;top:0;z-index:5;align-self:flex-end;flex:none;min-width:36px;min-height:32px;border:1px solid var(--border);border-radius:8px;background:var(--bg-elev);color:var(--text);cursor:ew-resize;touch-action:none;user-select:none}
 .mm-sheet .prism-resize-grip{align-self:flex-start}
 html[data-nav-side=end] .side-nav .prism-resize-grip{align-self:flex-start}
+
+/* Dual glass sidebar inspired by frosted desktop panels */
+#sideNav,.mm-sheet{background:linear-gradient(145deg,rgba(135,161,235,.24),rgba(65,83,148,.13) 48%,rgba(12,18,35,.28)),color-mix(in srgb,var(--surface,#18223b) 35%,transparent);backdrop-filter:blur(22px) saturate(145%);-webkit-backdrop-filter:blur(22px) saturate(145%);border:1px solid rgba(180,200,255,.35);border-radius:18px;box-shadow:inset 0 1px 0 #ffffff35,0 8px 28px #0002}
+#sideNav .prism-dual-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:38px;padding:8px;border:1px solid #ffffff30;border-radius:12px;background:#ffffff0d;color:inherit;cursor:pointer}
+.prism-dual-dots{display:flex;gap:5px;align-items:center}
+.prism-dual-dots i{width:10px;height:10px;border-radius:50%;background:#ff514c}
+.prism-dual-dots i:nth-child(2){background:#ffce38}.prism-dual-dots i:nth-child(3){background:#32d66c}
+.prism-dual-label{font-size:20px;line-height:1}
+#sideNav .side-link{border-radius:10px}
+#sideNav .side-link:hover{background:#8aa9ff24}
+html[data-nav-compact=true] #sideNav .prism-dual-toggle{flex-direction:column;justify-content:center;padding:5px;gap:4px}
+html[data-nav-compact=true] #sideNav :is(.prism-studio,.prism-launch,.prism-search,.side-quick-head){display:none}
+html[data-nav-compact=true] #sideNav .side-link{min-height:42px}
+html[data-nav-compact=true] #sideNav .side-link svg{flex-shrink:0}
+@media(prefers-reduced-motion:reduce){#sideNav{transition:none!important}}
