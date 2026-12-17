@@ -482,10 +482,10 @@ function videoPanel(d) {
   if (!d.video.length) return `<div class="empty-note">${esc(t('rc.noVideo'))}</div>`;
   return `${qualitySheet(d)}<div class="fmt-list">${d.video.map((v) => {
     const extra = [v.ext.toUpperCase(), (v.codecs && v.codecs.length > 1 ? v.codecs.join('/') : v.codec), v.fps && v.fps > 30 ? `${v.fps}fps` : ''].filter(Boolean).join(' · ');
-    return `<div class="fmt-row" data-qrow="${rungOf(v)}">
+    return `<div class="fmt-row format-ticket${v === d.video[0] ? ' is-recommended' : ''}" data-qrow="${rungOf(v)}">
       <span class="q-badge q-${v.badge}">${esc(v.badge)}</span>
       <div class="fmt-main"><b>${esc(v.label)}${v.hdr ? ' <span class="tag hdr">HDR</span>' : ''}${v === d.video[0] ? ` <span class="tag">${esc(t('rc.best'))}</span>` : ''}</b><small>${v.original ? `<span class="orig">${esc(t('rc.orig', { r: localDigits(v.original) }))}</span> · ` : ''}${esc(extra)}</small></div>
-      <span class="fmt-size">${v.size ? '~' + fmtBytes(v.size) : '—'}</span>
+      <span class="fmt-size"><small>${esc(ui.lang === 'bn' ? 'আনুমানিক সাইজ' : 'Estimated size')}</small><strong>${v.size ? '~' + fmtBytes(v.size) : esc(ui.lang === 'bn' ? 'সাইজ অজানা' : 'Size unknown')}</strong></span>
       ${dlButton('video', v.id === 'best' ? 'best' : v.id, v.label)}
     </div>`;
   }).join('')}</div>`;
