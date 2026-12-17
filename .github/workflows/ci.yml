@@ -125,3 +125,4 @@ jobs:
           node tests/appearance/workspace.mjs
           node tests/appearance/studio.mjs
           node tests/appearance/dock.mjs
+          node tests/appearance/adaptive.mjs

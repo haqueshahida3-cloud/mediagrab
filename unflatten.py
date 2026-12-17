@@ -10,6 +10,8 @@ import shutil
 import sys
 
 MANIFEST = {
+ "adaptive-layout.css": "static/css/adaptive-layout.css",
+ "adaptive-layout.js": "static/js/adaptive-layout.js",
  "homepage-frost.css": "static/css/homepage-frost.css",
  "sidebar-frost.css": "static/css/sidebar-frost.css",
  "active-transfer.css": "static/css/active-transfer.css",
