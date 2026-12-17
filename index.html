@@ -263,6 +263,7 @@
       <div class="drawer-tabs" role="tablist">
         <button class="drawer-tab active" type="button" data-dtab="queue"><i data-icon="download"></i><span data-i18n="drawer.queue">Downloads</span><span class="count hidden" id="dqCount">0</span></button>
         <button class="drawer-tab" type="button" data-dtab="history"><i data-icon="clock"></i><span data-i18n="drawer.history">History</span></button>
+        <button class="drawer-tab" type="button" data-dtab="collections"><i data-icon="layers"></i><span data-i18n="drawer.collections">Collections</span></button>
         <button class="drawer-tab" type="button" data-dtab="settings"><i data-icon="settings"></i><span data-i18n="drawer.settings">Settings</span></button>
       </div>
       <button class="icon-btn" type="button" id="drawerClose" aria-label="Close"><i data-icon="x"></i></button>
@@ -270,10 +271,11 @@
     <div class="drawer-body">
       <div data-dpanel="queue" id="queuePanel"></div>
       <div data-dpanel="history" id="historyPanel" class="hidden"></div>
+      <div data-dpanel="collections" id="collectionsPanel" class="hidden"></div>
       <div data-dpanel="settings" id="settingsPanel" class="hidden"></div>
     </div>
   </aside>
   <div id="dropOverlay" class="drop-overlay hidden"><div><i data-icon="download"></i><span data-i18n="drop.text">Drop the link to download</span></div></div>
 {% endblock %}
 
-{% block scripts %}<script type="module" src="/static/js/app.js?v={{ version }}-actions2"></script>{% endblock %}
+{% block scripts %}<script type="module" src="/static/js/app.js?v={{ version }}-v640workspace1"></script>{% endblock %}

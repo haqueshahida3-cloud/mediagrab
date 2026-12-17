@@ -1,3 +1,13 @@
+# v6.4.0 — Smart Collections, Automation, Scheduler & Performance
+
+- **Smart Collections & Saved Views:** save any search (query, platform, type, date range) as a live collection over your local history, recent downloads, pending and uncertain queue; open, queue-all, or delete. Global advanced search spans the whole on-device catalog.
+- **Automation Rules:** local "if a pasted/submitted link matches platform/type/creator/title → apply a saved profile and optionally route it into a collection" engine, applied at submission time. Source-dependent: the server still resolves real availability.
+- **Bulk Scheduler & Batch Engine:** when enabled, caps concurrent in-flight submissions, enforces a per-item retry budget, and can hold submissions for an off-peak window. Disabled preserves the prior drop-on-failure behavior.
+- **Virtualized Mega-Collections:** windowed rendering so 1,000+ playlist/gallery/catalog rows stay smooth; only the visible slice (plus overscan) is in the DOM. Selection/filter state lives in data, not the DOM.
+- **Duplicate Detection & Merge:** finds the same link+format across history, recent, pending and uncertain; keeps the earliest and removes the rest on request. Local only.
+- **Collections drawer tab** with three panes (search/collections, automation rules, duplicates). No Cloud Export in this release (deferred by request).
+- Version/cache contracts bumped to 6.4.0; service worker precaches the four new modules.
+
 # v6.3.0 — Advanced Download Workspace
 
 - Add a review-before-queue Download Plan for playlist/batch: counts, link+format duplicate skips, known unavailable playlist entries, explicit confirmation, and a total-size estimate only when complete source metadata exists (otherwise Unknown).

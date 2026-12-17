@@ -5,10 +5,10 @@ from app.config import settings
 
 def test_homepage_frost_610_scope_and_fallbacks():
     with TestClient(app) as client:
-        assert settings.version=='6.3.0'
+        assert settings.version=='6.4.0'
         for lang in ['en','bn']:
             client.cookies.set('mg_lang',lang)
-            assert 'homepage-frost.css?v=6.3.0' in client.get('/app').text
+            assert 'homepage-frost.css?v=6.4.0' in client.get('/app').text
         assert 'homepage-frost.css' not in client.get('/platforms').text
         response=client.get('/static/css/homepage-frost.css')
         assert response.status_code==200
@@ -21,7 +21,7 @@ def test_homepage_frost_610_scope_and_fallbacks():
 def test_frost_is_loaded_on_landing_and_app_with_new_cache_key():
     with TestClient(app) as client:
         for path in ['/app','/landing']:
-            assert 'homepage-frost.css?v=6.3.0-frost611' in client.get(path).text
+            assert 'homepage-frost.css?v=6.4.0-frost611' in client.get(path).text
         css=client.get('/static/css/homepage-frost.css').text
         assert '.page-landing' in css
         assert 'var(--bg-elev) 76%,transparent' in css
