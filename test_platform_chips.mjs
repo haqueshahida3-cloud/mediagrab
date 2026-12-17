@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const source=readFileSync('app.js','utf8');
+const code=source.slice(source.indexOf('const SUPPORT_CHIPS'),source.indexOf('function renderStatic'));
+const host={innerHTML:''};
+const run=new Function('state','$','brandIcon','esc','pname','t',code+'; renderChips(); return orderedPlatforms();');
+const list=run({settings:{favorites:['vimeo','reddit','twitter','dailymotion']}},()=>host,()=>'',s=>s,s=>s,s=>s);
+assert.deepEqual(list,['twitter','youtube','facebook','instagram','tiktok']);
+for(const removed of ['vimeo','dailymotion','reddit','Web','chips.more'])assert.ok(!host.innerHTML.includes(removed));
+assert.equal((host.innerHTML.match(/data-chip=/g)||[]).length,5);
+assert.ok(host.innerHTML.indexOf('data-chip="twitter"')<host.innerHTML.indexOf('data-chip="youtube"'));
+console.log('Five platform chips, removed extras and legacy favourite filtering passed');

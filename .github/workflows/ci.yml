@@ -116,6 +116,7 @@ jobs:
           node test_theme.mjs
           node test_reliability.mjs
           node test_download_progress.mjs
+          node test_platform_chips.mjs
           node --test test_creator_card.mjs test_appearance.mjs test_v5_privacy.mjs test_file_drop.mjs test_quality_result.mjs
           npm test --prefix tests/appearance
           node tests/appearance/docs.mjs

@@ -76,7 +76,7 @@ const FEATURES = [
   ['music', 'premium.mp3', 'premium.mp3D', '/tools'],
   ['tool', 'premium.more', 'premium.moreD', '/tools'],
 ];
-const SUPPORT_CHIPS = ['youtube', 'facebook', 'instagram', 'twitter', 'tiktok', 'vimeo', 'dailymotion', 'reddit'];
+const SUPPORT_CHIPS = ['youtube', 'facebook', 'instagram', 'twitter', 'tiktok'];
 const PLATFORM_CARDS = ['youtube', 'facebook', 'instagram', 'twitter', 'tiktok'];
 const orderedPlatforms = () => {
   const fav = state.settings.favorites || [];
@@ -87,8 +87,7 @@ const orderedPlatforms = () => {
 function renderChips() {
   const fav = state.settings.favorites || [];
   $('#platformChips').innerHTML = orderedPlatforms().map((p) => `
-    <button type="button" class="pchip ${fav.includes(p) ? 'is-fav' : ''}" data-chip="${p}"><span class="pdot pf-${p}">${brandIcon(p)}</span>${esc(pname(p))}<span class="fav" data-fav="${p}" role="button" aria-label="★ ${esc(pname(p))}" title="${esc(t('fav.hint'))}">★</span></button>`).join('')
-    + `<a class="pchip more" href="/platforms">${esc(t('chips.more'))}</a>`;
+    <button type="button" class="pchip ${fav.includes(p) ? 'is-fav' : ''}" data-chip="${p}"><span class="pdot pf-${p}">${brandIcon(p)}</span>${esc(pname(p))}<span class="fav" data-fav="${p}" role="button" aria-label="★ ${esc(pname(p))}" title="${esc(t('fav.hint'))}">★</span></button>`).join('');
 }
 
 function renderStatic() {
