@@ -1183,6 +1183,7 @@ function onJobUpdate(j) {
   state.jobs.set(j.id, j);
   if (ACTIVE.has(j.status)) dismissedInlineIds.delete(j.id);
   const statusChanged = !prev || prev.status !== j.status;
+  if (statusChanged && j.status === 'error') lfScheduleRetry(j);
   if (statusChanged && j.status === 'finished') onJobFinished(j);
   else if (statusChanged && j.status === 'error') toast(`${truncate(j.title || j.url, 36)} — ${j.error}`, 'err', { timeout: 6500 });
   if (statusChanged) {
@@ -1219,6 +1220,23 @@ function saveFile(j, auto = false) {
 
 const jobActionsInFlight = new Set();
 const retryCooldown = new Map();
+const lfRetryAttempts = new Map();
+const lfRetryTimers = new Map();
+let lfAutoRetry = false;
+function lfScheduleRetry(j) {
+  // Only explicitly retryable transient network failures; never auth, region, rate-limit or expired jobs.
+  if (!lfAutoRetry || j.retryable !== true || !['network','network_error','timeout','connection_error','temporary_network'].includes(j.error_code)) return;
+  const attempts=lfRetryAttempts.get(j.id)||0;
+  if(attempts>=2 || lfRetryTimers.has(j.id)) return;
+  lfRetryAttempts.set(j.id,attempts+1);
+  const timer=setTimeout(()=>{
+    lfRetryTimers.delete(j.id);
+    const current=state.jobs.get(j.id);
+    if(lfAutoRetry && current?.status==='error' && current.retryable===true && !jobActionsInFlight.has(j.id)) retryJob(j.id);
+  },15000*Math.pow(2,attempts));
+  lfRetryTimers.set(j.id,timer);
+}
+
 async function jobAction(id, action) {
   if (jobActionsInFlight.has(id)) return null;
   if (action === 'retry' && Date.now() < (retryCooldown.get(id) || 0)) { toast(ui.lang === 'bn' ? 'আবার চেষ্টা করার আগে অপেক্ষা করুন।' : 'Please wait before retrying again.', 'info'); return null; }
@@ -1475,7 +1493,7 @@ function renderActiveJobCard() {
 
   slot.innerHTML = `
     <div class="active-job-card st-${esc(j.status)}" data-inline-jid="${esc(j.id)}" data-status="${esc(j.status)}">
-      <div class="lf-header"><span class="lf-grip" aria-hidden="true">⠿</span><span>LiquidFlow X</span><button type="button" class="chip-btn" data-aj="sound" aria-label="Completion sound" aria-pressed="${lfSound}">${lfSound ? "♫" : "♪ Off"}</button><button type="button" class="chip-btn" data-aj="queue" aria-label="Download queue"><span class="lf-count">${count}</span> · Queue</button><button type="button" class="chip-btn" data-aj="compact" aria-label="Toggle compact download panel">− / +</button><button type="button" class="icon-btn" data-aj="hide" aria-label="Hide download panel">×</button></div>
+      <div class="lf-header"><span class="lf-grip" aria-hidden="true">⠿</span><span>LiquidFlow X</span><button type="button" class="chip-btn" data-aj="auto-retry" aria-pressed="${lfAutoRetry}">Retry ${lfAutoRetry?"On":"Off"}</button><button type="button" class="chip-btn" data-aj="sound" aria-label="Completion sound" aria-pressed="${lfSound}">${lfSound ? "♫" : "♪ Off"}</button><button type="button" class="chip-btn" data-aj="queue" aria-label="Download queue"><span class="lf-count">${count}</span> · Queue</button><button type="button" class="chip-btn" data-aj="compact" aria-label="Toggle compact download panel">− / +</button><button type="button" class="icon-btn" data-aj="hide" aria-label="Hide download panel">×</button></div>
       <div class="aj-thumb">
         ${j.thumbnail ? `<img src="${esc(safeMediaUrl(j.thumbnail))}" alt="" data-fallback>` : icon(kindIcon)}
         <span class="qk pf-${esc(j.platform)}">${brandIcon(j.platform)}</span>
@@ -1896,7 +1914,8 @@ function bindEvents() {
     const card = e.target.closest('[data-inline-jid]');
     const id = card?.dataset.inlineJid;
     if (aj) {
-      if (aj.dataset.aj === 'sound') { try { if(!lfAudio) lfAudio=new (window.AudioContext||window.webkitAudioContext)(); lfSound=!lfSound; if(lfSound) lfAudio.resume().catch(()=>{lfSound=false;aj.setAttribute('aria-pressed','false');aj.textContent='♪ Off';}); aj.setAttribute('aria-pressed',String(lfSound));aj.textContent=lfSound?'♫':'♪ Off'; } catch { lfSound=false; } }
+      if (aj.dataset.aj === 'auto-retry') { lfAutoRetry=!lfAutoRetry; aj.setAttribute('aria-pressed',String(lfAutoRetry));aj.textContent='Retry '+(lfAutoRetry?'On':'Off'); if(!lfAutoRetry){for(const timer of lfRetryTimers.values())clearTimeout(timer);lfRetryTimers.clear();} }
+      else if (aj.dataset.aj === 'sound') { try { if(!lfAudio) lfAudio=new (window.AudioContext||window.webkitAudioContext)(); lfSound=!lfSound; if(lfSound) lfAudio.resume().catch(()=>{lfSound=false;aj.setAttribute('aria-pressed','false');aj.textContent='♪ Off';}); aj.setAttribute('aria-pressed',String(lfSound));aj.textContent=lfSound?'♫':'♪ Off'; } catch { lfSound=false; } }
       else if (aj.dataset.aj === 'compact') { liquidCompact = !liquidCompact; renderActiveJobCard(); }
       else if (aj.dataset.aj === 'hide') { liquidCompact = true; liquidOffset = {x:0,y:0}; renderActiveJobCard(); }
       else if (aj.dataset.aj === 'queue') openDrawer('queue');
