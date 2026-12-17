@@ -1059,6 +1059,7 @@ async function submitJob(body, { silent = false } = {}) {
 }
 
 function registerJob(job, body) {
+  liquidCompact = false;
   state.jobs.set(job.id, job);
   state.jobMeta[job.id] = { req: body, created: Date.now(), saved: false };
   persistJobs();
@@ -1372,7 +1373,7 @@ function queueItemHtml(j) {
       <div class="q-meta" data-slot="meta">${c.meta}</div>
       ${j.status === 'error' ? `<div class="q-err" data-slot="err">${esc(j.error)} <small>${esc(recoveryHint(j.error_code || j.error, ui.lang === 'bn'))}</small></div>`
         : j.status === 'cancelled' ? ''
-        : `<div class="progress liquid ${c.indet ? 'indeterminate' : ''} ${j.status === 'finished' ? 'done' : ''}" data-slot="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(c.pct)}"><div class="bar" style="--p:${c.pct};width:${c.pct}%"><span class="bar-meniscus"></span></div></div>`}
+        : `<div class="progress liquid ${c.indet ? 'indeterminate' : ''} ${j.status === 'finished' ? 'done' : ''}" data-slot="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" ${c.indet ? '' : `aria-valuenow="${Math.round(c.pct)}"`}><div class="bar" style="--p:${c.pct};width:${c.pct}%"><span class="bar-meniscus"></span></div></div>`}
       ${j.status === 'cancelled' || j.status === 'error' ? '' : `<div class="q-sub" data-slot="sub"><span>${esc(c.left)}</span><span>${esc(c.right)}</span></div>`}
       ${j.status === 'paused' ? `<div class="q-sub" data-slot="pausedNote"><span>${esc(t('q.pausedNote'))}</span></div>` : ''}
       ${j.status === 'finished' ? `<div class="q-media-wrap" data-slot="chips">${mediaChips(j)}</div>` : ''}
@@ -1385,9 +1386,11 @@ function queueItemHtml(j) {
 /** The pieces of a queue card that change while it is alive. Pure: same job in -> same strings out. */
 function itemContent(j) {
   const running = j.status === 'downloading' || j.status === 'preparing' || j.status === 'processing';
-  const indet = (j.status !== 'downloading' && j.status !== 'finished' && j.status !== 'paused') || (j.status === 'downloading' && !j.progress);
-  const pct = j.status === 'finished' ? 100 : j.progress || 0;
-  const ro = progressReadout({ ...j, progress: pct }, fmtBytes, fmtDur);
+  const reported = Number(j.progress ?? j.pct) || 0;
+  const bytesPct = j.total > 0 && j.downloaded > 0 ? 100 * j.downloaded / j.total : 0;
+  const pct = j.status === 'finished' ? 100 : Math.max(0, Math.min(99, reported || bytesPct));
+  const indet = j.status !== 'finished' && pct === 0 && ACTIVE.has(j.status);
+  const ro = progressReadout({ ...j, pct, progress: pct }, fmtBytes, fmtDur);
   const left = (j.status === 'downloading' || j.status === 'paused') && (j.downloaded || pct)
     ? `${localDigits(ro.shown)}%${ro.left ? ' · ' + ro.left : ''}` : '';
   const right = j.status === 'downloading'
@@ -1423,6 +1426,8 @@ const renderedIds = new Set();  // only newly added items animate in (no flicker
  */
 // Inline Live Download Progress Card right below the search box (real jobs only, never fake progress).
 const dismissedInlineIds = new Set();
+let liquidCompact = false;
+let liquidOffset = {x:0,y:0};
 function pickFeaturedJob() {
   const jobs = [...state.jobs.values()].filter((j) => !dismissedInlineIds.has(j.id)).sort((a, b) => (b.created || 0) - (a.created || 0));
   return jobs.find((j) => ACTIVE.has(j.status)) || jobs.find((j) => j.status === 'paused') || jobs[0] || null;
@@ -1434,9 +1439,14 @@ function renderActiveJobCard() {
   const j = pickFeaturedJob();
   if (!j) { slot.classList.add('hidden'); slot.innerHTML = ''; return; }
   slot.classList.remove('hidden');
+  slot.classList.add('liquidflow');
+  slot.classList.toggle('lf-compact', liquidCompact);
+  slot.style.setProperty('--lf-x', liquidOffset.x+'px');
+  slot.style.setProperty('--lf-y', liquidOffset.y+'px');
+  const count = [...state.jobs.values()].filter(x=>ACTIVE.has(x.status)||x.status==='paused').length;
   const c = itemContent(j);
-  const ro = progressReadout({ ...j, progress: c.pct }, fmtBytes, fmtDur);
-  const pctLabel = c.indet ? '…' : `${localDigits(ro.shown)}%`;
+  const ro = progressReadout({ ...j, pct: c.pct, progress: c.pct }, fmtBytes, fmtDur);
+  const pctLabel = c.indet ? '0%' : `${localDigits(ro.shown)}%`;
   const kindIcon = j.kind === 'audio' ? 'music' : j.kind === 'gallery' ? 'images' : 'film';
   const subParts = [
     ro.left || null,
@@ -1457,9 +1467,12 @@ function renderActiveJobCard() {
       bar.classList.toggle('indeterminate', c.indet);
       bar.classList.toggle('done', j.status === 'finished');
       bar.setAttribute('aria-valuenow', String(Math.round(c.pct)));
-      if (j.status === 'queued' || j.status === 'preparing') resetSpring(bar, 0);
+      if (c.indet) resetSpring(bar, 0);
       else springTo(bar, c.pct, { bar: fill });
     }
+    const countEl = existing.querySelector('.lf-count');
+    if(countEl) countEl.textContent = String(count);
+    if(bar && c.indet) bar.removeAttribute('aria-valuenow');
     if (pctEl && pctEl.textContent !== pctLabel) pctEl.textContent = pctLabel;
     if (subEl) subEl.textContent = subParts.join(' · ') || stageText(j);
     if (stEl) stEl.innerHTML = `<span class="st-dot"></span>${esc(stageText(j))}`;
@@ -1468,6 +1481,7 @@ function renderActiveJobCard() {
 
   slot.innerHTML = `
     <div class="active-job-card st-${esc(j.status)}" data-inline-jid="${esc(j.id)}" data-status="${esc(j.status)}">
+      <div class="lf-header"><span class="lf-grip" aria-hidden="true">⠿</span><span>LiquidFlow X</span><button type="button" class="chip-btn" data-aj="queue" aria-label="Download queue"><span class="lf-count">${count}</span> · Queue</button><button type="button" class="chip-btn" data-aj="compact" aria-label="Toggle compact download panel">− / +</button><button type="button" class="icon-btn" data-aj="hide" aria-label="Hide download panel">×</button></div>
       <div class="aj-thumb">
         ${j.thumbnail ? `<img src="${esc(safeMediaUrl(j.thumbnail))}" alt="" data-fallback>` : icon(kindIcon)}
         <span class="qk pf-${esc(j.platform)}">${brandIcon(j.platform)}</span>
@@ -1498,7 +1512,7 @@ function renderActiveJobCard() {
     </div>`;
   const bar = slot.querySelector('.progress');
   const fill = slot.querySelector('.progress .bar');
-  if (bar && fill && j.status === 'downloading') springTo(bar, c.pct, { bar: fill });
+  if (bar && fill && !c.indet) springTo(bar, c.pct, { bar: fill });
 }
 
 function renderQueue() {
@@ -1888,7 +1902,9 @@ function bindEvents() {
     const card = e.target.closest('[data-inline-jid]');
     const id = card?.dataset.inlineJid;
     if (aj) {
-      if (aj.dataset.aj === 'queue') openDrawer('queue');
+      if (aj.dataset.aj === 'compact') { liquidCompact = !liquidCompact; renderActiveJobCard(); }
+      else if (aj.dataset.aj === 'hide') { liquidCompact = true; liquidOffset = {x:0,y:0}; renderActiveJobCard(); }
+      else if (aj.dataset.aj === 'queue') openDrawer('queue');
       else if (aj.dataset.aj === 'dismiss' && id) { dismissedInlineIds.add(id); renderActiveJobCard(); }
       return;
     }
@@ -1908,6 +1924,21 @@ function bindEvents() {
       openModal(j.title, j.kind === 'audio' ? `<audio src="${esc(src)}" controls autoplay></audio>` : `<video src="${esc(src)}" controls autoplay playsinline></video>`, { wide: true });
     }
   });
+  const lfSlot = $('#activeJobSlot');
+  let lfDrag = null;
+  lfSlot?.addEventListener('pointerdown', e => {
+    const grip=e.target.closest('.lf-grip');
+    if(!grip || e.button!==0 || innerWidth<600) return;
+    e.preventDefault(); lfDrag={id:e.pointerId,x:e.clientX,y:e.clientY,ox:liquidOffset.x,oy:liquidOffset.y};
+    lfSlot.setPointerCapture(e.pointerId);
+  });
+  lfSlot?.addEventListener('pointermove',e=>{
+    if(!lfDrag || lfDrag.id!==e.pointerId)return;
+    liquidOffset={x:Math.max(-Math.max(0,innerWidth-lfSlot.offsetWidth-32),Math.min(0,lfDrag.ox+e.clientX-lfDrag.x)),y:Math.max(-Math.max(0,innerHeight-lfSlot.offsetHeight-40),Math.min(0,lfDrag.oy+e.clientY-lfDrag.y))};
+    lfSlot.style.setProperty('--lf-x',liquidOffset.x+'px');lfSlot.style.setProperty('--lf-y',liquidOffset.y+'px');
+  });
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])lfSlot?.addEventListener(event,()=>{lfDrag=null;});
+  window.addEventListener('resize',()=>{liquidOffset={x:0,y:0};if(lfSlot){lfSlot.style.setProperty('--lf-x','0px');lfSlot.style.setProperty('--lf-y','0px');}});
   document.addEventListener('mg:open-drawer', (e) => {
     const tab = e.detail;
     if (tab === 'queue' || tab === 'history' || tab === 'settings') openDrawer(tab);
