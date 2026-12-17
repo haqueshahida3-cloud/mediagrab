@@ -26,3 +26,29 @@
 html[data-motion="reduce"] #result .fmt-row { transition:none; }
 @media(prefers-reduced-transparency:reduce), (forced-colors:active) { #result :is(.rc-tabs,.max-note,.qsheet,.fmt-row) { background:var(--bg-elev); box-shadow:none; } }
 html:is(.prism-constrained,[data-prism-quality="low"]) #result :is(.rc-tabs,.max-note,.qsheet,.fmt-row) { background:var(--bg-elev); box-shadow:none; }
+
+/* Format ticket v2: scan source information without guessing missing size. */
+#result .format-ticket { position:relative; padding:20px; border-radius:20px; gap:16px; }
+#result .format-ticket.is-recommended { border-color:color-mix(in srgb,var(--a2) 55%,var(--border-strong)); }
+#result .format-ticket .fmt-main b { font-size:1.05rem; }
+#result .format-ticket .fmt-size { display:flex; flex-direction:column; gap:4px; text-align:end; }
+#result .format-ticket .fmt-size small { font-size:.65rem; line-height:1.6; color:var(--text-2); }
+#result .format-ticket .fmt-size strong { font-size:.8rem; font-weight:600; white-space:normal; }
+#result .format-ticket .q-badge { width:58px; min-height:44px; box-shadow:inset 0 1px 0 rgb(255 255 255 / .12); }
+#result .format-ticket .btn-dl { min-width:132px; }
+#result .format-ticket.is-hit { border-color:var(--a2); box-shadow:inset 3px 0 0 var(--a2),inset 0 1px 0 rgb(255 255 255 / .1); }
+#result .format-ticket.is-dim { opacity:.7; }
+#result .format-ticket:focus-within { border-color:var(--a2); }
+#result .format-ticket .dl-monitor-host { padding-top:14px; border-top:1px solid var(--border); }
+@media(max-width:760px) {
+  #result .format-ticket { grid-template-columns:48px minmax(0,1fr) auto; padding:16px; gap:12px; }
+  #result .format-ticket .q-badge { width:48px; }
+  #result .format-ticket .btn-dl { grid-column:1/-1; width:100%; }
+  #result .format-ticket .fmt-size { max-width:100px; }
+}
+@media(max-width:400px) {
+  #result .format-ticket { grid-template-columns:44px minmax(0,1fr); gap:10px; padding:14px; }
+  #result .format-ticket .q-badge { width:44px; }
+  #result .format-ticket .fmt-size { grid-column:2; max-width:none; text-align:start; flex-direction:row; flex-wrap:wrap; gap:6px; }
+}
+@media(forced-colors:active) { #result .format-ticket:is(.is-hit,.is-recommended) { border:2px solid Highlight; } #result .format-ticket.is-dim { opacity:1; } }
