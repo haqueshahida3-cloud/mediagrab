@@ -10,6 +10,7 @@ import shutil
 import sys
 
 MANIFEST = {
+ "homepage-frost.css": "static/css/homepage-frost.css",
  "sidebar-frost.css": "static/css/sidebar-frost.css",
  "active-transfer.css": "static/css/active-transfer.css",
  "download-progress.js": "static/js/download-progress.js",

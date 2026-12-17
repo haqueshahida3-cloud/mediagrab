@@ -1,3 +1,9 @@
+## 6.1.0 — Satin Frost homepage
+
+- Reference-inspired theme-aware homepage panels, highlights and restrained translucency.
+- Soft color backdrop only for the existing Aurora choice; saved backgrounds/wallpapers remain intact.
+- Responsive corners, clear focus and low-cost/opaque fallbacks. No new downloads or motion loops.
+
 ## 6.0.0 — Focused platform presentation
 
 - Remove remaining broad 1000+ site promotion from visible home/landing/platform copy and translated strings.

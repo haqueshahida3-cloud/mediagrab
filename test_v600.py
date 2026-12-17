@@ -5,7 +5,7 @@ from app.config import settings
 
 def test_v600_visible_platform_cleanup():
     with TestClient(app) as client:
-        assert settings.version=='6.0.0'
+        assert settings.version=='6.1.0'
         for lang in ['en','bn']:
             client.cookies.set('mg_lang',lang)
             for path in ['/app','/platforms','/']:
@@ -16,4 +16,4 @@ def test_v600_visible_platform_cleanup():
         js=client.get('/static/js/app.js').text
         assert "const SUPPORT_CHIPS = ['youtube', 'facebook', 'instagram', 'twitter', 'tiktok'];" in js
         assert 'pchip more' not in js
-        assert 'v600' in client.get('/sw.js').text
+        assert 'v610' in client.get('/sw.js').text
