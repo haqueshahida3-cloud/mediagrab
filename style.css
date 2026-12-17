@@ -2205,3 +2205,77 @@ html[lang="bn"] .page-home .hero-title { letter-spacing: -.01em; line-height: 1.
 @keyframes lf-enter{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 @media(max-width:599px){#activeJobSlot.liquidflow{right:8px;width:calc(100vw - 16px);bottom:max(8px,env(safe-area-inset-bottom));max-height:45vh;overflow:auto}.liquidflow .lf-grip{display:none}.liquidflow .active-job-card{padding:12px;backdrop-filter:none}}
 @media(prefers-reduced-motion:reduce){.liquidflow .active-job-card,.liquidflow .progress .bar{animation:none!important;transition:none!important}}
+
+/* v6.3.0 Advanced Download Workspace */
+.collection-controls {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); align-items: end; gap: 10px 12px;
+  margin: 12px 0; padding: 13px; border: 1px solid var(--border); border-radius: 15px; background: var(--surface-2);
+}
+.collection-controls > label, .profile-editor > label, .profile-apply-row > label {
+  display: grid; gap: 6px; min-width: 0; color: var(--text-2); font-size: .82rem; font-weight: 600;
+}
+.collection-controls input:not([type="checkbox"]), .collection-controls select {
+  width: 100%; min-width: 0; min-height: 40px; padding: 8px 11px; border: 1px solid var(--border-strong); border-radius: 10px;
+  color: var(--text); background: var(--bg-elev); font: inherit;
+}
+.collection-controls :is(input, select, button):focus-visible,
+.collection-pages :is(button):focus-visible,
+.gallery-plan :is(input, button):focus-visible,
+.recovery-center :is(input, button):focus-visible { outline: 2px solid var(--a1); outline-offset: 2px; }
+.collection-controls small { grid-column: 1 / -1; color: var(--muted); line-height: 1.5; }
+.collection-controls [role="status"] { min-height: 1.2em; margin: 0; color: var(--text-2); font-size: .82rem; }
+.collection-actions, .profile-apply-row, .recovery-center-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.collection-pages {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin: 10px 0 16px;
+}
+.collection-pages [role="status"] { min-width: 150px; text-align: center; color: var(--text-2); font-size: .85rem; }
+.profile-controls { grid-template-columns: 1fr; }
+.profile-editor { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 10px; align-items: end; }
+.profile-editor .profile-check { display: flex; grid-template-columns: auto 1fr; align-items: center; min-height: 40px; }
+.profile-apply-row { align-items: end; }
+.profile-apply-row > label { flex: 1 1 220px; }
+.profile-controls [data-profile-status] { overflow-wrap: anywhere; }
+
+.download-plan, .gallery-plan { display: grid; gap: 14px; width: 100%; }
+.download-plan > p, .gallery-plan > p { margin: 0; color: var(--text-2); line-height: 1.5; }
+.download-plan-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 8px; margin: 0; }
+.download-plan-facts > div { min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.download-plan-facts dt { color: var(--muted); font-size: .76rem; }
+.download-plan-facts dd { margin: 4px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.download-plan-actions, .gallery-plan-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.gallery-plan-summary { display: grid; gap: 4px; padding: 11px 13px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); overflow-wrap: anywhere; }
+.gallery-plan-list { display: grid; gap: 7px; max-height: 48vh; overflow: auto; padding: 2px; }
+.gallery-plan-row { display: grid; grid-template-columns: 22px 54px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); cursor: pointer; }
+.gallery-plan-row > img, .gallery-plan-thumb { width: 54px; height: 42px; object-fit: cover; border-radius: 8px; background: var(--surface-3); display: grid; place-items: center; }
+.gallery-plan-row > span:last-child { min-width: 0; display: grid; gap: 3px; }
+.gallery-plan-row b, .gallery-plan-row small { overflow-wrap: anywhere; }
+.gallery-plan-row small, .gallery-plan > small { color: var(--muted); line-height: 1.45; }
+.gallery-manifest-option { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.recovery-center-tools { display: grid; gap: 8px; }
+.recovery-center-tools > p { margin: 0; }
+.recovery-list { display: grid; gap: 9px; max-height: 58vh; overflow: auto; }
+.recovery-row { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); }
+.recovery-row-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; }
+.recovery-row-head > b { min-width: 0; overflow-wrap: anywhere; }
+.recovery-row > p { margin: 7px 0; color: var(--text-2); font-size: .84rem; line-height: 1.45; }
+.recovery-state { display: inline-flex; padding: 3px 8px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); font-size: .72rem; font-weight: 700; }
+.recovery-state.uncertain, .recovery-state.expired, .recovery-state.failed, .recovery-state.verifying { color: var(--warn); }
+.recovery-state.running, .recovery-state.paused { color: var(--a2); }
+.recovery-state.finished { color: var(--ok); }
+.recovery-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.recovery-select { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; color: var(--text-2); font-size: .82rem; }
+
+@media (max-width: 480px) {
+  .collection-controls { grid-template-columns: minmax(0, 1fr); padding: 10px; }
+  .collection-pages { gap: 6px; }
+  .collection-pages .chip-btn { max-width: 46%; white-space: normal; }
+  .collection-pages [role="status"] { min-width: 0; flex: 1 1 100%; order: -1; }
+  .download-plan-actions > *, .gallery-plan-actions > * { flex: 1 1 auto; }
+  .gallery-plan-row { grid-template-columns: 20px 44px minmax(0, 1fr); gap: 7px; }
+  .gallery-plan-row > img, .gallery-plan-thumb { width: 44px; height: 40px; }
+  .profile-apply-row > label { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-item, .g-item, .collection-pages button { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}

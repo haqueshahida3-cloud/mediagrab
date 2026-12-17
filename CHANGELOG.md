@@ -1,3 +1,12 @@
+# v6.3.0 — Advanced Download Workspace
+
+- Add a review-before-queue Download Plan for playlist/batch: counts, link+format duplicate skips, known unavailable playlist entries, explicit confirmation, and a total-size estimate only when complete source metadata exists (otherwise Unknown).
+- Add Queue Recovery Center with GET-only status checks, explicit selected retry for confirmed failed/expired jobs, source re-resolution, and durable uncertain-POST records that are never replayed automatically.
+- Bound large playlist/gallery connected DOM to 40 source-ordered rows per page; preserve off-page selection/filter state, lazy-load thumbnails, and separate all-items from visible-page selection.
+- Add named backend-supported saved download profiles (format, H.264 preference, video canvas), compatibility summary before apply, and future-submissions-only behavior.
+- Add a gallery export planner with selected visual media review, source-order and filename previews, plus optional local source-metadata-only JSON manifest; no guessed size or media URL in the manifest.
+- Add accessibility/performance gate coverage for real Chromium scan, keyboard selection/retry/reorder, large mocked collections, mobile overflow, and reduced-motion behavior. No live provider/download or physical-device verification claimed.
+
 # v6.2.2 — Collections & control
 
 - Search/range selection for loaded playlist entries with explicit unavailable labels; preserve source positions across missing entries.

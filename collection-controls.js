@@ -17,34 +17,6 @@ export function movePending(items, id, direction) {
   if(index<0||target<0||target>=items.length||![1,-1].includes(direction)) return false;
   [items[index],items[target]]=[items[target],items[index]];return true;
 }
-export function installPlaylistControls(d, refresh, bn=false, doc=document) {
-  const list=doc.querySelector('.pl-list');if(!list)return;
-  const box=doc.createElement('section');box.className='collection-controls';
-  box.innerHTML=`<label>${text(bn,'Search playlist','প্লেলিস্ট খুঁজুন')}<input type="search" data-pl-search></label><label>${text(bn,'Select indexes (1–10, 15)','নম্বর বাছুন (1–10, 15)')}<input data-pl-range inputmode="text" placeholder="1–10, 15"></label><button type="button" class="chip-btn" data-pl-apply>${text(bn,'Apply range','রেঞ্জ প্রয়োগ')}</button><p role="status" data-pl-status></p><small>${text(bn,'Search only hides rows; hidden selections stay selected. Range replaces selection using loaded, available items only. Source availability is checked again on download.','Search শুধু আইটেম আড়াল করে; নির্বাচন অক্ষত থাকে। রেঞ্জ দিলে লোড হওয়া উপলব্ধ আইটেম থেকে নতুন নির্বাচন হবে। ডাউনলোডে সোর্স আবার যাচাই হবে।')}</small>`;
-  list.before(box);
-  box.querySelector('[data-pl-search]').oninput=e=>{
-    let n=0;list.querySelectorAll('.pl-item').forEach(row=>{row.hidden=!row.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase());if(!row.hidden)n++;});
-    box.querySelector('[data-pl-status]').textContent=`${n} ${text(bn,'visible items','টি দৃশ্যমান আইটেম')}`;
-  };
-  box.querySelector('[data-pl-apply]').onclick=()=>{
-    const input=box.querySelector('[data-pl-range]');
-    try {const selected=parseRange(input.value,d.entries.filter(e=>!e.nested&&!e.unavailable).map(e=>e.index));
-      list.querySelectorAll('.pl-check').forEach(c=>{c.checked=!c.disabled&&selected.has(Number(c.dataset.idx));});refresh();input.removeAttribute('aria-invalid');
-      box.querySelector('[data-pl-status]').textContent=`${selected.size} ${text(bn,'selected','টি নির্বাচিত')}`;
-    } catch {input.setAttribute('aria-invalid','true');box.querySelector('[data-pl-status]').textContent=text(bn,'Enter a valid range, for example 1–10, 15.','সঠিক রেঞ্জ দিন, যেমন 1–10, 15।');}
-  };
-}
-export function installGalleryFilter(d,bn=false,doc=document) {
-  const grid=doc.querySelector('#gGrid');if(!grid)return;
-  const box=doc.createElement('section');box.className='collection-controls';
-  box.innerHTML=`<label>${text(bn,'Show media','মিডিয়া দেখুন')}<select data-gallery-filter><option value="">${text(bn,'All','সব')}</option><option value="image">${text(bn,'Photos','ছবি')}</option><option value="video">${text(bn,'Videos','ভিডিও')}</option><option value="audio">${text(bn,'Audio','অডিও')}</option></select></label><p role="status" data-gallery-status></p><small>${text(bn,'Filtering does not change selection. Selected download includes all selected items, even hidden ones. All ZIP remains separate.','ফিল্টার নির্বাচন বদলায় না। Selected download-এ আড়ালে থাকা নির্বাচিত আইটেমও থাকবে। All ZIP আলাদা।')}</small>`;
-  grid.before(box);
-  const apply=()=>{const type=box.querySelector('select').value;let n=0;
-    grid.querySelectorAll('.g-item').forEach(row=>{const item=d.items.find(i=>i.index===Number(row.dataset.gi));row.hidden=!!type&&item?.type!==type;if(!row.hidden)n++;});
-    grid.querySelectorAll('.g-audio').forEach(row=>{row.hidden=!!type&&type!=='audio';if(!row.hidden)n++;});
-    box.querySelector('[data-gallery-status]').textContent=`${n} ${text(bn,'visible items','টি দৃশ্যমান আইটেম')}`;
-  };box.querySelector('select').onchange=apply;apply();
-}
 export function installPresetControls(select,store,bn=false,doc=document) {
   if(!select)return;const saved=store.get('collectionPreset',null);
   if([...select.options].some(o=>o.value===saved))select.value=saved;

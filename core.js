@@ -39,7 +39,7 @@ function privacyAllows(key) {
   try {
     const p = JSON.parse(localStorage.getItem('mg.privacy') || '{}');
     if (['history', 'recent', 'clipLast', 'feedback.email'].includes(key)) return p.history === true;
-    if (['jobs', 'pending', 'queuePaused'].includes(key)) return p.recovery !== false;
+    if (['jobs', 'pending', 'queuePaused', 'uncertainSubmissions'].includes(key)) return p.recovery !== false;
   } catch { return false; }
   return true;
 }
@@ -294,7 +294,8 @@ export function toast(msg, type = 'info', { action, onAction, timeout = 4200 } =
 let modalKeyHandler = null;
 export function openModal(title, html, { wide = false, onKey } = {}) {
   const m = $('#modal');
-  m.innerHTML = `<div class="modal-box ${wide ? 'wide' : ''}"><div class="modal-head"><b>${esc(title)}</b><button class="icon-btn" id="modalClose" aria-label="Close">${icon('x')}</button></div><div class="modal-media modal-body">${html}</div></div>`;
+  m.setAttribute('aria-labelledby', 'modalTitle');
+  m.innerHTML = `<div class="modal-box ${wide ? 'wide' : ''}"><div class="modal-head"><b id="modalTitle">${esc(title)}</b><button class="icon-btn" id="modalClose" aria-label="Close">${icon('x')}</button></div><div class="modal-media modal-body">${html}</div></div>`;
   m.classList.remove('hidden');
   $('#modalClose').onclick = closeModal;
   modalKeyHandler = onKey || null;
