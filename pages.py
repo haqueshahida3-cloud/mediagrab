@@ -55,7 +55,7 @@ PAGES: dict[str, dict] = {
         "bn": ("মিডিয়া টুলস — ভিডিও থেকে MP3, ইমেজ কনভার্টার, মেটাডেটা | MediaGrab",
                "ভিডিও থেকে MP3/WAV/M4A, JPG-PNG-WebP ছবি রূপান্তর, ভিডিও থেকে ছবি এবং মেটাডেটা দেখুন।")}},
     "platforms": {"path": "/platforms", "prio": "0.8", "meta": {
-        "en": ("Supported Platforms — YouTube, Facebook, Instagram, X, TikTok & 1000+ sites | MediaGrab",
+        "en": ("Supported Platforms — YouTube, Facebook, Instagram, X, TikTok | MediaGrab",
                "What you can download from each platform: videos up to 8K, Shorts, Reels, photo posts, "
                "carousels, albums, TikTok photo mode, playlists and more."),
         "bn": ("সমর্থিত প্ল্যাটফর্ম | MediaGrab", "কোন প্ল্যাটফর্ম থেকে কী ডাউনলোড করা যায় — ভিডিও, শর্টস, রিলস, ছবি, "

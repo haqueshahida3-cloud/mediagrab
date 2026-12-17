@@ -1,3 +1,9 @@
+## 6.0.0 — Focused platform presentation
+
+- Remove remaining broad 1000+ site promotion from visible home/landing/platform copy and translated strings.
+- Keep five primary shortcut services; no backend capability removal.
+- Bump release and shell cache while retaining saved preferences and 1,000 wallpapers.
+
 ## 5.2.3 — Stability & Smooth Glass
 
 - Bounded safe-read retries with backoff/Retry-After; no automatic POST replay.

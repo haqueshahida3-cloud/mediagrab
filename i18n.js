@@ -12,7 +12,7 @@ export const STRINGS = {
     'batch.count': '{n} links', 'batch.go': 'Download all', 'batch.video': 'Video', 'batch.audio': 'Audio',
     'preset.vbest': 'Video · Best quality', 'preset.v1080': 'Video · 1080p Full HD', 'preset.v720': 'Video · 720p HD', 'preset.v480': 'Video · 480p',
     'preset.v360': 'Video · 360p (data saver)', 'preset.mp3320': 'Audio · MP3 320 kbps', 'preset.mp3128': 'Audio · MP3 128 kbps', 'preset.m4a': 'Audio · M4A (original)',
-    'chips.more': '+ 1000 more sites',
+    'chips.more': 'Platforms',
 
     'features.eyebrow': 'Features', 'features.title': 'Everything you need in one place',
     'features.sub': 'Professional-grade downloading powered by yt-dlp & FFmpeg — wrapped in a simple, beautiful interface.',
@@ -30,8 +30,8 @@ export const STRINGS = {
     'f12.t': 'Private & secure', 'f12.d': 'No account, no tracking. Files are auto-deleted from the server after 30 minutes.',
 
     'platforms.eyebrow': 'Supported platforms', 'platforms.title': 'Your favourite platforms, all supported',
-    'platforms.sub': 'Videos, Shorts, Reels, Stories & playlists — plus 1000+ more websites.',
-    'platforms.others': 'Also works with <b>Vimeo, Reddit, Dailymotion, SoundCloud, Pinterest, Threads, Twitch, LinkedIn, Bilibili</b> and 1000+ other sites.',
+    'platforms.sub': 'Video, photos and audio, when available at the source.',
+    'platforms.others': 'Availability depends on the source, permissions and server limits.',
     'pc.youtube.d': 'Videos, Shorts, music & full playlists up to 8K.', 'pc.youtube.tags': 'Videos,Shorts,Music,Playlists,8K',
     'pc.facebook.d': 'Public videos, Reels and Watch videos in HD.', 'pc.facebook.tags': 'Videos,Reels,Watch,HD',
     'pc.instagram.d': 'Reels, video posts and multi-video carousels.', 'pc.instagram.tags': 'Reels,Posts,Carousels,IGTV',
@@ -50,7 +50,7 @@ export const STRINGS = {
 
     'faq.title': 'Frequently asked questions',
     'faq.q1': 'Is MediaGrab free?', 'faq.a1': 'Yes — completely free. No signup and no limit on the number of downloads (only fair-use rate limits apply).',
-    'faq.q2': 'Which sites are supported?', 'faq.a2': 'YouTube, Facebook, Instagram, X/Twitter and TikTok are fully supported, plus 1000+ other sites supported by yt-dlp (Vimeo, Reddit, SoundCloud, Dailymotion…).',
+    'faq.q2': 'Which sites are supported?', 'faq.a2': 'YouTube, Facebook, Instagram, X and TikTok are featured. Available formats depend on the source and access restrictions.',
     'faq.q3': 'How do I download on my phone?', 'faq.a3': 'Copy the link in the app (Share → Copy link), open MediaGrab in your browser and paste it. Tip: install MediaGrab as an app — then you can share videos to it directly.',
     'faq.q4': 'Why does an Instagram / Facebook video fail?', 'faq.a4': 'Private posts, stories and some content need a logged-in account. MediaGrab downloads public content by default; the site admin can add a cookies file to unlock more.',
     'faq.q5': 'Can I download a whole YouTube playlist?', 'faq.a5': 'Yes. Paste the playlist link (or a video link containing <code>list=</code> and tap “Load full playlist”), choose a format and click “Download selected”.',
@@ -149,7 +149,7 @@ export const STRINGS = {
     'batch.count': '{n}টি লিংক', 'batch.go': 'সব ডাউনলোড', 'batch.video': 'ভিডিও', 'batch.audio': 'অডিও',
     'preset.vbest': 'ভিডিও · সেরা কোয়ালিটি', 'preset.v1080': 'ভিডিও · 1080p ফুল HD', 'preset.v720': 'ভিডিও · 720p HD', 'preset.v480': 'ভিডিও · 480p',
     'preset.v360': 'ভিডিও · 360p (ডেটা সাশ্রয়ী)', 'preset.mp3320': 'অডিও · MP3 320 kbps', 'preset.mp3128': 'অডিও · MP3 128 kbps', 'preset.m4a': 'অডিও · M4A (অরিজিনাল)',
-    'chips.more': '+ আরও ১০০০+ সাইট',
+    'chips.more': 'Platforms',
 
     'features.eyebrow': 'ফিচারসমূহ', 'features.title': 'যা দরকার, সবই এক জায়গায়',
     'features.sub': 'yt-dlp ও FFmpeg-এর শক্তিতে প্রফেশনাল-লেভেলের ডাউনলোডিং — সহজ ও সুন্দর ইন্টারফেসে।',
@@ -167,8 +167,8 @@ export const STRINGS = {
     'f12.t': 'নিরাপদ ও প্রাইভেট', 'f12.d': 'কোনো অ্যাকাউন্ট বা ট্র্যাকিং নেই। ৩০ মিনিট পর সার্ভার থেকে ফাইল অটো-ডিলিট হয়ে যায়।',
 
     'platforms.eyebrow': 'সাপোর্টেড প্ল্যাটফর্ম', 'platforms.title': 'আপনার প্রিয় সব প্ল্যাটফর্ম, এক জায়গায়',
-    'platforms.sub': 'ভিডিও, শর্টস, রিলস, স্টোরি ও প্লেলিস্ট — সাথে আরও ১০০০+ ওয়েবসাইট।',
-    'platforms.others': 'এছাড়াও <b>Vimeo, Reddit, Dailymotion, SoundCloud, Pinterest, Threads, Twitch, LinkedIn, Bilibili</b> সহ ১০০০+ সাইটে কাজ করে।',
+    'platforms.sub': 'Video, photos and audio, when available at the source.',
+    'platforms.others': 'Availability depends on the source, permissions and server limits.',
     'pc.youtube.d': 'ভিডিও, শর্টস, মিউজিক ও পুরো প্লেলিস্ট — 8K পর্যন্ত।', 'pc.youtube.tags': 'ভিডিও,শর্টস,মিউজিক,প্লেলিস্ট,8K',
     'pc.facebook.d': 'পাবলিক ভিডিও, রিলস ও Watch ভিডিও HD-তে।', 'pc.facebook.tags': 'ভিডিও,রিলস,Watch,HD',
     'pc.instagram.d': 'রিলস, ভিডিও পোস্ট ও মাল্টি-ভিডিও ক্যারোসেল।', 'pc.instagram.tags': 'রিলস,পোস্ট,ক্যারোসেল,IGTV',
@@ -187,7 +187,7 @@ export const STRINGS = {
 
     'faq.title': 'সচরাচর জিজ্ঞাসা',
     'faq.q1': 'MediaGrab কি ফ্রি?', 'faq.a1': 'হ্যাঁ, পুরোপুরি ফ্রি। কোনো সাইনআপ লাগে না, ডাউনলোডের সংখ্যারও কোনো সীমা নেই (শুধু ন্যায্য ব্যবহারের রেট-লিমিট আছে)।',
-    'faq.q2': 'কোন কোন সাইট সাপোর্ট করে?', 'faq.a2': 'YouTube, Facebook, Instagram, X/Twitter ও TikTok সম্পূর্ণ সাপোর্টেড। এছাড়া yt-dlp সাপোর্ট করে এমন ১০০০+ সাইট (Vimeo, Reddit, SoundCloud, Dailymotion…) থেকেও ডাউনলোড করা যায়।',
+    'faq.q2': 'কোন কোন সাইট সাপোর্ট করে?', 'faq.a2': 'YouTube, Facebook, Instagram, X and TikTok are featured. Available formats depend on the source and access restrictions.',
     'faq.q3': 'মোবাইল থেকে কীভাবে ডাউনলোড করব?', 'faq.a3': 'অ্যাপ থেকে লিংক কপি করুন (Share → Copy link), ব্রাউজারে MediaGrab খুলে পেস্ট করুন। টিপস: MediaGrab অ্যাপ হিসেবে ইনস্টল করলে সরাসরি শেয়ার করেই ডাউনলোড করতে পারবেন।',
     'faq.q4': 'Instagram / Facebook ভিডিও কেন ডাউনলোড হচ্ছে না?', 'faq.a4': 'প্রাইভেট পোস্ট, স্টোরি ও কিছু কনটেন্টের জন্য লগইন করা অ্যাকাউন্ট লাগে। MediaGrab ডিফল্টভাবে শুধু পাবলিক কনটেন্ট ডাউনলোড করে; সাইট অ্যাডমিন কুকিজ ফাইল যোগ করে আরও কনটেন্ট আনলক করতে পারেন।',
     'faq.q5': 'পুরো YouTube প্লেলিস্ট কি ডাউনলোড করা যায়?', 'faq.a5': 'হ্যাঁ। প্লেলিস্টের লিংক পেস্ট করুন (অথবা <code>list=</code> যুক্ত ভিডিও লিংক দিয়ে “পুরো প্লেলিস্ট লোড করুন” চাপুন), ফরম্যাট বাছাই করে “নির্বাচিতগুলো ডাউনলোড” চাপুন।',
