@@ -1,3 +1,19 @@
+# v6.6.0 — Final Major Workspace Release
+
+- **Unified Download Studio:** consolidate single, playlist/gallery and batch entry points with explicit source-information and pre-queue review; retain existing support and report source-dependent availability honestly.
+- **Batch Review & Queue Orchestration:** preserve explicit link review, ordering, pause/resume, scheduler, concurrency and bounded retry controls; uncertain submissions remain gated from automatic replay.
+- **Format & Quality Advisor:** recommend from available source metadata without invented size/quality claims.
+- **Library & Recovery:** unify history/collections and recovery entry points; preserve local JSON export/import, duplicate review and retention tools.
+- **Profiles & Rules:** retain local automation and saved profiles with user-visible controls and current-submission-only application.
+- **Privacy & Data Control:** local-only retention/reset, explicit import/export warnings, allowlisted diagnostics; no cloud sync or backup added.
+- **Accessibility & Localization:** maintain keyboard support, high contrast, larger text, reduced-motion compatibility, and Bengali/English UI.
+- **Reliability:** preserve recovery flow, careful uncertain-submission handling and service-worker release diagnostics without claiming deployment verification.
+- **Homepage UI refresh:** new centered link workspace, elevated gradient dock, responsive section spacing and clearer hero-to-action hierarchy.
+- **Advanced menu bar:** accessible native menu exposes Download Studio, Queue/Recovery, Library, Collections/Rules, Tools, Settings/Privacy and Help.
+- **Poppins typography:** self-hosted Poppins for Latin text and Hind Siliguri fallback for Bengali; no third-party font request. Font license included.
+- **Release readiness:** regression contracts, focused module tests, cache/asset checks, and release documentation; no physical-device/live-provider/production verification claim.
+- Version/cache contracts bumped to 6.6.0.
+
 # v6.5.0 — Download Studio & Local Workspace
 
 - **Download Studio / Batch Composer:** paste up to 500 links, preview valid, duplicate and invalid entries, then explicitly add valid unique links to the pending queue.
