@@ -10,6 +10,7 @@ import shutil
 import sys
 
 MANIFEST = {
+ "active-transfer.css": "static/css/active-transfer.css",
  "download-progress.js": "static/js/download-progress.js",
  "download-progress.css": "static/css/download-progress.css",
  "connectors.html": "templates/pages/connectors.html",

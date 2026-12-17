@@ -1446,10 +1446,12 @@ function renderActiveJobCard() {
   const count = [...state.jobs.values()].filter(x=>ACTIVE.has(x.status)||x.status==='paused').length;
   const c = itemContent(j);
   const ro = progressReadout({ ...j, pct: c.pct, progress: c.pct }, fmtBytes, fmtDur);
-  const pctLabel = c.indet ? '0%' : `${localDigits(ro.shown)}%`;
+  const featuredProgress = downloadProgress(j);
+  c.indet = !featuredProgress.determinate; c.pct = featuredProgress.percent;
+  const pctLabel = c.indet ? '…' : `${localDigits(featuredProgress.percent)}%`;
   const kindIcon = j.kind === 'audio' ? 'music' : j.kind === 'gallery' ? 'images' : 'film';
   const subParts = [
-    ro.left || null,
+    j.status !== 'finished' ? ro.left || null : null,
     j.status === 'downloading' && ro.speed ? fmtSpeed(ro.speed) : null,
     j.status === 'downloading' && ro.eta != null ? t('q.eta', { t: fmtDur(ro.eta) }) : null,
     j.status === 'finished' && j.filesize ? fmtBytes(j.filesize) : null,
@@ -1495,7 +1497,7 @@ function renderActiveJobCard() {
           <span class="q-stage ${j.status === 'finished' ? 'ok' : j.status === 'error' ? 'err' : ''}"><span class="st-dot"></span>${esc(stageText(j))}</span>
         </div>
         <div class="aj-bar-row">
-          <div class="progress liquid ${c.indet ? 'indeterminate' : ''} ${j.status === 'finished' ? 'done' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(c.pct)}">
+          <div class="progress liquid ${c.indet ? 'indeterminate' : ''} ${j.status === 'finished' ? 'done' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100" ${c.indet ? '' : `aria-valuenow="${Math.round(c.pct)}"`} aria-label="${esc(stageText(j))}">
             <div class="bar" style="--p:${c.pct};width:${c.pct}%"><span class="bar-meniscus"></span></div>
           </div>
           <strong class="aj-pct">${esc(pctLabel)}</strong>
