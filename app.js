@@ -1,3 +1,4 @@
+import { readJobBatches } from './queue-recovery.js';
 import { linkHint, canonicalLink, preferredFormat, matchesHistory, exportHistory } from './polish.js';
 import { downloadProgress, renderDownloadProgress } from './download-progress.js';
 import { recoveryHint } from './reliability.js';
@@ -1069,6 +1070,14 @@ const pendingSubmits = new Map(); // dedupe key -> Promise<Job>
 const submitKey = (b) => JSON.stringify([canonicalLink(b.url), b.playlist_index ?? null, b.kind || '', b.quality || '', b.label || '', b.items || null, b.options || null]);
 
 async function submitJob(body, { silent = false } = {}) {
+  if (recoveryPending) {
+    await restoreJobs();
+    if (recoveryPending) {
+      const error = new Error(ui.lang === 'bn' ? 'আগের কিউ যাচাই করা যাচ্ছে না। সংযোগ ফিরলে আবার চেষ্টা করুন।' : 'Previous queue could not be verified. Reconnect before submitting again.');
+      if (!silent) toast(error.message, 'err');
+      throw error;
+    }
+  }
   const key = submitKey(body);
   const existing = [...state.jobs.values()].find(j => ACTIVE.has(j.status) && state.jobMeta[j.id]?.req && submitKey(state.jobMeta[j.id].req) === key);
   if (existing) { if (!silent) toast(ui.lang === 'bn' ? 'এই লিংক ও ফরম্যাট ইতিমধ্যে কিউতে আছে।' : 'This link and format are already in the queue.', 'info'); return existing; }
@@ -1132,10 +1141,10 @@ function enqueue(body) {
 let pumping = false;
 let pumpBlockedUntil = 0;
 async function pumpPending() {
-  if (pumping || Date.now() < pumpBlockedUntil) return;
+  if (pumping || recoveryPending || navigator.onLine === false || Date.now() < pumpBlockedUntil) return;
   pumping = true;
   try {
-    while (state.pending.length) {
+    while (state.pending.length && navigator.onLine !== false) {
       const active = [...state.jobs.values()].filter((j) => ACTIVE.has(j.status)).length;
       if (active >= maxParallel()) break;
       const item = state.pending.shift();
@@ -1179,13 +1188,18 @@ async function poll() {
   state.pollTimer = null;
   pollRunning = true;
   try {
+  if (navigator.onLine === false) {
+    if ([...state.jobs.values()].some(j => ACTIVE.has(j.status)) || state.pending.length) state.pollTimer = setTimeout(poll, 15000);
+    return;
+  }
   const ids = [...state.jobs.values()].filter((j) => ACTIVE.has(j.status)).map((j) => j.id);
+  const beforePoll = new Map(state.jobs);
   let failed = false;
   if (ids.length) {
     try {
-      const res = await api('/api/jobs?ids=' + ids.join(','));
-      res.jobs.forEach(onJobUpdate);
-      res.missing.forEach((id) => { const j = state.jobs.get(id); if (j) onJobUpdate({ ...j, status: 'error', stage: 'error', error: t('err.expired'), error_code: 'expired', retryable: true }); });
+      const res = await readJobBatches(ids, api);
+      res.jobs.forEach(j => { if (state.jobs.get(j.id) === beforePoll.get(j.id)) onJobUpdate(j); });
+      res.missing.forEach((id) => { const j = state.jobs.get(id); if (j && j === beforePoll.get(id)) onJobUpdate({ ...j, status: 'error', stage: 'error', error: t('err.expired'), error_code: 'expired', retryable: true }); });
     } catch { failed = true; /* network hiccup: retry next tick */ }
   }
   if (failed) {
@@ -1294,9 +1308,8 @@ function resubmit(id) {
   const j = state.jobs.get(id);
   const body = meta?.req || (j && { url: j.url, kind: j.kind, quality: j.quality, label: j.label, title: j.title, thumbnail: j.thumbnail });
   if (!body) return null;
-  state.jobs.delete(id);
-  delete state.jobMeta[id];
   return submitJob(body).then((nj) => {
+    state.jobs.delete(id); delete state.jobMeta[id]; persistJobs();
     for (const [k, v] of Object.entries(state.rowJobs)) if (v === id) state.rowJobs[k] = nj.id;
     for (const [k, v] of Object.entries(state.plMap)) if (v === id || state.pendingMap[v] === id) state.plMap[k] = nj.id;
     updateRowButtons();
@@ -1881,24 +1894,32 @@ async function refreshHealth() {
 }
 
 /* ------------------------------------------------------------------ restore jobs after reload */
+let recoveryPending = Object.keys(state.jobMeta).length > 0;
+let recoveryRunning = false, recoveryTimer = null, recoveryFailures = 0;
 async function restoreJobs() {
+  if (recoveryRunning) return;
+  clearTimeout(recoveryTimer); recoveryTimer = null;
+  recoveryRunning = true;
   const ids = Object.keys(state.jobMeta).filter((id) => /^[a-f0-9]{16}$/.test(id));
   renderQueue(); updateBadge();
-  if (!ids.length) return;
+  if (!ids.length) { recoveryPending = false; recoveryRunning = false; return; }
+  recoveryPending = true;
   try {
-    const responses = [];
-    for (let i = 0; i < ids.length; i += 100) responses.push(await api('/api/jobs?ids=' + ids.slice(i, i + 100).join(',')));
-    const res = { jobs: responses.flatMap((r) => r.jobs), missing: responses.flatMap((r) => r.missing) };
-    res.jobs.forEach((j) => state.jobs.set(j.id, j));
+    if (navigator.onLine === false) throw new Error('offline');
+    const res = await readJobBatches(ids, api);
+    // Preserve locally newer action responses if an action finishes during restoration.
+    res.jobs.forEach((j) => { if (!state.jobs.has(j.id)) state.jobs.set(j.id, j); });
     res.missing.forEach((id) => {
       const req = state.jobMeta[id]?.req;
-      if (req) state.jobs.set(id, { ...req, id, status: 'error', stage: 'error', error: 'Server job expired. Retry to submit again.', retryable: true });
+      if (req && !state.jobs.has(id)) state.jobs.set(id, { ...req, id, status: 'error', stage: 'error', error: 'Server job expired. Retry to submit again.', retryable: true });
     });
+    recoveryPending = false; recoveryFailures = 0;
     persistJobs();
-    renderQueue();
-    updateBadge();
-    ensurePolling();
-  } catch { /* ignore */ }
+    renderQueue(); updateBadge(); ensurePolling();
+  } catch {
+    recoveryFailures++;
+    recoveryTimer = setTimeout(() => restoreJobs().then(() => pumpPending()), Math.min(5000 * 2 ** Math.min(recoveryFailures - 1, 3), 30000));
+  } finally { recoveryRunning = false; }
 }
 
 /* ------------------------------------------------------------------ events */
@@ -2058,6 +2079,15 @@ function bindEvents() {
       if (state.pollTimer) { clearTimeout(state.pollTimer); state.pollTimer = null; poll(); }
       checkClipboard();
     }
+  });
+  window.addEventListener('online', async () => {
+    if (recoveryPending) await restoreJobs();
+    if (state.pollTimer) { clearTimeout(state.pollTimer); state.pollTimer = null; }
+    ensurePolling(); pumpPending();
+  });
+  window.addEventListener('mg:privacy', (event) => {
+    if (event.detail?.history === false) { state.history = []; state.recent = []; renderHistory(); }
+    if (event.detail?.preferences === false) { state.settings = { ...DEFAULT_SETTINGS }; renderChips(); if (!$('#settingsPanel').classList.contains('hidden')) renderSettings(); }
   });
   window.addEventListener('focus', checkClipboard);
 }

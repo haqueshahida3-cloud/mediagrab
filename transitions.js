@@ -261,7 +261,7 @@ buildStudio(nav,true);buildStudio(mobile,false);
       toggle.onchange=()=>{prefs.detached=toggle.checked;applyNav();sync();};row.append(toggle);studio.append(row);
     }
   }
-  const lowPower=()=>root.classList.toggle('prism-constrained',navigator.connection?.saveData===true||(navigator.deviceMemory>0&&navigator.deviceMemory<=2));
+  const lowPower=()=>root.classList.toggle('prism-constrained',navigator.connection?.saveData===true||['slow-2g','2g'].includes(navigator.connection?.effectiveType)||(navigator.deviceMemory>0&&navigator.deviceMemory<=2));
   navigator.connection?.addEventListener?.('change',lowPower);lowPower();
 })();
 
