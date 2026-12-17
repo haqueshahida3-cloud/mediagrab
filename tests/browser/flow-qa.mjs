@@ -1,9 +1,11 @@
+import {prepareChromiumLibraries} from './prepare-chromium.mjs';
 // Optional real-browser regression against an isolated local app. Requires .dev/browser deps.
 // This is viewport simulation, not a physical keyboard/touch test. No provider downloads.
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
 const require=createRequire(new URL('../../.dev/browser/package.json',import.meta.url));
 const {chromium}=require('playwright');const binary=require('@sparticuz/chromium').default;
+prepareChromiumLibraries();
 const browser=await chromium.launch({args:binary.args,executablePath:await binary.executablePath(),headless:true});
 const base=process.env.TEST_BASE_URL||'http://127.0.0.1:8093';
 try {

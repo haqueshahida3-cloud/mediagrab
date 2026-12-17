@@ -128,3 +128,4 @@ jobs:
           node tests/appearance/adaptive.mjs
           node tests/appearance/polish.mjs
           node tests/appearance/flow-qa.mjs
+          node tests/appearance/collections.mjs

@@ -10,6 +10,7 @@ import shutil
 import sys
 
 MANIFEST = {
+ "collection-controls.js": "static/js/collection-controls.js",
  "queue-recovery.js": "static/js/queue-recovery.js",
  "polish.js": "static/js/polish.js",
  "adaptive-layout.css": "static/css/adaptive-layout.css",

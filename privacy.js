@@ -30,7 +30,7 @@ button.addEventListener('click', () => {
     const recovery = document.getElementById('privacyRecovery').checked;
     store.set('privacy', { history, recovery, updated: new Date().toISOString() });
     if (!history) ['history', 'recent', 'clipLast', 'feedback.email'].forEach((k) => store.raw(k, null));
-    if (!recovery) ['jobs', 'pending'].forEach((k) => store.raw(k, null));
+    if (!recovery) ['jobs', 'pending', 'queuePaused'].forEach((k) => store.raw(k, null));
     window.dispatchEvent(new CustomEvent('mg:privacy', { detail: { history, recovery } }));
     closeModal();
   };
@@ -45,10 +45,10 @@ button.addEventListener('click', () => {
         document.getElementById('privacyHistory').checked = false;
       } else if (category === 'Recovery') {
         pref.recovery = false; detail.recovery = false;
-        ['jobs','pending'].forEach(k=>store.raw(k,null));
+        ['jobs','pending','queuePaused'].forEach(k=>store.raw(k,null));
         document.getElementById('privacyRecovery').checked = false;
       } else {
-        ['settings','qualityPreference'].forEach(k=>store.raw(k,null)); detail.preferences = false;
+        ['settings','qualityPreference','collectionPreset'].forEach(k=>store.raw(k,null)); detail.preferences = false;
       }
       store.set('privacy', pref);
       window.dispatchEvent(new CustomEvent('mg:privacy', { detail }));

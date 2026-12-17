@@ -1,3 +1,4 @@
+import { movePending, installPlaylistControls, installGalleryFilter, installPresetControls, safeDiagnostics } from './collection-controls.js';
 import { readJobBatches } from './queue-recovery.js';
 import { linkHint, canonicalLink, preferredFormat, matchesHistory, exportHistory } from './polish.js';
 import { downloadProgress, renderDownloadProgress } from './download-progress.js';
@@ -29,6 +30,7 @@ const state = {
   jobs: new Map(),
   jobMeta: store.get('jobs', {}),
   pending: store.get('pending', []),
+  queuePaused: store.get('queuePaused', false) === true,
   pendingMap: {},
   rowJobs: {},
   plMap: {},
@@ -893,6 +895,7 @@ function renderGallery(d, keep = false) {
     </div>
     ${visual.length > 1 ? `<p class="muted" style="font-size:.8rem;margin:14px 2px 0">${icon('archive')} ${esc(t('g.zipNote'))}</p>` : ''}
   </article>`;
+  installGalleryFilter(d, ui.lang === 'bn');
   bindGallery(d);
   updateGallerySel();
   updateRowButtons();
@@ -932,11 +935,11 @@ function bindGallery(d) {
     const items = [...state.gsel].sort((a, b) => a - b);
     if (!items.length) return toast(t('g.noneSel'), 'err');
     const visual = d.items.filter((i) => i.type !== 'audio');
-    const key = items.length === visual.length ? 'gallery:all' : `gallery:${items.length === 1 ? 'i' + items[0] : 'sel' + items.join('-')}`;
+    const key = `gallery:${items.length === 1 ? 'i' + items[0] : 'sel' + items.join('-')}`;
     const existing = state.jobs.get(state.rowJobs[key]);
     if (existing && existing.status === 'finished') return saveFile(existing);
     try {
-      const job = await submitJob({ url: state.infoUrl, kind: 'gallery', items: items.length === visual.length ? [] : items, title: d.title, thumbnail: d.thumbnail });
+      const job = await submitJob({ url: state.infoUrl, kind: 'gallery', items, title: d.title, thumbnail: d.thumbnail });
       if (token === state.fetchToken) state.rowJobs[key] = job.id;
       updateRowButtons();
     } catch { /* toast shown */ }
@@ -1010,21 +1013,24 @@ function renderPlaylist(d, keep = false) {
     </div>
     <div class="pl-list">${d.entries.map((e) => `
       <div class="pl-item">
-        <input type="checkbox" class="pl-check" data-idx="${e.index}" ${e.nested ? 'disabled' : 'checked'} aria-label="${esc(e.title)}">
+        <input type="checkbox" class="pl-check" data-idx="${e.index}" ${e.nested || e.unavailable ? 'disabled' : 'checked'} aria-label="${esc(e.title)}">
         <span class="idx">${localDigits(e.index)}</span>
         <div class="pt">${e.thumbnail ? `<img loading="lazy" decoding="async" src="${esc(safeMediaUrl(e.thumbnail))}" alt="" data-fallback>` : ''}${e.duration ? `<span>${fmtDur(e.duration)}</span>` : ''}</div>
-        <div class="pi"><b title="${esc(e.title)}">${esc(e.title)}</b><small>${esc(e.uploader || '')}</small></div>
+        <div class="pi"><b title="${esc(e.title)}">${esc(e.title)}</b><small>${esc(e.uploader || '')}${e.unavailable ? ' · ' + esc(ui.lang === 'bn' ? 'সোর্স অনুযায়ী অনুপলব্ধ' : 'Unavailable according to source') : e.nested ? ' · ' + esc(ui.lang === 'bn' ? 'নেস্টেড প্লেলিস্ট' : 'Nested playlist') : ''}</small></div>
         <div class="pa"><span class="pl-state hidden" data-plstate="${e.index}"></span>${e.url ? `<button class="chip-btn" type="button" data-plopen="${esc(e.url)}">${icon('eye')}${esc(t('pl.open'))}</button>` : ''}</div>
       </div>`).join('')}</div>
   </article>`;
-  if (prevChecked) $$('.pl-check').forEach((c) => { c.checked = prevChecked.has(+c.dataset.idx); });
+  if (prevChecked) $$('.pl-check').forEach((c) => { c.checked = !c.disabled && prevChecked.has(+c.dataset.idx); });
   const refresh = () => {
     const n = $$('.pl-check:checked').length;
     $('#plGoLabel').textContent = t('pl.download', { n: fmtNum(n) });
     $('#plGo').disabled = n === 0;
     const all = $$('.pl-check:not(:disabled)');
     $('#plAll').checked = all.length > 0 && all.every((c) => c.checked);
+    $('#plAll').indeterminate = all.some(c => c.checked) && !$('#plAll').checked;
   };
+  installPlaylistControls(d, refresh, ui.lang === 'bn');
+  installPresetControls($('#plPreset'), store, ui.lang === 'bn');
   $('#plAll').addEventListener('change', (e) => { $$('.pl-check:not(:disabled)').forEach((c) => { c.checked = e.target.checked; }); refresh(); });
   $$('.pl-check').forEach((c) => c.addEventListener('change', refresh));
   $$('[data-plopen]').forEach((b) => b.addEventListener('click', () => fetchInfo(b.dataset.plopen)));
@@ -1121,6 +1127,7 @@ function persistJobs() {
   state.jobMeta = keep;
   store.set('jobs', keep);
   store.set('pending', state.pending);
+  store.set('queuePaused', state.queuePaused);
 }
 
 let cidSeq = 0;
@@ -1141,10 +1148,10 @@ function enqueue(body) {
 let pumping = false;
 let pumpBlockedUntil = 0;
 async function pumpPending() {
-  if (pumping || recoveryPending || navigator.onLine === false || Date.now() < pumpBlockedUntil) return;
+  if (pumping || state.queuePaused || recoveryPending || navigator.onLine === false || Date.now() < pumpBlockedUntil) return;
   pumping = true;
   try {
-    while (state.pending.length && navigator.onLine !== false) {
+    while (state.pending.length && !state.queuePaused && navigator.onLine !== false) {
       const active = [...state.jobs.values()].filter((j) => ACTIVE.has(j.status)).length;
       if (active >= maxParallel()) break;
       const item = state.pending.shift();
@@ -1206,7 +1213,7 @@ async function poll() {
     if (++pollFailures === 3) toast('Download status connection interrupted. Retrying automatically.', 'err');
   } else { pollFailures = 0; }
   pumpPending();
-  const still = [...state.jobs.values()].some((j) => ACTIVE.has(j.status)) || state.pending.length;
+  const still = [...state.jobs.values()].some((j) => ACTIVE.has(j.status)) || (!state.queuePaused && state.pending.length);
   // a failed tick backs off instead of hammering a struggling server
   const base = pollDelay();
   const delay = failed ? Math.min(base * 4, 15000) : base;
@@ -1584,6 +1591,7 @@ function renderQueue() {
     <div class="drawer-tools">
       <span>${esc(t('q.summary', { a: localDigits(jobs.filter((j) => ACTIVE.has(j.status)).length + state.pending.length), d: localDigits(finished.length) }))}</span>
       <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+        <button class="chip-btn" type="button" id="togglePendingQueue" aria-pressed="${state.queuePaused}">${esc(ui.lang === 'bn' ? (state.queuePaused ? 'পেন্ডিং কিউ চালু' : 'পেন্ডিং কিউ থামান') : (state.queuePaused ? 'Resume pending queue' : 'Pause pending queue'))}</button>
         ${pausable.length > 1 ? `<button class="chip-btn" id="pauseAll">${icon('pause')}${esc(t('q.ctrlAll'))}</button>` : ''}
         ${paused.length > 1 ? `<button class="chip-btn" id="resumeAll">${icon('play')}${esc(t('q.resumeAll'))}</button>` : ''}
         ${failed.length > 1 ? `<button class="chip-btn" id="retryAll">${icon('refresh')}${esc(t('q.retryAll'))}</button>` : ''}
@@ -1591,16 +1599,19 @@ function renderQueue() {
         <button class="chip-btn" id="clearDone">${icon('trash')}${esc(t('q.clear'))}</button>
       </span>
     </div>
+    <p class="muted">${esc(ui.lang === 'bn' ? 'পেন্ডিং কিউ থামালে নতুন submission বন্ধ থাকে; চলমান server job বা ইতিমধ্যে পাঠানো request থামে না।' : 'Pending pause stops new submissions, not running server jobs or requests already sent.')}</p>
     <p class="muted" style="font-size:.76rem;margin:0 2px 10px">${esc(t('q.parallelInfo', { n: localDigits(maxParallel()) }))}</p>
     <div class="q-list">
-      ${state.pending.map((p) => `<div class="q-item st-queued" data-pid="${p.cid}">
+      ${state.pending.map((p, index) => `<div class="q-item st-queued" data-pid="${p.cid}">
         <div class="q-thumb">${p.thumbnail ? `<img src="${esc(safeMediaUrl(p.thumbnail))}" alt="" data-fallback>` : icon('clock')}</div>
         <div class="q-body"><div class="q-title">${esc(p.title)}</div>
           <div class="q-meta"><span class="q-tag">${esc(p.body.label || p.body.quality)}</span><span class="q-stage"><span class="st-dot"></span>${esc(t('stage.waiting'))}</span></div>
-          <div class="q-actions"><button class="chip-btn danger" data-pa="${p.cid}">${icon('x')}${esc(t('q.cancel'))}</button></div></div></div>`).join('')}
+          <div class="q-actions"><button type="button" class="chip-btn" data-pmove="${p.cid}" data-direction="-1" ${index === 0 ? 'disabled' : ''} aria-label="${esc(ui.lang === 'bn' ? 'উপরে সরান' : 'Move up')}">↑</button><button type="button" class="chip-btn" data-pmove="${p.cid}" data-direction="1" ${index === state.pending.length - 1 ? 'disabled' : ''} aria-label="${esc(ui.lang === 'bn' ? 'নিচে সরান' : 'Move down')}">↓</button><button class="chip-btn danger" data-pa="${p.cid}">${icon('x')}${esc(t('q.cancel'))}</button></div></div></div>`).join('')}
       ${jobs.map((j) => `<div class="q-item st-${j.status}${renderedIds.has(j.id) ? '' : ' enter'}" data-qid="${j.id}" data-shape="${bodySlots(j).join(',')}">${queueItemHtml(j)}</div>`).join('')}
     </div>`;
   jobs.forEach((j) => renderedIds.add(j.id));
+  $('#togglePendingQueue')?.addEventListener('click', () => { state.queuePaused = !state.queuePaused; persistJobs(); renderQueue(); if (!state.queuePaused) pumpPending(); });
+  $$('[data-pmove]',panel).forEach(b=>b.addEventListener('click',()=>{ if(movePending(state.pending,b.dataset.pmove,Number(b.dataset.direction))) { persistJobs(); renderQueue(); } }));
   $('#clearDone')?.addEventListener('click', () => {
     for (const j of [...state.jobs.values()]) if (!ACTIVE.has(j.status) && j.status !== 'paused') { state.jobs.delete(j.id); delete state.jobMeta[j.id]; }
     persistJobs(); renderQueue(); updateBadge();
@@ -1784,6 +1795,19 @@ function renderHistory() {
   }));
 }
 
+async function showReleaseDiagnostics() {
+  let worker = 'unsupported';
+  if ('serviceWorker' in navigator) {
+    try { const reg = await navigator.serviceWorker.getRegistration(); worker = !reg ? 'unregistered' : reg.waiting ? 'waiting' : reg.installing ? 'installing' : reg.active ? 'active' : 'unknown'; } catch { worker = 'unknown'; }
+  }
+  const version = document.querySelector('meta[name="mg:version"]')?.content || state.health?.version || state.config?.version;
+  const data = safeDiagnostics({version, online:navigator.onLine, connection:navigator.connection?.effectiveType, worker, controlled:navigator.serviceWorker?.controller});
+  const bn = ui.lang === 'bn';
+  openModal(bn ? 'রিলিজ ডায়াগনস্টিকস' : 'Release diagnostics', `<p>${esc(bn ? 'এখানে URL, job ID, token, history বা ব্যক্তিগত তথ্য নেই। Service worker state মানে deployment verification নয়।' : 'No media URLs, job IDs, tokens, history or personal data. Worker state does not verify deployment freshness.')}</p><pre class="diagnostics-report" id="diagnosticsReport"></pre><button type="button" class="chip-btn" id="copyDiagnostics">${esc(bn ? 'সারাংশ কপি' : 'Copy summary')}</button><p role="status" id="diagnosticsStatus"></p>`);
+  $('#diagnosticsReport').textContent = JSON.stringify(data, null, 2);
+  $('#copyDiagnostics').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(data,null,2)); $('#diagnosticsStatus').textContent = bn ? 'কপি হয়েছে' : 'Copied'; } catch { $('#diagnosticsStatus').textContent = bn ? 'কপি করা যায়নি। উপরের লেখা নির্বাচন করে কপি করুন।' : 'Clipboard unavailable. Select and copy the report above.'; } };
+}
+
 /* ------------------------------------------------------------------ settings */
 function renderSettings() {
   const s = state.settings;
@@ -1831,6 +1855,7 @@ function renderSettings() {
       <p class="settings-reset-note">${esc(t('settings.resetNote'))}</p>
       <button class="btn btn-ghost" id="resetAll" style="margin-top:6px">${icon('trash')}${esc(t('settings.clearRecords'))}</button>
 
+      <button type="button" class="chip-btn" id="openDiagnostics">${esc(ui.lang === 'bn' ? 'রিলিজ ডায়াগনস্টিকস' : 'Release diagnostics')}</button>
       <h3 class="set-section" id="settings-help">${esc(t('s.secHelp'))}</h3>
       <div class="set-row"><div class="st"><b>${esc(t('s.shortcuts'))}</b><small>${esc(t('s.shortcutsD'))}</small></div>
         <button class="chip-btn" id="setKeys">${icon('keyboard')}${esc(t('s.open'))}</button></div>
@@ -1862,10 +1887,11 @@ function renderSettings() {
   $('#setMotion').addEventListener('change', (e) => setMotion(e.target.checked));
   $('#setLang').onclick = () => { closeDrawer(); $('#langBtn')?.click(); };
   $('#setKeys').onclick = showShortcuts;
+  $('#openDiagnostics').onclick = showReleaseDiagnostics;
   $('#resetAll').onclick = () => {
     if (!window.confirm(t('settings.resetConfirm'))) return;
-    ['jobs', 'history', 'recent', 'settings', 'clipLast', 'qualityPreference'].forEach((k) => localStorage.removeItem('mg.' + k));
-    state.history = []; state.recent = []; state.jobMeta = {}; state.jobs.clear(); state.pending = [];
+    ['jobs', 'history', 'recent', 'settings', 'clipLast', 'qualityPreference', 'collectionPreset', 'queuePaused'].forEach((k) => localStorage.removeItem('mg.' + k));
+    state.history = []; state.recent = []; state.jobMeta = {}; state.jobs.clear(); state.pending = []; state.queuePaused = false;
     state.settings = { ...DEFAULT_SETTINGS };
     renderQueue(); renderHistory(); renderSettings(); updateBadge(); renderChips();
     toast(t('toast.reset'), 'ok');
@@ -1953,6 +1979,7 @@ function bindEvents() {
       document.querySelector(`.mode-tab[data-mode="${next}"]`)?.focus();
     });
   });
+  installPresetControls($('#batchPreset'), store, ui.lang === 'bn');
   $('#batchInput').addEventListener('input', renderBatchCount);
   $('#batchForm').addEventListener('submit', (e) => {
     e.preventDefault();
