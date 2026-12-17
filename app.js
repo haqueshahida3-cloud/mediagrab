@@ -1198,6 +1198,7 @@ function onJobUpdate(j) {
 }
 
 function onJobFinished(j) {
+  if(lfSound && lfAudio?.state === 'running') { try { const o=lfAudio.createOscillator(), g=lfAudio.createGain(), now=lfAudio.currentTime; o.frequency.setValueAtTime(660,now); o.frequency.setValueAtTime(880,now+.12); g.gain.setValueAtTime(.05,now); g.gain.exponentialRampToValueAtTime(.001,now+.28); o.connect(g);g.connect(lfAudio.destination);o.start(now);o.stop(now+.3); } catch {} }
   const meta = state.jobMeta[j.id] || (state.jobMeta[j.id] = { created: Date.now() });
   addRecent(j);
   if (state.settings.autoSave && !meta.saved) saveFile(j, true);
@@ -1417,6 +1418,8 @@ const renderedIds = new Set();  // only newly added items animate in (no flicker
 // Inline Live Download Progress Card right below the search box (real jobs only, never fake progress).
 const dismissedInlineIds = new Set();
 let liquidCompact = false;
+let lfAudio = null;
+let lfSound = false;
 let liquidOffset = {x:0,y:0};
 function pickFeaturedJob() {
   const jobs = [...state.jobs.values()].filter((j) => !dismissedInlineIds.has(j.id)).sort((a, b) => (b.created || 0) - (a.created || 0));
@@ -1463,6 +1466,7 @@ function renderActiveJobCard() {
     const countEl = existing.querySelector('.lf-count');
     if(countEl) countEl.textContent = String(count);
     if(bar && c.indet) bar.removeAttribute('aria-valuenow');
+    if(pctEl) pctEl.style.setProperty('--lf-p', Math.max(0,Math.min(100,Number(c.pct)||0))+'%');
     if (pctEl && pctEl.textContent !== pctLabel) pctEl.textContent = pctLabel;
     if (subEl) subEl.textContent = subParts.join(' · ') || stageText(j);
     if (stEl) stEl.innerHTML = `<span class="st-dot"></span>${esc(stageText(j))}`;
@@ -1471,7 +1475,7 @@ function renderActiveJobCard() {
 
   slot.innerHTML = `
     <div class="active-job-card st-${esc(j.status)}" data-inline-jid="${esc(j.id)}" data-status="${esc(j.status)}">
-      <div class="lf-header"><span class="lf-grip" aria-hidden="true">⠿</span><span>LiquidFlow X</span><button type="button" class="chip-btn" data-aj="queue" aria-label="Download queue"><span class="lf-count">${count}</span> · Queue</button><button type="button" class="chip-btn" data-aj="compact" aria-label="Toggle compact download panel">− / +</button><button type="button" class="icon-btn" data-aj="hide" aria-label="Hide download panel">×</button></div>
+      <div class="lf-header"><span class="lf-grip" aria-hidden="true">⠿</span><span>LiquidFlow X</span><button type="button" class="chip-btn" data-aj="sound" aria-label="Completion sound" aria-pressed="${lfSound}">${lfSound ? "♫" : "♪ Off"}</button><button type="button" class="chip-btn" data-aj="queue" aria-label="Download queue"><span class="lf-count">${count}</span> · Queue</button><button type="button" class="chip-btn" data-aj="compact" aria-label="Toggle compact download panel">− / +</button><button type="button" class="icon-btn" data-aj="hide" aria-label="Hide download panel">×</button></div>
       <div class="aj-thumb">
         ${j.thumbnail ? `<img src="${esc(safeMediaUrl(j.thumbnail))}" alt="" data-fallback>` : icon(kindIcon)}
         <span class="qk pf-${esc(j.platform)}">${brandIcon(j.platform)}</span>
@@ -1488,7 +1492,7 @@ function renderActiveJobCard() {
           <div class="progress liquid ${c.indet ? 'indeterminate' : ''} ${j.status === 'finished' ? 'done' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(c.pct)}">
             <div class="bar" style="--p:${c.pct};width:${c.pct}%"><span class="bar-meniscus"></span></div>
           </div>
-          <strong class="aj-pct">${esc(pctLabel)}</strong>
+          <strong class="aj-pct lf-ring" style="--lf-p:${Math.max(0,Math.min(100,Number(c.pct)||0))}%">${esc(pctLabel)}</strong>
         </div>
         <div class="aj-foot">
           <span class="aj-sub">${esc(subParts.join(' · ') || stageText(j))}</span>
@@ -1892,7 +1896,8 @@ function bindEvents() {
     const card = e.target.closest('[data-inline-jid]');
     const id = card?.dataset.inlineJid;
     if (aj) {
-      if (aj.dataset.aj === 'compact') { liquidCompact = !liquidCompact; renderActiveJobCard(); }
+      if (aj.dataset.aj === 'sound') { try { if(!lfAudio) lfAudio=new (window.AudioContext||window.webkitAudioContext)(); lfSound=!lfSound; if(lfSound) lfAudio.resume().catch(()=>{lfSound=false;aj.setAttribute('aria-pressed','false');aj.textContent='♪ Off';}); aj.setAttribute('aria-pressed',String(lfSound));aj.textContent=lfSound?'♫':'♪ Off'; } catch { lfSound=false; } }
+      else if (aj.dataset.aj === 'compact') { liquidCompact = !liquidCompact; renderActiveJobCard(); }
       else if (aj.dataset.aj === 'hide') { liquidCompact = true; liquidOffset = {x:0,y:0}; renderActiveJobCard(); }
       else if (aj.dataset.aj === 'queue') openDrawer('queue');
       else if (aj.dataset.aj === 'dismiss' && id) { dismissedInlineIds.add(id); renderActiveJobCard(); }
@@ -1918,7 +1923,7 @@ function bindEvents() {
   let lfDrag = null;
   lfSlot?.addEventListener('pointerdown', e => {
     const grip=e.target.closest('.lf-grip');
-    if(!grip || e.button!==0 || innerWidth<600) return;
+    if(!grip || e.button!==0) return;
     e.preventDefault(); lfDrag={id:e.pointerId,x:e.clientX,y:e.clientY,ox:liquidOffset.x,oy:liquidOffset.y};
     lfSlot.setPointerCapture(e.pointerId);
   });
