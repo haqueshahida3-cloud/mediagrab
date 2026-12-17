@@ -126,3 +126,4 @@ jobs:
           node tests/appearance/studio.mjs
           node tests/appearance/dock.mjs
           node tests/appearance/adaptive.mjs
+          node tests/appearance/polish.mjs
