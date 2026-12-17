@@ -1378,9 +1378,11 @@ function queueItemHtml(j) {
 /** The pieces of a queue card that change while it is alive. Pure: same job in -> same strings out. */
 function itemContent(j) {
   const running = j.status === 'downloading' || j.status === 'preparing' || j.status === 'processing';
-  const indet = (j.status !== 'downloading' && j.status !== 'finished' && j.status !== 'paused') || (j.status === 'downloading' && !j.progress);
-  const pct = j.status === 'finished' ? 100 : j.progress || 0;
-  const ro = progressReadout({ ...j, progress: pct }, fmtBytes, fmtDur);
+  const reported = Number(j.progress ?? j.pct) || 0;
+  const bytesPct = j.total > 0 && j.downloaded > 0 ? 100 * j.downloaded / j.total : 0;
+  const pct = j.status === 'finished' ? 100 : Math.max(0, Math.min(99, reported || bytesPct));
+  const indet = j.status !== 'finished' && pct === 0 && ACTIVE.has(j.status);
+  const ro = progressReadout({ ...j, pct, progress: pct }, fmtBytes, fmtDur);
   const left = (j.status === 'downloading' || j.status === 'paused') && (j.downloaded || pct)
     ? `${localDigits(ro.shown)}%${ro.left ? ' · ' + ro.left : ''}` : '';
   const right = j.status === 'downloading'
@@ -1435,8 +1437,8 @@ function renderActiveJobCard() {
   slot.style.setProperty('--lf-y', liquidOffset.y+'px');
   const count = [...state.jobs.values()].filter(x=>ACTIVE.has(x.status)||x.status==='paused').length;
   const c = itemContent(j);
-  const ro = progressReadout({ ...j, progress: c.pct }, fmtBytes, fmtDur);
-  const pctLabel = c.indet ? '…' : `${localDigits(ro.shown)}%`;
+  const ro = progressReadout({ ...j, pct: c.pct, progress: c.pct }, fmtBytes, fmtDur);
+  const pctLabel = c.indet ? '0%' : `${localDigits(ro.shown)}%`;
   const kindIcon = j.kind === 'audio' ? 'music' : j.kind === 'gallery' ? 'images' : 'film';
   const subParts = [
     ro.left || null,
@@ -1457,7 +1459,7 @@ function renderActiveJobCard() {
       bar.classList.toggle('indeterminate', c.indet);
       bar.classList.toggle('done', j.status === 'finished');
       bar.setAttribute('aria-valuenow', String(Math.round(c.pct)));
-      if (j.status === 'queued' || j.status === 'preparing') resetSpring(bar, 0);
+      if (c.indet) resetSpring(bar, 0);
       else springTo(bar, c.pct, { bar: fill });
     }
     const countEl = existing.querySelector('.lf-count');
@@ -1502,7 +1504,7 @@ function renderActiveJobCard() {
     </div>`;
   const bar = slot.querySelector('.progress');
   const fill = slot.querySelector('.progress .bar');
-  if (bar && fill && j.status === 'downloading') springTo(bar, c.pct, { bar: fill });
+  if (bar && fill && !c.indet) springTo(bar, c.pct, { bar: fill });
 }
 
 function renderQueue() {
