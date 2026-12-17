@@ -29,7 +29,7 @@ def _fetch(url: str, *, json_response: bool = False):
         except (OSError, ValueError):
             monitor.count("gallery.cookies.invalid")
     with httpx.Client(follow_redirects=False, timeout=12, proxy=settings.proxy or None, cookies=jar,
-                      headers={"User-Agent": "Mozilla/5.0 MediaGrab/5.2.3", "Accept": "application/json" if json_response else "text/html"}) as client:
+                      headers={"User-Agent": "Mozilla/5.0 MediaGrab/6.0.0", "Accept": "application/json" if json_response else "text/html"}) as client:
         for _ in range(4):
             if not is_public_http_url(url):
                 return None, url
