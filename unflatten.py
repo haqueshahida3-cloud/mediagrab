@@ -10,6 +10,8 @@ import shutil
 import sys
 
 MANIFEST = {
+ "download-progress.js": "static/js/download-progress.js",
+ "download-progress.css": "static/css/download-progress.css",
  "connectors.html": "templates/pages/connectors.html",
  "connectors.css": "static/css/connectors.css",
  "_drive_logo.svg": "templates/_drive_logo.svg",

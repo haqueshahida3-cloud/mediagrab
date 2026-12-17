@@ -1,3 +1,4 @@
+import { downloadProgress, renderDownloadProgress } from './download-progress.js';
 import { recoveryHint } from './reliability.js';
 // MediaGrab downloader app (home page) — vanilla JS modules, no build step.
 import {
@@ -744,15 +745,22 @@ function updateRowButtons() {
     btn.classList.remove('is-busy', 'is-done', 'is-error', 'indeterminate');
     btn.style.removeProperty('--p');
     const baseLabel = btn.dataset.text || t('btn.download');
+    const row=btn.closest('.fmt-row');
+    if(row){
+      let monitor=row.querySelector('.dl-monitor-host');
+      if(job && !monitor){monitor=document.createElement('div');monitor.className='dl-monitor-host';row.append(monitor);}
+      if(monitor) { monitor.hidden=!job; monitor.innerHTML=job?renderDownloadProgress(job,{escape:esc,digits:localDigits,stage:stageText,bytes:fmtBytes,speed:fmtSpeed,duration:fmtDur,bn:ui.lang==='bn'}):''; }
+    }
     if (!job) { btn.innerHTML = `${icon(btn.dataset.icon || 'download')}<span>${esc(baseLabel)}</span>`; return; }
     if (job.status === 'finished') { btn.classList.add('is-done'); btn.innerHTML = `${icon('save')}<span>${esc(t('btn.saveFile'))}</span>`; return; }
     if (job.status === 'error' || job.status === 'cancelled') { btn.classList.add('is-error'); btn.innerHTML = `${icon('refresh')}<span>${esc(t('btn.retry'))}</span>`; return; }
     if (job.status === 'paused') { btn.innerHTML = `${icon('pause')}<span>${esc(t('stage.short.paused'))}</span>`; return; }
     btn.classList.add('is-busy');
-    const indet = job.status !== 'downloading' || !job.progress;
+    const progress = downloadProgress(job);
+    const indet = !progress.determinate;
     btn.classList.toggle('indeterminate', indet);
-    btn.style.setProperty('--p', `${job.progress}%`);
-    const label = job.status === 'downloading' && job.progress ? localDigits(`${Math.floor(job.progress)}%`) : t('stage.short.' + job.status);
+    btn.style.setProperty('--p', `${progress.percent}%`);
+    const label = progress.determinate ? localDigits(`${progress.percent}%`) : t('stage.short.' + job.status);
     btn.innerHTML = `<span class="spinner"></span><span>${esc(label)}</span>`;
   });
 }
