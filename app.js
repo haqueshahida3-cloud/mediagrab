@@ -1,6 +1,10 @@
 import { movePending, installPresetControls, safeDiagnostics } from './collection-controls.js';
 import { appliedProfileOptions, collectionQuery, downloadPlan, galleryManifest, installGalleryFilter, installPlaylistControls, installProfiles, isUncertainSubmissionError } from './advanced-workspace.js';
 import { readJobBatches } from './queue-recovery.js';
+import { buildCatalog, evaluateCollection, searchCatalog, loadCollections, saveCollections, createCollection, tagCollection, loadRules, saveRules, createRule, applyAutomation, applyAutomationToBody, catalogKey, normalizeEntry } from './smart-collections.js';
+import { defaultScheduler, loadScheduler, saveScheduler, canRetry, concurrencyCap, inOffPeakWindow } from './batch-scheduler.js';
+import { mountVirtualList, computeWindow } from './virtual-list.js';
+import { findDuplicateGroups, chooseKeepIndex, duplicatesToRemove, canonicalMediaKey } from './dedupe.js';
 import { linkHint, canonicalLink, preferredFormat, matchesHistory, exportHistory } from './polish.js';
 import { downloadProgress, renderDownloadProgress } from './download-progress.js';
 import { recoveryHint } from './reliability.js';
@@ -39,6 +43,9 @@ const state = {
   gsel: new Set(),
   history: store.get('history', []),
   recent: store.get('recent', []),
+  collections: loadCollections(store),
+  rules: loadRules(store),
+  scheduler: loadScheduler(store),
   settings: Object.assign({}, DEFAULT_SETTINGS, store.get('settings', {})),
   config: null,
   health: null,
@@ -1256,6 +1263,13 @@ function reviewDownloadPlan({ title, requests, existing = [], unavailableSkipped
 }
 
 async function submitJob(body, { silent = false } = {}) {
+  // Automation rules (Feature 5): a matched rule applies a saved profile and optionally routes the
+  // source into a collection. This only shapes the request; the server still resolves real availability.
+  let auto = null;
+  if (state.rules.length) {
+    auto = applyAutomation(state.rules, normalizeEntry(body, 'auto'));
+    if (auto) body = applyAutomationToBody(body, auto);
+  }
   if (recoveryPending) {
     await restoreJobs();
     if (recoveryPending) {
@@ -1286,6 +1300,9 @@ async function submitJob(body, { silent = false } = {}) {
     try {
       const job = await api('/api/download', { method: 'POST', body });
       registerJob(job, body);
+      if (auto && auto.collectionId) {
+        if (tagCollection(state.collections, auto.collectionId, body.url)) saveCollections(store, state.collections);
+      }
       return job;
     } catch (error) {
       if (isUncertainSubmissionError(error)) {
@@ -1352,7 +1369,13 @@ async function pumpPending() {
   try {
     while (state.pending.length && !state.queuePaused && navigator.onLine !== false) {
       const active = [...state.jobs.values()].filter((j) => ACTIVE.has(j.status)).length;
-      if (active >= maxParallel()) break;
+      const cap = concurrencyCap(state.scheduler, maxParallel());
+      if (active >= cap) break;
+      // Scheduler (Feature 2): when enabled and off-peak-only, hold submissions outside the quiet window.
+      if (state.scheduler.enabled && state.scheduler.offPeakOnly && !inOffPeakWindow(state.scheduler, new Date().getHours())) {
+        if (state.pending.length) toast(ui.lang === 'bn' ? 'অফ-পিক আপতনে স্থগিত; নির্ধারিত উইন্ডোতে আবার চেষ্টা করবে।' : 'Held for the off-peak window; will resume in the scheduled quiet hours.', 'info');
+        break;
+      }
       const item = state.pending.shift();
       try {
         const job = await submitJob(item.body, { silent: true });
@@ -1360,6 +1383,12 @@ async function pumpPending() {
         persistJobs();
       } catch (e) {
         if (e.status === 429) { state.pending.unshift(item); pumpBlockedUntil = Date.now() + Math.max(10000, e.retryAfter || 0); ensurePolling(); break; }
+        if (e.uncertainSubmission) { /* captured in Recovery Center; never auto-retried */ }
+        else {
+          item.attempts = (item.attempts || 0) + 1;
+          if (canRetry(state.scheduler, item.attempts)) { state.pending.unshift(item); break; }
+          if (item.attempts > 1) toast(`${truncate(item.title, 40)}: ${ui.lang === 'bn' ? 'সর্বোচ্চ retry পৌঁছেছে; কিউ থেকে সরানো হয়েছে।' : 'max retries reached; removed from queue.'}`, 'err');
+        }
         toast(e.uncertainSubmission
           ? `${truncate(item.title, 40)}: ${ui.lang === 'bn' ? 'উত্তর অনিশ্চিত; আবার পাঠানো হয়নি। Recovery Center থেকে সোর্স যাচাই করুন।' : 'submission outcome unknown; not retried. Re-resolve the source in Recovery Center.'}`
           : `${truncate(item.title, 40)}: ${e.message}`, 'err');
@@ -1587,6 +1616,7 @@ function switchDrawerTab(tab) {
   $$('[data-dpanel]').forEach((p) => p.classList.toggle('hidden', p.dataset.dpanel !== tab));
   if (tab === 'settings') { renderSettings(); refreshHealth(); }
   if (tab === 'history') renderHistory();
+  if (tab === 'collections') renderCollections();
 }
 
 function stageText(j) {
@@ -2130,6 +2160,222 @@ function renderHistory() {
   }));
 }
 
+/* ------------------------------------------------------------------ collections, automation, search, dedupe */
+let collectionsVList = null;
+
+function queueCatalogItem(item, silent = false) {
+  if (!item || !item.url) return;
+  const body = { url: item.url, kind: item.kind || 'video', title: item.title || item.url };
+  if (item.quality && item.kind !== 'gallery') body.quality = item.quality;
+  enqueue(body);
+  if (!silent) toast(ui.lang === 'bn' ? 'কিউতে যোগ করা হয়নি' : 'Added to queue', 'ok');
+}
+
+function catalogItemRow(item, index) {
+  const row = document.createElement('div');
+  row.className = 'col-item';
+  row.dataset.url = item.url || '';
+  row.innerHTML = `<div class="ht pf-${esc(item.platform || '')}">${brandIcon(item.platform)}</div>
+    <div class="col-item-body"><b>${esc(truncate(item.title || item.url, 90))}</b><small>${esc(pname(item.platform) || item.platform || '')}${item.kind ? ' · ' + esc(item.kind) : ''}${item.ts ? ' · ' + esc(timeAgo(item.ts)) : ''}</small></div>
+    <button type="button" class="chip-btn col-queue" data-url="${esc(item.url || '')}" aria-label="${ui.lang === 'bn' ? 'কিউতে যোগ করুন' : 'Add to queue'}">${icon('download')}</button>`;
+  return row;
+}
+
+function openCollectionModal(collection) {
+  const catalog = buildCatalog({ history: state.history, recent: state.recent, pending: state.pending, uncertain: state.uncertain, info: state.info });
+  const items = evaluateCollection(collection, catalog);
+  const bn = ui.lang === 'bn';
+  openModal(esc(collection.name), `<p>${bn ? 'এই কালেকশনে মেলা ' : 'Matched '}${localDigits(items.length)}${bn ? ' টি আইটেম (ডাইনামিক)।' : ' items (live).'}</p>
+    <div class="vlist" id="colVList" style="height:46vh;overflow:auto"></div>
+    <div class="download-plan-actions"><button type="button" class="chip-btn" id="colClose">${bn ? 'বন্ধ' : 'Close'}</button><button type="button" class="btn btn-primary" id="colQueueAll">${bn ? `সব কিউতে যোগ (${localDigits(items.length)})` : `Queue all (${localDigits(items.length)})`}</button></div>`, { wide: true });
+  const mount = mountVirtualList($('#colVList'), { items, rowHeight: 56, overscan: 8, renderRow: catalogItemRow });
+  $('#colClose').onclick = closeModal;
+  $('#colQueueAll').onclick = () => { items.forEach((it) => queueCatalogItem(it, true)); toast(bn ? `${localDigits(items.length)} টি কিউতে যোগ করা হয়েছে` : `Queued ${localDigits(items.length)} items`, 'ok'); closeModal(); };
+}
+
+function renderCollections() {
+  const panel = $('#collectionsPanel');
+  if (!panel) return;
+  const bn = ui.lang === 'bn';
+  const _ = (en, b) => (bn ? b : en);
+  const catalog = buildCatalog({ history: state.history, recent: state.recent, pending: state.pending, uncertain: state.uncertain, info: state.info });
+  const platforms = [...new Set(catalog.map((c) => c.platform).filter(Boolean))];
+  const platformOpts = ['', ...platforms].map((p) => `<option value="${esc(p)}">${esc(p ? pname(p) : (bn ? 'সব' : 'All'))}</option>`).join('');
+  const kindOpts = ['', 'video', 'audio', 'photo', 'playlist'].map((k) => `<option value="${k}">${esc(k ? (bn ? ({ video: 'ভিডিও', audio: 'অডিও', photo: 'ছবি', playlist: 'প্লেলিস্ট' }[k] || k) : k) : (bn ? 'সব' : 'All'))}</option>`).join('');
+  const ratioOpts = ['', 'original', '16:9', '9:16', '1:1', '4:5'].map((r) => `<option value="${r}">${esc(r || (bn ? 'আসল' : 'Original'))}</option>`).join('');
+  const fmtOpts = ['', 'video:best', 'video:4320', 'video:2160', 'video:1080', 'video:720', 'video:480', 'video:360', 'audio:mp3-320', 'audio:mp3-128', 'audio:m4a'].map((f) => `<option value="${f}">${esc(f || (bn ? 'ফরম্যাট নেই' : 'No format'))}</option>`).join('');
+  const colOpts = ['', ...state.collections.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')];
+
+  const collectionRows = state.collections.length ? state.collections.map((c) => {
+    const n = evaluateCollection(c, catalog).length;
+    return `<div class="col-card"><div class="col-card-head"><b>${esc(c.name)}</b><span class="recovery-state">${localDigits(n)} ${bn ? 'মেলা' : 'match'}</span></div>
+      <div class="col-card-actions">
+        <button type="button" class="chip-btn" data-col-view="${esc(c.id)}">${icon('eye')}${bn ? 'দেখুন' : 'View'}</button>
+        <button type="button" class="chip-btn" data-col-queue="${esc(c.id)}">${icon('download')}${bn ? 'সব কিউতে' : 'Queue all'}</button>
+        <button type="button" class="chip-btn" data-col-del="${esc(c.id)}">${icon('trash')}</button>
+      </div></div>`;
+  }).join('') : `<p class="muted">${bn ? 'এখনো কোনো কালেকশন নেই। নিচে খুঁজে একটি সেভ করুন।' : 'No collections yet. Search below and save the view as a collection.'}</p>`;
+
+  const ruleRows = state.rules.length ? state.rules.map((r) => {
+    const match = [r.match?.platform && pname(r.match.platform), r.match?.kind, r.match?.creatorContains && `"${r.match.creatorContains}"`, r.match?.titleContains && `"${r.match.titleContains}"`].filter(Boolean).join(' · ') || (bn ? 'সব লিংক' : 'any link');
+    const act = [r.profile?.format, r.profile?.prefer_h264 ? 'H.264' : '', r.profile?.aspect_ratio && `canvas ${r.profile.aspect_ratio}`].filter(Boolean).join(' · ') || (bn ? 'প্রোফাইল নেই' : 'no profile');
+    return `<div class="col-card"><div class="col-card-head"><b>${esc(r.name)}</b><label class="switch sm"><input type="checkbox" data-rule-toggle="${esc(r.id)}" ${r.enabled ? 'checked' : ''}><span class="track"></span></label></div>
+      <small>${bn ? 'মেলে' : 'matches'}: ${esc(match)} → ${esc(act)}${r.collectionId ? ' → ' + esc((state.collections.find((c) => c.id === r.collectionId) || {}).name || '') : ''}</small>
+      <div class="col-card-actions"><button type="button" class="chip-btn" data-rule-del="${esc(r.id)}">${icon('trash')}</button></div></div>`;
+  }).join('') : `<p class="muted">${bn ? 'কোনো অটোমেশন রুল নেই।' : 'No automation rules.'}</p>`;
+
+  panel.innerHTML = `
+    <div class="collections-tabs">
+      <button type="button" class="chip-btn col-sec active" data-sec="search">${bn ? 'সার্চ ও কালেকশন' : 'Search & collections'}</button>
+      <button type="button" class="chip-btn col-sec" data-sec="rules">${bn ? 'অটোমেশন রুল' : 'Automation rules'}</button>
+      <button type="button" class="chip-btn col-sec" data-sec="dupes">${bn ? 'ডুপ্লিকেট' : 'Duplicates'}</button>
+    </div>
+
+    <section class="col-sec-pane" data-pane="search">
+      <div class="collection-controls">
+        <label>${bn ? 'খুঁজুন' : 'Search'}<input id="searchQuery" type="search" placeholder="${bn ? 'নাম, লিংক বা স্রষ্টা' : 'Title, link or creator'}"></label>
+        <label>${bn ? 'প্ল্যাটফর্ম' : 'Platform'}<select id="searchPlatform">${platformOpts}</select></label>
+        <label>${bn ? 'ধরন' : 'Type'}<select id="searchKind">${kindOpts}</select></label>
+        <label>${bn ? 'শুরু তারিখ' : 'From date'}<input id="searchFrom" type="date"></label>
+        <label>${bn ? 'শেষ তারিখ' : 'To date'}<input id="searchTo" type="date"></label>
+        <div class="collection-actions"><button type="button" class="chip-btn" id="saveAsCollection">${bn ? 'ভিউ কালেকশন হিসেবে সেভ' : 'Save view as collection'}</button></div>
+        <p role="status" id="searchStatus"></p>
+      </div>
+      <div class="vlist" id="searchResults" style="height:38vh;overflow:auto"></div>
+
+      <h3 class="set-section">${bn ? 'কালেকশনসমূহ' : 'Collections'}</h3>
+      <div class="col-list">${collectionRows}</div>
+    </section>
+
+    <section class="col-sec-pane hidden" data-pane="rules">
+      <div class="collection-controls profile-editor">
+        <label>${bn ? 'রুলের নাম' : 'Rule name'}<input id="ruleName" placeholder="${bn ? 'নাম' : 'Name'}"></label>
+        <label>${bn ? 'প্ল্যাটফর্ম' : 'Platform'}<select id="rulePlatform">${platformOpts}</select></label>
+        <label>${bn ? 'ধরন' : 'Type'}<select id="ruleKind">${kindOpts}</select></label>
+        <label>${bn ? 'স্রষ্টায় থাকা' : 'Creator contains'}<input id="ruleCreator" placeholder="e.g. NASA"></label>
+        <label>${bn ? 'শিরোনামে থাকা' : 'Title contains'}<input id="ruleTitle" placeholder="e.g. trailer"></label>
+        <label>${bn ? 'প্রোফাইল ফরম্যাট' : 'Profile format'}<select id="ruleFormat">${fmtOpts}</select></label>
+        <label class="profile-check">${bn ? 'H.264 পছন্দ' : 'Prefer H.264'}<input id="ruleH264" type="checkbox"></label>
+        <label>${bn ? 'ক্যানভাস' : 'Canvas'}<select id="ruleRatio">${ratioOpts}</select></label>
+        <label>${bn ? 'রাউট করুন' : 'Route to'}<select id="ruleCollection">${colOpts}</select></label>
+        <div class="collection-actions"><button type="button" class="btn btn-primary" id="addRule">${bn ? 'রুল যোগ করুন' : 'Add rule'}</button></div>
+      </div>
+      <div class="col-list">${ruleRows}</div>
+    </section>
+
+    <section class="col-sec-pane hidden" data-pane="dupes">
+      <div class="collection-controls recovery-center-tools">
+        <p>${bn ? 'ডিভাইসে সেভ করা ইতিহাস, রিসেন্ট ও কিউ-এর মধ্যে একই লিংক+ফরম্যাট ডুপ্লিকেট খুঁজুন।' : 'Find the same link+format across your saved history, recent downloads and queue. Local only.'}</p>
+        <div class="collection-actions"><button type="button" class="chip-btn" id="scanDupes">${bn ? 'ডুপ্লিকেট স্ক্যান' : 'Scan duplicates'}</button></div>
+        <p role="status" id="dupeStatus"></p>
+      </div>
+      <div class="col-list" id="dupeList"></div>
+    </section>`;
+
+  // Section switching
+  panel.querySelectorAll('[data-sec]').forEach((b) => b.addEventListener('click', () => {
+    panel.querySelectorAll('[data-sec]').forEach((x) => x.classList.toggle('active', x === b));
+    panel.querySelectorAll('[data-pane]').forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== b.dataset.sec));
+    if (b.dataset.sec === 'search') runSearch();
+  }));
+
+  // Search
+  const runSearch = () => {
+    if (collectionsVList) { collectionsVList.destroy(); collectionsVList = null; }
+    const query = $('#searchQuery').value;
+    const platform = $('#searchPlatform').value;
+    const kind = $('#searchKind').value;
+    const from = $('#searchFrom').value ? Date.parse($('#searchFrom').value) / 1000 : null;
+    const to = $('#searchTo').value ? Date.parse($('#searchTo').value) / 1000 + 86399 : null;
+    const results = searchCatalog(catalog, { query, platform, kind, from, to });
+    $('#searchStatus').textContent = `${localDigits(results.length)} ${bn ? 'টি ফলাফল' : 'results'}`;
+    const host = $('#searchResults');
+    collectionsVList = mountVirtualList(host, { items: results, rowHeight: 56, overscan: 8, renderRow: catalogItemRow });
+  };
+  ['searchQuery', 'searchPlatform', 'searchKind', 'searchFrom', 'searchTo'].forEach((id) => {
+    const el = $('#' + id);
+    el.addEventListener('input', runSearch); el.addEventListener('change', runSearch);
+  });
+  $('#saveAsCollection').addEventListener('click', () => {
+    const name = (bn ? 'কালেকশন ' : 'Collection ') + (state.collections.length + 1);
+    const c = createCollection(name, {
+      query: $('#searchQuery').value, platform: $('#searchPlatform').value, kind: $('#searchKind').value,
+      from: $('#searchFrom').value ? Date.parse($('#searchFrom').value) / 1000 : null,
+      to: $('#searchTo').value ? Date.parse($('#searchTo').value) / 1000 : null,
+    });
+    state.collections = [...state.collections, c];
+    saveCollections(store, state.collections);
+    renderCollections();
+    toast(bn ? 'কালেকশন সেভ হয়েছে' : 'Collection saved', 'ok');
+  });
+  runSearch();
+
+  // Collections actions
+  panel.querySelectorAll('[data-col-view]').forEach((b) => b.addEventListener('click', () => {
+    const c = state.collections.find((x) => x.id === b.dataset.colView); if (c) openCollectionModal(c);
+  }));
+  panel.querySelectorAll('[data-col-queue]').forEach((b) => b.addEventListener('click', () => {
+    const c = state.collections.find((x) => x.id === b.dataset.colQueue); if (!c) return;
+    evaluateCollection(c, catalog).forEach((it) => queueCatalogItem(it, true));
+    toast(bn ? 'কিউতে যোগ করা হয়েছে' : 'Queued', 'ok');
+  }));
+  panel.querySelectorAll('[data-col-del]').forEach((b) => b.addEventListener('click', () => {
+    state.collections = state.collections.filter((x) => x.id !== b.dataset.colDel);
+    saveCollections(store, state.collections); renderCollections();
+  }));
+
+  // Automation rules
+  $('#addRule').addEventListener('click', () => {
+    const name = $('#ruleName').value.trim() || (bn ? 'নতুন রুল' : 'New rule');
+    const rule = createRule(name, {
+      platform: $('#rulePlatform').value || undefined,
+      kind: $('#ruleKind').value || undefined,
+      creatorContains: $('#ruleCreator').value.trim() || undefined,
+      titleContains: $('#ruleTitle').value.trim() || undefined,
+    }, {
+      format: $('#ruleFormat').value || undefined,
+      prefer_h264: $('#ruleH264').checked || undefined,
+      aspect_ratio: $('#ruleRatio').value || undefined,
+    }, $('#ruleCollection').value || null);
+    if (!rule.match.platform && !rule.match.kind && !rule.match.creatorContains && !rule.match.titleContains) { toast(bn ? 'কমপক্ষে একটি মেলার শর্ত দিন।' : 'Add at least one match condition.', 'err'); return; }
+    state.rules = [...state.rules, rule];
+    saveRules(store, state.rules); renderCollections();
+  });
+  panel.querySelectorAll('[data-rule-toggle]').forEach((el) => el.addEventListener('change', () => {
+    const r = state.rules.find((x) => x.id === el.dataset.ruleToggle); if (r) { r.enabled = el.checked; saveRules(store, state.rules); }
+  }));
+  panel.querySelectorAll('[data-rule-del]').forEach((b) => b.addEventListener('click', () => {
+    state.rules = state.rules.filter((x) => x.id !== b.dataset.ruleDel); saveRules(store, state.rules); renderCollections();
+  }));
+
+  // Duplicates
+  $('#scanDupes').addEventListener('click', () => {
+    const groups = findDuplicateGroups(catalog);
+    const drop = duplicatesToRemove(catalog, groups);
+    $('#dupeStatus').textContent = groups.length ? `${localDigits(groups.length)} ${bn ? 'টি ডুপ্লিকেট গ্রুপ · সরানো যাবে' : 'duplicate groups · removable'}: ${localDigits(drop.size)}` : (bn ? 'কোনো ডুপ্লিকেট নেই।' : 'No duplicates found.');
+    const list = $('#dupeList');
+    if (!groups.length) { list.innerHTML = ''; return; }
+    list.innerHTML = groups.map((g, gi) => {
+      const keep = chooseKeepIndex(catalog, g.indexes);
+      const rows = g.indexes.map((i) => `<div class="recovery-row${i === keep ? ' keep' : ''}"><span>${esc(truncate(catalog[i].title || catalog[i].url, 80))}</span><small>${esc(pname(catalog[i].platform) || '')}${catalog[i].kind ? ' · ' + esc(catalog[i].kind) : ''}${i === keep ? ' · ' + (bn ? 'রাখা হবে' : 'keep') : ''}</small></div>`).join('');
+      return `<div class="col-card"><b>${bn ? 'গ্রুপ' : 'Group'} ${gi + 1}</b>${rows}<div class="col-card-actions"><button type="button" class="chip-btn" data-dupe-keep="${gi}">${bn ? 'এইগুলো সরান' : 'Remove duplicates'}</button></div></div>`;
+    }).join('');
+    list.querySelectorAll('[data-dupe-keep]').forEach((b) => b.addEventListener('click', () => {
+      const g = groups[+b.dataset.dupeKeep];
+      const keep = chooseKeepIndex(catalog, g.indexes);
+      // Remove duplicate history/recent entries by index (preserve keep). Pending/uncertain duplicates are dropped too.
+      const removeKeys = new Set(g.indexes.filter((i) => i !== keep).map((i) => catalogKey(catalog[i])));
+      state.history = state.history.filter((h) => !removeKeys.has(catalogKey(normalizeEntry(h, 'history'))));
+      state.recent = state.recent.filter((r) => !removeKeys.has(catalogKey(normalizeEntry(r, 'recent'))));
+      state.pending = state.pending.filter((p) => !removeKeys.has(catalogKey(normalizeEntry(p.body || p, 'pending'))));
+      state.uncertain = state.uncertain.filter((u) => !removeKeys.has(catalogKey(normalizeEntry(u.body || u, 'uncertain'))));
+      store.set('history', state.history); store.set('recent', state.recent); store.set('pending', state.pending); store.set('uncertainSubmissions', state.uncertain);
+      renderHistory(); renderQueue(); renderCollections();
+      toast(bn ? 'ডুপ্লিকেট সরানো হয়েছে' : 'Duplicates removed', 'ok');
+    }));
+  });
+}
+
 async function showReleaseDiagnostics() {
   let worker = 'unsupported';
   if ('serviceWorker' in navigator) {
@@ -2225,8 +2471,9 @@ function renderSettings() {
   $('#openDiagnostics').onclick = showReleaseDiagnostics;
   $('#resetAll').onclick = () => {
     if (!window.confirm(t('settings.resetConfirm'))) return;
-    ['jobs', 'history', 'recent', 'settings', 'clipLast', 'qualityPreference', 'collectionPreset', 'downloadProfiles', 'queuePaused', 'uncertainSubmissions'].forEach((k) => localStorage.removeItem('mg.' + k));
+    ['jobs', 'history', 'recent', 'settings', 'clipLast', 'qualityPreference', 'collectionPreset', 'downloadProfiles', 'queuePaused', 'uncertainSubmissions', 'collections', 'rules', 'scheduler'].forEach((k) => localStorage.removeItem('mg.' + k));
     state.history = []; state.recent = []; state.jobMeta = {}; state.jobs.clear(); state.pending = []; state.uncertain = []; state.queuePaused = false;
+    state.collections = []; state.rules = []; state.scheduler = defaultScheduler();
     recoveryPending = false; recoveryFailures = 0; clearTimeout(recoveryTimer); recoveryTimer = null;
     state.settings = { ...DEFAULT_SETTINGS };
     if (state.info) renderInfo(state.info, true);
@@ -2409,7 +2656,7 @@ function bindEvents() {
   window.addEventListener('resize',()=>{liquidOffset={x:0,y:0};if(lfSlot){lfSlot.style.setProperty('--lf-x','0px');lfSlot.style.setProperty('--lf-y','0px');}});
   document.addEventListener('mg:open-drawer', (e) => {
     const tab = e.detail;
-    if (tab === 'queue' || tab === 'history' || tab === 'settings') openDrawer(tab);
+    if (tab === 'queue' || tab === 'history' || tab === 'settings' || tab === 'collections') openDrawer(tab);
   });
   $('#settingsPanel').addEventListener('click', onSettingsClick);
   bindAccentCustom($('#settingsPanel'), renderSettings);
@@ -2478,7 +2725,10 @@ function bindEvents() {
     }
     if (event.detail?.preferences === false) {
       state.settings = { ...DEFAULT_SETTINGS }; renderChips();
+      state.collections = []; state.rules = []; state.scheduler = defaultScheduler();
+      saveCollections(store, state.collections); saveRules(store, state.rules); saveScheduler(store, state.scheduler);
       if (state.info) renderInfo(state.info, true);
+      if (!$('#collectionsPanel').classList.contains('hidden')) renderCollections();
       if (!$('#settingsPanel').classList.contains('hidden')) renderSettings();
     }
   });
@@ -2493,6 +2743,7 @@ function rerenderForLang() {
   if (state.info) renderInfo(state.info, true);
   renderQueue();
   if (!$('#historyPanel').classList.contains('hidden')) renderHistory();
+  if (!$('#collectionsPanel').classList.contains('hidden')) renderCollections();
   if (!$('#settingsPanel').classList.contains('hidden')) renderSettings();
 }
 
@@ -2525,7 +2776,7 @@ async function init() {
   // share target / deep link: /?url=...  or  ?text=... (Android share sheet)
   const params = new URLSearchParams(location.search);
   const openTab = params.get('open');
-  if (openTab === 'downloads' || openTab === 'history' || openTab === 'settings') {
+  if (openTab === 'downloads' || openTab === 'history' || openTab === 'settings' || openTab === 'collections') {
     params.delete('open');
     history.replaceState({}, '', location.pathname + (params.toString() ? '?' + params : ''));
     openDrawer(openTab === 'downloads' ? 'queue' : openTab);

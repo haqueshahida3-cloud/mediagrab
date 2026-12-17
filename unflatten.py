@@ -11,6 +11,10 @@ import sys
 
 MANIFEST = {
  "advanced-workspace.js": "static/js/advanced-workspace.js",
+ "smart-collections.js": "static/js/smart-collections.js",
+ "batch-scheduler.js": "static/js/batch-scheduler.js",
+ "virtual-list.js": "static/js/virtual-list.js",
+ "dedupe.js": "static/js/dedupe.js",
  "collection-controls.js": "static/js/collection-controls.js",
  "queue-recovery.js": "static/js/queue-recovery.js",
  "polish.js": "static/js/polish.js",
