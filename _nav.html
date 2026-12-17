@@ -103,6 +103,21 @@
 
   <div class="topbar-actions">
     <button id="globalSearchBtn" class="global-search" type="button" aria-label="{{ 'পেজ ও কমান্ড খুঁজুন' if lang == 'bn' else 'Search pages and commands' }}" aria-haspopup="dialog" aria-controls="mgdaPalette" aria-expanded="false" title="Ctrl+K / Command+K"><i data-icon="search"></i><span class="gs-text" data-i18n="nav.searchShort">Search pages & tools</span><kbd>Ctrl K</kbd></button>
+    <details class="advanced-menu-bar" id="advancedMenuBar">
+      <summary aria-label="{{ 'উন্নত মেনু খুলুন' if lang == 'bn' else 'Open advanced menu' }}"><i data-icon="grid"></i><span class="advanced-menu-label">{{ 'Menu' if lang == 'bn' else 'Menu' }}</span></summary>
+      <nav class="advanced-menu-pop" aria-label="{{ 'দ্রুত নেভিগেশন' if lang == 'bn' else 'Quick navigation' }}">
+        <span class="menu-caption">{{ 'কাজের স্থান' if lang == 'bn' else 'Workspace' }}</span>
+        <a href="/app"> <i data-icon="download"></i><span>{{ 'Download Studio' if lang == 'bn' else 'Download Studio' }}</span></a>
+        <a href="/app?open=downloads"><i data-icon="layers"></i><span>{{ 'Queue & Recovery' if lang == 'bn' else 'Queue & Recovery' }}</span></a>
+        <a href="/app?open=history"><i data-icon="clock"></i><span>{{ 'Library & History' if lang == 'bn' else 'Library & History' }}</span></a>
+        <a href="/app?open=collections"><i data-icon="archive"></i><span>{{ 'Collections & Rules' if lang == 'bn' else 'Collections & Rules' }}</span></a>
+        <span class="menu-divider" aria-hidden="true"></span>
+        <span class="menu-caption">{{ 'আরও' if lang == 'bn' else 'More' }}</span>
+        <a href="/tools"><i data-icon="image"></i><span>{{ 'Media Tools' if lang == 'bn' else 'Media Tools' }}</span></a>
+        <a href="/app?open=settings"><i data-icon="settings"></i><span>{{ 'Settings & Privacy' if lang == 'bn' else 'Settings & Privacy' }}</span></a>
+        <a href="/faq"><i data-icon="help"></i><span>{{ 'Help & FAQ' if lang == 'bn' else 'Help & FAQ' }}</span></a>
+      </nav>
+    </details>
     <span class="status-pill" id="topStatus" data-state="checking" role="status"><span class="status-dot"></span><span class="status-text" data-i18n="nav.online">Systems online</span></span>
     <button id="installBtn" class="btn btn-ghost btn-sm hidden" type="button"><i data-icon="smartphone"></i><span class="hide-sm" data-i18n="nav.install">Install app</span></button>
     <div class="nav-more" id="langWrap">
