@@ -13,7 +13,7 @@ def test_playlist_keeps_positions_and_reports_only_known_unavailable():
 
 def test_v622_assets_and_contracts():
     with TestClient(app) as client:
-        assert settings.version == '6.4.0'
+        assert settings.version == '6.5.0'
         assert client.get('/static/js/collection-controls.js').status_code == 200
         js=client.get('/static/js/app.js').text
         for marker in ['togglePendingQueue','data-pmove','showReleaseDiagnostics','installGalleryFilter','installPlaylistControls']:

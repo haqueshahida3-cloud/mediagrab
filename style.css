@@ -2304,3 +2304,16 @@ html[lang="bn"] .page-home .hero-title { letter-spacing: -.01em; line-height: 1.
   .collection-controls.profile-editor { grid-template-columns: minmax(0,1fr); }
   .col-item { grid-template-columns: 38px minmax(0,1fr) 38px; }
 }
+
+/* v6.5.0 — local workspace tools, accessibility preferences, batch composer */
+.workspace-tools { display: grid; gap: 7px; margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface-2); }
+.workspace-tools small { color: var(--muted); line-height: 1.45; }
+.workspace-tools .col-card-actions { margin-top: 3px; }
+.advisor-note { border-inline-start: 3px solid var(--a1); }
+#batchLinks { width: 100%; resize: vertical; font: inherit; }
+.mg-high-contrast { --muted: color-mix(in srgb, var(--text) 78%, white); --border: color-mix(in srgb, var(--text) 38%, transparent); }
+.mg-high-contrast :focus-visible { outline: 3px solid #ffbf47 !important; outline-offset: 3px; }
+.mg-high-contrast .chip-btn, .mg-high-contrast .btn, .mg-high-contrast .select, .mg-high-contrast input, .mg-high-contrast textarea { border-width: 2px; }
+.mg-large-text { font-size: 112.5%; }
+.mg-large-text button, .mg-large-text input, .mg-large-text select, .mg-large-text textarea { font-size: 1em; }
+@media (prefers-reduced-motion: reduce) { .mg-high-contrast *, .mg-large-text * { scroll-behavior: auto !important; } }

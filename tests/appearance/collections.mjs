@@ -9,7 +9,7 @@ assert.deepEqual([...parseRange('1–3, 5',[1,2,3,4,5])],[1,2,3,5]);
 assert.deepEqual([...parseRange('1-999999999',[1,3,5])],[1,3,5]);
 for(const bad of ['','3-1','0','1,x','1,,2','<script>'])assert.throws(()=>parseRange(bad,[1,2]));
 const items=[{cid:'a'},{cid:'b'},{cid:'c'}];assert.ok(movePending(items,'b',-1));assert.deepEqual(items.map(i=>i.cid),['b','a','c']);assert.ok(!movePending(items,'b',-1));assert.ok(!movePending(items,'missing',1));
-const report=safeDiagnostics({version:'6.4.0',online:true,connection:'4g',worker:'waiting',controlled:true,url:'secret',token:'secret'});assert.ok(!JSON.stringify(report).includes('secret'));assert.equal(report.version,'6.4.0');assert.equal(safeDiagnostics({version:'secret',worker:'secret',connection:'secret'}).version,'unknown');
+const report=safeDiagnostics({version:'6.5.0',online:true,connection:'4g',worker:'waiting',controlled:true,url:'secret',token:'secret'});assert.ok(!JSON.stringify(report).includes('secret'));assert.equal(report.version,'6.5.0');assert.equal(safeDiagnostics({version:'secret',worker:'secret',connection:'secret'}).version,'unknown');
 for(const bn of [false,true]){
  const dom=new JSDOM('<div class="pl-list">'+[1,2,3].map(i=>`<div class="pl-item">Item ${i}<input class="pl-check" type="checkbox" data-idx="${i}" ${i===2?'disabled':''}></div>`).join('')+'</div><div id="gGrid"><div class="g-item" data-gi="1"></div><div class="g-item" data-gi="2"></div><div class="g-audio"></div></div><select id="preset"><option value="video:720">720p</option><option value="video:best">Best</option><option value="video:360">360p</option><option value="audio:mp3-128">MP3 128</option></select>');
  const doc=dom.window.document;let refreshes=0,saved='audio:mp3-128';
