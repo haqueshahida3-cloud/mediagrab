@@ -5,6 +5,7 @@ import { buildCatalog, evaluateCollection, searchCatalog, loadCollections, saveC
 import { defaultScheduler, loadScheduler, saveScheduler, canRetry, concurrencyCap, inOffPeakWindow } from './batch-scheduler.js';
 import { mountVirtualList, computeWindow } from './virtual-list.js';
 import { findDuplicateGroups, chooseKeepIndex, duplicatesToRemove, canonicalMediaKey } from './dedupe.js';
+import { createWorkspaceExport, parseWorkspaceImport, mergeWorkspaceData, splitPastedLinks, filterAdvisorOptions } from './workspace-tools.js';
 import { linkHint, canonicalLink, preferredFormat, matchesHistory, exportHistory } from './polish.js';
 import { downloadProgress, renderDownloadProgress } from './download-progress.js';
 import { recoveryHint } from './reliability.js';
@@ -429,6 +430,8 @@ function renderVideo(d, keepTab = false) {
   ].filter(Boolean);
   const maxMin = state.config?.max_duration_minutes;
   const best = first ? `${first.label}${first.original ? ` · ${first.original}` : ''}` : '';
+  const advisorRows = filterAdvisorOptions(d.video, { maxDuration: Number(maxMin) > 0 ? Number(maxMin) * 60 : Infinity });
+  const recommended = advisorRows.slice().sort((a, b) => (Number(b.height) || 0) - (Number(a.height) || 0) || Number(b.filesize || b.filesize_approx || 0) - Number(a.filesize || a.filesize_approx || 0))[0] || first;
 
   $('#result').innerHTML = `
   <article class="card result-card">
@@ -463,6 +466,7 @@ function renderVideo(d, keepTab = false) {
     ${d.video.length ? `<div class="rc-panel" id="resultPanel-video" role="tabpanel" aria-labelledby="resultTab-video" data-panel="video">
       ${d.formats_hidden ? `<div class="max-note warn">${icon('alert')}<div>${esc(t('rc.hidden'))}</div></div>` : ''}
       ${best ? `<div class="max-note">${icon('info')}<div>${esc(t('rc.maxAvail', { q: localDigits(best) }))}${d.platform === 'youtube' && d.max_res && d.max_res < 2160 && !d.formats_hidden ? ' · ' + esc(t('rc.no4k', { q: localDigits(first.label) })) : ''}</div></div>` : ''}
+      ${recommended ? `<div class="max-note advisor-note">${icon('info')}<div><b>${ui.lang === 'bn' ? 'Format Advisor' : 'Format Advisor'}:</b> ${esc(recommended.label || recommended.format_note || recommended.format_id || 'Best available')} · ${esc(ui.lang === 'bn' ? 'উৎসে পাওয়া metadata অনুযায়ী; size অনুমান নয়।' : 'Based on source metadata; no file-size estimate is invented.')}</div></div>` : ''}
       ${videoPanel(d)}</div>` : ''}
     <div class="rc-panel hidden" id="resultPanel-audio" role="tabpanel" aria-labelledby="resultTab-audio" data-panel="audio">${d.media_type === 'audio' ? `<div class="max-note">${icon('music')}<div>${esc(t('rc.audioOnly'))}</div></div>` : ''}${audioPanel(d)}</div>
     <div class="rc-panel hidden" id="resultPanel-thumbs" role="tabpanel" aria-labelledby="resultTab-thumbs" data-panel="thumbs">${thumbsPanel(d)}</div>
@@ -1933,14 +1937,36 @@ function openRecoveryCenter() {
   drawRecoveryCenter();
 }
 
+function openBatchComposer() {
+  const bn = ui.lang === 'bn';
+  openModal(bn ? 'Batch Composer' : 'Batch Composer', `<p class="muted">${bn ? 'একাধিক URL paste করুন। জমা দেওয়ার আগে duplicate ও invalid লিংক দেখুন।' : 'Paste multiple URLs. Review duplicate and invalid links before adding anything to the pending queue.'}</p><textarea id="batchLinks" class="input" rows="7" maxlength="100000" placeholder="https://…"></textarea><div id="batchPreview" class="notice" role="status">${bn ? 'প্রিভিউ তৈরি করতে লিংক paste করুন।' : 'Paste links to preview.'}</div><div class="download-plan-actions"><button type="button" class="chip-btn" id="batchCancel">${bn ? 'বাতিল' : 'Cancel'}</button><button type="button" class="btn btn-primary" id="batchAdd" disabled>${bn ? 'বৈধ লিংক কিউতে যোগ করুন' : 'Add valid links to queue'}</button></div>`, { wide: true });
+  const textarea = $('#batchLinks'), preview = $('#batchPreview'), add = $('#batchAdd');
+  let parsed = { valid: [], invalid: [], duplicates: [] };
+  textarea.addEventListener('input', () => {
+    parsed = splitPastedLinks(textarea.value, 500);
+    const summary = bn ? `বৈধ ${localDigits(parsed.valid.length)} · duplicate ${localDigits(parsed.duplicates.length)} · invalid ${localDigits(parsed.invalid.length)}${parsed.truncated ? ' · সীমা ৫০০' : ''}` : `Valid ${parsed.valid.length} · duplicates ${parsed.duplicates.length} · invalid ${parsed.invalid.length}${parsed.truncated ? ' · capped at 500' : ''}`;
+    preview.textContent = summary;
+    add.disabled = parsed.valid.length === 0;
+  });
+  $('#batchCancel').onclick = closeModal;
+  add.onclick = () => {
+    const unique = new Set(state.pending.map((p) => p.body?.url));
+    const fresh = parsed.valid.filter((url) => !unique.has(url));
+    fresh.forEach((url) => enqueue({ url, kind: 'video', title: url }));
+    toast(bn ? `${localDigits(fresh.length)} টি লিংক কিউতে যোগ হয়েছে` : `Added ${fresh.length} links to pending queue`, 'ok');
+    closeModal();
+  };
+}
+
 function renderQueue() {
   const panel = $('#queuePanel');
   const jobs = [...state.jobs.values()].sort((a, b) => b.created - a.created);
   renderActiveJobCard();
   const hasRecovery = state.uncertain.length > 0 || Object.keys(state.jobMeta).length > 0 || recoveryPending;
   if (!jobs.length && !state.pending.length && !hasRecovery) {
-    panel.innerHTML = `<div class="drawer-empty"><div class="de-icon">${icon('download')}</div><b>${esc(t('q.emptyTitle'))}</b><p>${esc(t('q.empty'))}</p><button class="chip-btn" type="button" id="openRecoveryCenter">${esc(ui.lang === 'bn' ? 'পুনরুদ্ধার কেন্দ্র' : 'Recovery center')}</button></div>`;
+    panel.innerHTML = `<div class="drawer-empty"><div class="de-icon">${icon('download')}</div><b>${esc(t('q.emptyTitle'))}</b><p>${esc(t('q.empty'))}</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="chip-btn" type="button" id="openBatchComposer">${esc(ui.lang === 'bn' ? 'Batch Composer' : 'Batch Composer')}</button><button class="chip-btn" type="button" id="openRecoveryCenter">${esc(ui.lang === 'bn' ? 'পুনরুদ্ধার কেন্দ্র' : 'Recovery center')}</button></div></div>`;
     $('#openRecoveryCenter').onclick = openRecoveryCenter;
+    $('#openBatchComposer').onclick = openBatchComposer;
     return;
   }
   const finished = jobs.filter((j) => j.status === 'finished');
@@ -1953,6 +1979,7 @@ function renderQueue() {
     <div class="drawer-tools">
       <span>${esc(t('q.summary', { a: localDigits(jobs.filter((j) => ACTIVE.has(j.status)).length + state.pending.length), d: localDigits(finished.length) }))}</span>
       <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+        <button class="chip-btn" type="button" id="openBatchComposer">${esc(ui.lang === 'bn' ? 'Batch Composer' : 'Batch Composer')}</button>
         <button class="chip-btn" type="button" id="togglePendingQueue" aria-pressed="${state.queuePaused}">${esc(ui.lang === 'bn' ? (state.queuePaused ? 'পেন্ডিং কিউ চালু' : 'পেন্ডিং কিউ থামান') : (state.queuePaused ? 'Resume pending queue' : 'Pause pending queue'))}</button>
         ${pausable.length > 1 ? `<button class="chip-btn" id="pauseAll">${icon('pause')}${esc(t('q.ctrlAll'))}</button>` : ''}
         ${paused.length > 1 ? `<button class="chip-btn" id="resumeAll">${icon('play')}${esc(t('q.resumeAll'))}</button>` : ''}
@@ -1974,6 +2001,7 @@ function renderQueue() {
       ${jobs.map((j) => `<div class="q-item st-${j.status}${renderedIds.has(j.id) ? '' : ' enter'}" data-qid="${j.id}" data-shape="${bodySlots(j).join(',')}">${queueItemHtml(j)}</div>`).join('')}
     </div>`;
   jobs.forEach((j) => renderedIds.add(j.id));
+  $('#openBatchComposer')?.addEventListener('click', openBatchComposer);
   $('#togglePendingQueue')?.addEventListener('click', () => { state.queuePaused = !state.queuePaused; persistJobs(); renderQueue(); if (!state.queuePaused) pumpPending(); });
   $('#openRecoveryCenter')?.addEventListener('click', openRecoveryCenter);
   $$('[data-pmove]',panel).forEach(b=>b.addEventListener('click',()=>{ if(movePending(state.pending,b.dataset.pmove,Number(b.dataset.direction))) { persistJobs(); renderQueue(); } }));
@@ -2392,6 +2420,9 @@ async function showReleaseDiagnostics() {
 /* ------------------------------------------------------------------ settings */
 function renderSettings() {
   const s = state.settings;
+  const bn = ui.lang === 'bn';
+  document.documentElement.classList.toggle('mg-high-contrast', !!s.highContrast);
+  document.documentElement.classList.toggle('mg-large-text', !!s.largeText);
   const row = (key, title, desc) => `
     <div class="set-row"><div class="st"><b>${esc(title)}</b><small id="settingDesc-${key}">${esc(desc)}</small></div>
     <label class="switch"><input type="checkbox" aria-label="${esc(title)}" aria-describedby="settingDesc-${key}" data-set="${key}" ${s[key] ? 'checked' : ''}><span class="track"></span></label></div>`;
@@ -2424,6 +2455,8 @@ function renderSettings() {
       <input type="file" accept="image/*" id="setBgFile" hidden>
       <div class="set-row"><div class="st"><b>${esc(t('theme.motion'))}</b><small>${esc(t('theme.motionD'))}</small></div>
         <label class="switch"><input type="checkbox" aria-label="${esc(t('theme.motion'))}" id="setMotion" ${motionReduced() ? 'checked' : ''}><span class="track"></span></label></div>
+      ${row('highContrast', bn ? 'উচ্চ কনট্রাস্ট' : 'High contrast', bn ? 'টেক্সট ও নিয়ন্ত্রণের কনট্রাস্ট বাড়ান।' : 'Increase contrast for text and controls.')}
+      ${row('largeText', bn ? 'বড় লেখা' : 'Larger text', bn ? 'ইন্টারফেসের লেখা বড় করে দেখান।' : 'Increase interface text size.')}
       <div class="set-row"><div class="st"><b>${esc(t('s.lang'))}</b><small>${esc(t('lang.core'))} · ${esc(t('lang.more'))}</small></div>
         <button class="chip-btn" id="setLang">${icon('globe')}${esc(langName(ui.lang))}</button></div>
 
@@ -2433,6 +2466,8 @@ function renderSettings() {
 
       <h3 class="set-section" id="settings-privacy">${esc(t('s.secPrivacy'))}</h3>
       ${row('keepHistory', t('s.historyKeep'), t('s.historyKeepD'))}
+      <div class="set-row"><div class="st"><b>${bn ? 'History retention' : 'History retention'}</b><small>${bn ? 'নির্বাচিত সময়ের আগের history স্থানীয়ভাবে পরিষ্কার করুন।' : 'Prune older history records on this device; downloaded files are not affected.'}</small></div><select class="select" id="historyRetention" style="width:auto"><option value="0">${bn ? 'সীমাহীন' : 'Keep all'}</option><option value="30">30 days</option><option value="90">90 days</option><option value="365">1 year</option></select></div>
+      <div class="workspace-tools"><b>${bn ? 'স্থানীয় workspace ফাইল' : 'Local workspace file'}</b><small>${bn ? 'Export ফাইলে source URL থাকতে পারে; ফাইলটি ব্যক্তিগত রাখুন।' : 'Exports may contain source URLs. Keep the file private; nothing is uploaded.'}</small><div class="col-card-actions"><button type="button" class="chip-btn" id="exportWorkspace">${bn ? 'Export workspace JSON' : 'Export workspace JSON'}</button><button type="button" class="chip-btn" id="importWorkspaceBtn">${bn ? 'Import workspace JSON' : 'Import workspace JSON'}</button><input type="file" id="importWorkspaceFile" accept="application/json,.json" hidden></div></div>
       <p class="settings-reset-note">${esc(t('settings.resetNote'))}</p>
       <button class="btn btn-ghost" id="resetAll" style="margin-top:6px">${icon('trash')}${esc(t('settings.clearRecords'))}</button>
 
@@ -2460,9 +2495,41 @@ function renderSettings() {
     }
     state.settings[k] = el.checked;
     saveSettings();
+    if (k === 'highContrast') document.documentElement.classList.toggle('mg-high-contrast', el.checked);
+    if (k === 'largeText') document.documentElement.classList.toggle('mg-large-text', el.checked);
     if (k === 'preferH264' && $('#preferH264')) $('#preferH264').checked = el.checked;
   }));
   $('#setParallel').addEventListener('change', (e) => { state.settings.parallel = +e.target.value; saveSettings(); pumpPending(); });
+  $('#historyRetention').addEventListener('change', (e) => {
+    const days = Number(e.target.value) || 0;
+    if (!days) return;
+    const cutoff = Date.now() - days * 86400000;
+    state.history = state.history.filter((x) => !x.ts || x.ts >= cutoff);
+    state.recent = state.recent.filter((x) => !x.ts || x.ts >= cutoff);
+    store.set('history', state.history); store.set('recent', state.recent); renderHistory();
+    toast(bn ? 'পুরনো local history পরিষ্কার করা হয়েছে।' : 'Older local history pruned. Downloaded files were not changed.', 'ok');
+  });
+  $('#exportWorkspace').addEventListener('click', () => {
+    const data = createWorkspaceExport({ history: state.history, recent: state.recent, collections: state.collections, rules: state.rules });
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'mediagrab-workspace.json'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  $('#importWorkspaceBtn').addEventListener('click', () => $('#importWorkspaceFile').click());
+  $('#importWorkspaceFile').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0]; if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { toast(bn ? 'ফাইল ৫ MB-এর বেশি হতে পারবে না।' : 'Workspace import is limited to 5 MB.', 'err'); e.target.value = ''; return; }
+    const result = parseWorkspaceImport(await file.text());
+    if (!result.ok) { toast(bn ? 'এই workspace JSON গ্রহণযোগ্য নয়।' : 'This workspace JSON is invalid or unsupported.', 'err'); e.target.value = ''; return; }
+    const counts = result.counts;
+    const ok = window.confirm(bn ? `Merge করবেন? History ${counts.history}, recent ${counts.recent}, collection ${counts.collections}, rules ${counts.rules}.` : `Merge local workspace data? History ${counts.history}, recent ${counts.recent}, collections ${counts.collections}, rules ${counts.rules}. Existing data is kept.`);
+    if (ok) {
+      const merged = mergeWorkspaceData({ history: state.history, recent: state.recent, collections: state.collections, rules: state.rules }, result.data);
+      state.history = merged.history; state.recent = merged.recent; state.collections = merged.collections; state.rules = merged.rules;
+      store.set('history', state.history); store.set('recent', state.recent); saveCollections(store, state.collections); saveRules(store, state.rules);
+      renderHistory(); renderCollections(); toast(bn ? 'Workspace localভাবে merge হয়েছে।' : 'Workspace merged locally.', 'ok');
+    }
+    e.target.value = '';
+  });
   paintBgPreviews(panel);
   $('#setBgFile').addEventListener('change', async (e) => { if (e.target.files[0]) { await setBgImage(e.target.files[0]); renderSettings(); } });
   $('#setMotion').addEventListener('change', (e) => setMotion(e.target.checked));

@@ -1,3 +1,16 @@
+# v6.5.0 — Download Studio & Local Workspace
+
+- **Download Studio / Batch Composer:** paste up to 500 links, preview valid, duplicate and invalid entries, then explicitly add valid unique links to the pending queue.
+- **Job History & Recovery Center:** retain v6.3+ recovery controls; batch retry remains explicit, uncertain submissions are never replayed automatically.
+- **Format & Quality Advisor:** shows a recommendation based on source-provided format metadata; no invented size estimate or availability claim.
+- **Batch Composer & Queue Control:** includes current queue pause/reorder/cancel tools and scheduler policies from v6.4.0.
+- **Media Library Workspace:** history search/filter, collections/saved views, and user-triggered local JSON export/import for history, recent records, collections and rules. Import is schema-checked, capped at 5 MB, previewed for confirmation, and merged without replacing existing IDs.
+- **Privacy & Safety Center:** local retention pruning, explicit data reset, privacy-safe diagnostics, and clear warning that workspace exports may contain source URLs. No cloud upload or sync.
+- **Accessibility & Localization:** high-contrast and larger-text preferences, explicit focus indicators; existing Bengali/English UI and keyboard support retained.
+- **Reliability & Diagnostics:** local allowlisted diagnostics and visible recovery states; no claim that local worker state verifies production deployment.
+- **Interface Refresh:** dedicated batch composition and workspace-management controls integrated into the existing responsive drawer/settings UI.
+- Version/cache contracts bumped to 6.5.0; service worker precaches `workspace-tools.js`.
+
 # v6.4.0 — Smart Collections, Automation, Scheduler & Performance
 
 - **Smart Collections & Saved Views:** save any search (query, platform, type, date range) as a live collection over your local history, recent downloads, pending and uncertain queue; open, queue-all, or delete. Global advanced search spans the whole on-device catalog.

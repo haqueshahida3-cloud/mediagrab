@@ -114,4 +114,4 @@ assert.equal(applied.options.aspect_ratio, '16:9');
 assert.equal(sc.tagCollection([col], col.id, 'https://youtube.com/watch?v=1'), true);
 assert.equal(sc.applyAutomation([rule], { platform: 'instagram', kind: 'photo' }), null);
 
-console.log('v6.4.0 modules — dedupe, scheduler, virtual list, smart collections/automation passed');
+console.log('v6.5.0 modules — dedupe, scheduler, virtual list, smart collections/automation passed');
