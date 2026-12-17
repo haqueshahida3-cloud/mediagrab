@@ -42,3 +42,13 @@ html:is(.prism-constrained,[data-prism-quality="low"]) body :is(.hero-dock,.mgda
 .privacy-storage button { min-height:44px; white-space:normal; }
 @media(max-width:420px) { .polish-history-tools label { flex-basis:100%; } .polish-history-tools input,.polish-history-tools select { width:100%; min-width:0; } }
 @media(prefers-reduced-motion:reduce) { .h-item:hover { transform:none; } }
+
+/* v6.2.2 collection controls */
+.collection-controls { display:flex; flex-wrap:wrap; align-items:end; gap:10px; padding:12px 0; min-width:0; }
+.collection-controls label { display:grid; gap:6px; flex:1 1 160px; min-width:0; }
+.collection-controls :is(input,select,button) { min-height:44px; max-width:100%; }
+.collection-controls :is(input,select) { background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:10px; padding:8px; min-width:0; }
+.collection-controls :is(p,small) { flex-basis:100%; margin:0; overflow-wrap:anywhere; }
+.collection-presets { display:flex; gap:8px; flex-wrap:wrap; }
+#result .pl-item[hidden],#result .g-item[hidden],#result .g-audio[hidden] { display:none !important; }
+.diagnostics-report { white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; }

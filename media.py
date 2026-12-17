@@ -353,10 +353,12 @@ def build_single(info: dict, source_url: str) -> dict:
 
 def build_playlist(info: dict, source_url: str) -> dict:
     platform = info.get("_mg_platform") or detect_platform(source_url)
-    entries = [e for e in (info.get("entries") or []) if e]
+    entries = list(info.get("entries") or [])
     items = []
     src = source_url.rstrip("/")
     for i, e in enumerate(entries[: settings.max_playlist_items], start=1):
+        if not e:
+            continue  # Keep original playlist positions; never renumber later entries.
         url = e.get("webpage_url") or e.get("url")
         own = url if (url and str(url).startswith("http") and str(url).rstrip("/") != src) else None
         thumbs = e.get("thumbnails") or []
@@ -369,6 +371,7 @@ def build_playlist(info: dict, source_url: str) -> dict:
             "duration": e.get("duration"),
             "thumbnail": proxied_image(thumb),
             "uploader": e.get("uploader") or e.get("channel"),
+            "unavailable": e.get("availability") in {"private", "needs_auth", "premium_only", "subscriber_only"} or e.get("title") in {"[Private video]", "[Deleted video]"},
             "nested": e.get("_type") == "playlist" or str(e.get("ie_key") or "").endswith("Tab"),
         })
     first_thumb = next((it["thumbnail"] for it in items if it["thumbnail"]), None)

@@ -39,7 +39,7 @@ function privacyAllows(key) {
   try {
     const p = JSON.parse(localStorage.getItem('mg.privacy') || '{}');
     if (['history', 'recent', 'clipLast', 'feedback.email'].includes(key)) return p.history === true;
-    if (['jobs', 'pending'].includes(key)) return p.recovery !== false;
+    if (['jobs', 'pending', 'queuePaused'].includes(key)) return p.recovery !== false;
   } catch { return false; }
   return true;
 }

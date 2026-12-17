@@ -1,3 +1,12 @@
+# v6.2.2 — Collections & control
+
+- Search/range selection for loaded playlist entries with explicit unavailable labels; preserve source positions across missing entries.
+- Pause/resume pending submissions and keyboard-accessible reorder controls without pausing server jobs.
+- Saved collection preset shortcuts explain requested quality/conversion and source limitations.
+- Gallery media-type filters preserve selection; selected downloads use explicit item indices, separate from All ZIP.
+- Allowlisted local release diagnostics with explicit clipboard success/failure.
+- Regression tests and QA limitations documented in docs/V6.2.2.md.
+
 # v6.1.1 — Reliability & polish
 
 - Follow-up flow QA: batched/bounded status reads, offline restoration gating, cancel-race and retry-record fixes, cooperative gallery/converter finalization check, separate local storage controls and dynamic viewport/slow-connection polish. See docs/DOWNLOAD-FLOW-QA.md for automated coverage and pending real-device checks.
