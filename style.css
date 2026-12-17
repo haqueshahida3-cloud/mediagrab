@@ -2205,3 +2205,12 @@ html[lang="bn"] .page-home .hero-title { letter-spacing: -.01em; line-height: 1.
 @keyframes lf-enter{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 @media(max-width:599px){#activeJobSlot.liquidflow{right:8px;width:calc(100vw - 16px);bottom:max(8px,env(safe-area-inset-bottom));max-height:45vh;overflow:auto}.liquidflow .lf-grip{display:none}.liquidflow .active-job-card{padding:12px;backdrop-filter:none}}
 @media(prefers-reduced-motion:reduce){.liquidflow .active-job-card,.liquidflow .progress .bar{animation:none!important;transition:none!important}}
+
+/* LiquidFlow finishing effects */
+.liquidflow .lf-ring{display:grid;place-items:center;flex:none;width:58px;height:58px;border-radius:50%;font-size:.85rem;background:radial-gradient(circle,#171322 58%,transparent 60%),conic-gradient(#d946ef var(--lf-p,0%),#ffffff22 0);color:#fff}
+.liquidflow .active-job-card::before,.liquidflow .active-job-card::after{content:"";position:absolute;z-index:-1;width:100px;height:100px;border-radius:50%;pointer-events:none;filter:blur(22px);opacity:.38;animation:lf-orbit 6s ease-in-out infinite alternate}
+.liquidflow .active-job-card::before{background:#d926ed;right:-20px;top:-30px}
+.liquidflow .active-job-card::after{background:#ff238b;left:-30px;bottom:-25px;animation-delay:-3s}
+@keyframes lf-orbit{to{transform:translate(14px,18px) scale(1.15)}}
+@media(max-width:599px){.liquidflow .lf-grip{display:inline-block;min-width:24px;min-height:32px}.liquidflow .lf-header{flex-wrap:wrap}.liquidflow .active-job-card::before,.liquidflow .active-job-card::after{animation:none}}
+@media(prefers-reduced-motion:reduce){.liquidflow .active-job-card::before,.liquidflow .active-job-card::after{animation:none}}
