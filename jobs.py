@@ -45,6 +45,8 @@ PAUSABLE_KINDS = {"video", "audio", "gallery"}
 # Process-local cooldown for confirmed YouTube download throttling.
 _youtube_cooldown_lock = threading.Lock()
 _youtube_cooldown_until = 0.0
+_youtube_last_throttle = None
+_youtube_throttle_streak = 0
 
 
 def _youtube_cooldown_remaining() -> int:
@@ -53,9 +55,15 @@ def _youtube_cooldown_remaining() -> int:
 
 
 def _record_youtube_throttle() -> None:
-    global _youtube_cooldown_until
+    global _youtube_cooldown_until, _youtube_last_throttle, _youtube_throttle_streak
     with _youtube_cooldown_lock:
-        _youtube_cooldown_until = max(_youtube_cooldown_until, time.monotonic() + 60)
+        now = time.monotonic()
+        if _youtube_last_throttle is None or now - _youtube_last_throttle >= 900:
+            _youtube_throttle_streak = 0
+        _youtube_throttle_streak = min(4, _youtube_throttle_streak + 1)
+        _youtube_last_throttle = now
+        delay = min(300, 60 * 2 ** (_youtube_throttle_streak - 1))
+        _youtube_cooldown_until = max(_youtube_cooldown_until, now + delay)
 
 
 PP_STAGES = [
