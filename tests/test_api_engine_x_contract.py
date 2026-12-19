@@ -38,3 +38,16 @@ class APIEngineContract(unittest.TestCase):
         status, headers, _ = self.call("/api/jobs")
         self.assertEqual(status, 200)
         self.assertEqual(headers["Cache-Control"], "no-store")
+
+    def test_batch_download_limit(self):
+        for entries in ([], [{"url": "https://example.com"}] * 6):
+            status, _, _ = self.call("/api/v1/jobs/batch", {"entries": entries})
+            self.assertEqual(status, 422)
+
+    def test_openapi_routes(self):
+        status, _, data = self.call("/api/openapi.json")
+        self.assertEqual(status, 200)
+        for path, method in (("/api/v1/capabilities", "get"),
+                             ("/api/v1/media/batch-info", "post"),
+                             ("/api/v1/jobs/batch", "post")):
+            self.assertIn(method, data["paths"][path])
