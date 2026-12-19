@@ -42,6 +42,22 @@ ACTIVE = {"queued", "preparing", "downloading", "processing"}
 DONE = {"finished", "error", "cancelled"}
 PAUSABLE_KINDS = {"video", "audio", "gallery"}
 
+# Process-local cooldown for confirmed YouTube download throttling.
+_youtube_cooldown_lock = threading.Lock()
+_youtube_cooldown_until = 0.0
+
+
+def _youtube_cooldown_remaining() -> int:
+    with _youtube_cooldown_lock:
+        return max(0, int(_youtube_cooldown_until - time.monotonic() + 0.999))
+
+
+def _record_youtube_throttle() -> None:
+    global _youtube_cooldown_until
+    with _youtube_cooldown_lock:
+        _youtube_cooldown_until = max(_youtube_cooldown_until, time.monotonic() + 60)
+
+
 PP_STAGES = [
     ("Merger", "merging"),
     ("ExtractAudio", "converting"),
@@ -440,6 +456,10 @@ class JobManager:
         while True:
             try:
                 self._check_disk()
+                if job.platform == "youtube" and job.kind in {"video", "audio"}:
+                    remaining = _youtube_cooldown_remaining()
+                    if remaining:
+                        raise MediaError(f"YouTube download cooldown: please retry in {remaining} seconds.", "upstream_cooldown")
                 if job.kind == "gallery":
                     path = self._run_gallery(job, job_dir)
                 elif job.kind == "convert":
@@ -479,6 +499,8 @@ class JobManager:
                     code, msg = getattr(e, "code", "failed"), e.message
                 else:
                     code, msg = humanize_error(str(e))
+                if job.platform == "youtube" and job.kind in {"video", "audio"} and code == "rate_limited":
+                    _record_youtube_throttle()
                 # Upstream access refusal and throttling require a later explicit retry,
                 # not repeated automatic requests from the same worker.
                 if code in TRANSIENT_CODES and code not in {"forbidden", "rate_limited"} and job.attempts < settings.auto_retries:
