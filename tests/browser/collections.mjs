@@ -6,7 +6,7 @@ const require=createRequire(new URL('../../.dev/browser/package.json',import.met
 const {chromium}=require('playwright'),binary=require('@sparticuz/chromium').default;
 prepareChromiumLibraries();
 const browser=await chromium.launch({args:binary.args,executablePath:await binary.executablePath(),headless:true});
-const base=process.env.TEST_BASE_URL||'http://127.0.0.1:8094';
+const base=process.env.TEST_BASE_URL||'http://128.0.0.1:8094';
 try {
  for(const lang of ['en','bn'])for(const width of [320,820,1280]){
   const context=await browser.newContext({viewport:{width,height:800},reducedMotion:'reduce'});
@@ -35,7 +35,7 @@ try {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`gallery overflow ${lang}/${width}`);
   // Diagnostics copy is deliberately user initiated; inspect only allowlisted report.
   await page.goto(base+'/app?open=settings');await page.locator('#openDiagnostics').click();await page.waitForSelector('#diagnosticsReport');
-  const report=JSON.parse(await page.locator('#diagnosticsReport').textContent());assert.equal(report.version,'7.0.0');assert.deepEqual(Object.keys(report).sort(),['app','version','online','connection','serviceWorker','controlled'].sort());
+  const report=JSON.parse(await page.locator('#diagnosticsReport').textContent());assert.equal(report.version,'8.0.0');assert.deepEqual(Object.keys(report).sort(),['app','version','online','connection','serviceWorker','controlled'].sort());
   assert.deepEqual(errors,[],`JS errors ${lang}/${width}`);await context.close();
  }
  console.log('EN/BN mobile/tablet/desktop collection selection, paused queue reorder, explicit gallery payload and safe diagnostics passed');

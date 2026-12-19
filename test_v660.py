@@ -5,9 +5,9 @@ from app.config import settings
 
 def test_v660_final_major_release_contracts():
     with TestClient(app) as client:
-        assert settings.version == '7.0.0'
+        assert settings.version == '8.0.0'
         html = client.get('/app').text
-        assert 'v700unified1' in html
+        assert 'v800redesign1' in html
         assert 'advancedMenuBar' in html
         assert 'Download Studio' in html and 'Collections &amp; Rules' in html
         assert '/static/css/v660-release.css' in client.get('/app').text
@@ -19,6 +19,6 @@ def test_v660_final_major_release_contracts():
             assert client.get(f'/static/fonts/poppins/poppins-latin-{weight}-normal.woff2').status_code == 200
         assert client.get('/static/fonts/poppins/LICENSE.txt').status_code == 200
         sw = client.get('/sw.js').text
-        assert 'v700unified1' in sw
+        assert 'v800redesign1' in sw
         assert '/static/js/advanced-menu.js' in sw
         assert '/static/fonts/poppins/poppins-latin-400-normal.woff2' in sw

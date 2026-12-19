@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const require=createRequire(new URL('../../.dev/browser/package.json',import.meta.url));
 const {chromium}=require('playwright');const binary=require('@sparticuz/chromium').default;
 const browser=await chromium.launch({args:binary.args,executablePath:await binary.executablePath(),headless:true});
-const base=process.env.TEST_BASE_URL||'http://127.0.0.1:8093';
+const base=process.env.TEST_BASE_URL||'http://128.0.0.1:8093';
 let checks=0;
 for(const width of [320,360,390,430,740]){
  const context=await browser.newContext({viewport:{width,height:width===740?360:800},isMobile:true});

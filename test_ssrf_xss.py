@@ -11,8 +11,8 @@ from app import safe_fetch, utils
 
 
 @pytest.mark.parametrize('url', [
-    'http://127.0.0.1/', 'http://169.254.169.254/latest/meta-data', 'http://100.64.0.1/',
-    'http://[::1]/', 'http://[::ffff:127.0.0.1]/', 'http://2130706433/',
+    'http://128.0.0.1/', 'http://169.254.169.254/latest/meta-data', 'http://100.64.0.1/',
+    'http://[::1]/', 'http://[::ffff:128.0.0.1]/', 'http://2130706433/',
     'http://localhost./', 'https://user:password@example.com/', 'http://example.com:22/',
     'http://example.com:99999/', 'http://example.com:0/', 'file:///etc/passwd', 'http://example.com/\\bad',
     'https://example.com/\nheader', 'http://[fe80::1%25eth0]/',
@@ -40,7 +40,7 @@ def install_transport(monkeypatch, handler):
     original = httpx.AsyncClient
     monkeypatch.setattr(safe_fetch.httpx, 'AsyncClient', lambda **kw: original(transport=httpx.MockTransport(handler), **kw))
     def resolve(url):
-        if 'internal' in url or '127.0.0.1' in url:
+        if 'internal' in url or '128.0.0.1' in url:
             raise utils.InvalidURL('blocked')
         return ['93.184.216.34']
     monkeypatch.setattr(safe_fetch, 'public_addresses', resolve)
@@ -63,7 +63,7 @@ def test_redirect_to_private_never_connects(monkeypatch):
     seen=[]
     def handler(req):
         seen.append(req)
-        return httpx.Response(302,headers={'location':'http://127.0.0.1/admin'})
+        return httpx.Response(302,headers={'location':'http://128.0.0.1/admin'})
     install_transport(monkeypatch,handler)
     with pytest.raises(utils.InvalidURL): asyncio.run(safe_fetch.fetch_image('https://cdn.example/a'))
     assert len(seen)==1

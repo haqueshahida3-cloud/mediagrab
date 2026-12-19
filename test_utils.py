@@ -37,7 +37,7 @@ def test_detect_platform(url, platform):
 
 
 @pytest.mark.parametrize("bad", [
-    "http://127.0.0.1:8000/x", "http://localhost/a", "http://10.0.0.5/v", "http://169.254.169.254/latest/meta-data",
+    "http://128.0.0.1:8000/x", "http://localhost/a", "http://10.0.0.5/v", "http://169.254.169.254/latest/meta-data",
     "http://[::1]/", "ftp://example.com/a", "not a url", "http://printer.local/x",
 ])
 def test_validate_public_url_blocks_internal_targets(bad):

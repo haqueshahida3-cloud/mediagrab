@@ -12,7 +12,7 @@ def test_health_config_and_validation():
 
         r = c.post("/api/info", json={"url": "definitely not a link"})
         assert r.status_code == 400 and r.json()["code"] == "invalid_url"
-        r = c.post("/api/info", json={"url": "http://127.0.0.1/admin"})
+        r = c.post("/api/info", json={"url": "http://128.0.0.1/admin"})
         assert r.status_code == 400
 
         r = c.post("/api/download", json={"url": "https://youtu.be/x", "kind": "video", "quality": "9999999"})

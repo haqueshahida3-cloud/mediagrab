@@ -101,6 +101,12 @@
       <span class="ver-pill">V{{ version }}</span>
     </a>
   </div>
+  <nav class="v8-quick-nav" aria-label="{{ 'দ্রুত নেভিগেশন' if lang == 'bn' else 'Workspace shortcuts' }}">
+    <a href="/app#urlInput"><i data-icon="download"></i><span>{{ 'নতুন ডাউনলোড' if lang == 'bn' else 'New download' }}</span></a>
+    <a href="/tools"><i data-icon="sliders"></i><span>{{ 'Media Tools' if lang == 'bn' else 'Media Tools' }}</span></a>
+    <a href="/app?open=downloads"><i data-icon="layers"></i><span>{{ 'Queue' if lang == 'bn' else 'Queue' }}</span></a>
+    <a href="/app?open=history"><i data-icon="clock"></i><span>{{ 'Library' if lang == 'bn' else 'Library' }}</span></a>
+  </nav>
 
   <div class="topbar-actions">
     <button id="globalSearchBtn" class="global-search" type="button" aria-label="{{ 'পেজ ও কমান্ড খুঁজুন' if lang == 'bn' else 'Search pages and commands' }}" aria-haspopup="dialog" aria-controls="mgdaPalette" aria-expanded="false" title="Ctrl+K / Command+K"><i data-icon="search"></i><span class="gs-text" data-i18n="nav.searchShort">Search pages & tools</span><kbd>Ctrl K</kbd></button>

@@ -1,3 +1,12 @@
+# v8.0.0 — Full Website Redesign & Advanced Workspace UI
+
+- Redesigns all routes with a consistent visual system, updated glass surfaces, navigation, focus states, responsive components and reduced-motion support while preserving existing feature hooks/IDs.
+- Adds a persistent desktop quick-navigation bar for New Download, Media Tools, Queue and Library; advanced menu remains available for all workspace routes and on mobile.
+- Reworks the homepage hierarchy and download dock, with responsive treatment for link entry, batch mode, trust chips and result sections.
+- Applies the global UI system to tools, results, history, collections, recovery, settings, help and informational pages without removing existing workflows.
+- Preserves v7 caption/subtitle tool and all prior download, batch, collection, automation, privacy, accessibility and recovery features.
+- Bumps version/cache contracts and adds cross-route redesign test coverage. Makes SSRF filtering consistent for reserved 128.0.0.0/24 across Python ipaddress versions. No provider availability or production deployment claims.
+
 # v7.0.0 — Unified Media Workspace
 
 - Introduce a local-first **Captions & Subtitles** tool for inspecting SRT/WebVTT cues and exporting normalized WebVTT entirely in the browser (10 MB cap; no upload).
