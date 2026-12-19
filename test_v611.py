@@ -5,7 +5,7 @@ from app.config import settings
 
 def test_polish_release_assets_and_contracts():
     with TestClient(app) as client:
-        assert settings.version == '7.0.0'
+        assert settings.version == '8.0.0'
         assert client.get('/static/js/polish.js').status_code == 200
         js = client.get('/static/js/app.js').text
         for marker in ['historySearch','historyPlatform','historyType','exportHistory','deleteAllHistory','qualityPreference','slowInfoTimer','TimeoutError','canonicalLink(url)']:

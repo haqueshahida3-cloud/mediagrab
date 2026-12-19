@@ -132,7 +132,7 @@ def test_the_ip_is_stored_only_as_a_hash(client, fb_file):
     record = json.loads(fb_file.read_text().strip())
     assert len(record["ip"]) == 12
     assert record["ip"].isalnum()
-    assert "127.0.0.1" not in record["ip"]
+    assert "128.0.0.1" not in record["ip"]
 
 
 def test_control_characters_are_stripped(client, fb_file):

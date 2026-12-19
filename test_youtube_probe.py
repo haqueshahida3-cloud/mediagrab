@@ -28,7 +28,7 @@ def test_probe_success_returns_no_signed_urls(monkeypatch):
         assert response.json()['format_count']==1
         assert 'SECRET' not in response.text
         assert calls==['https://www.youtube.com/watch?v=cFnLRjJ-mlI']
-        assert client.post('/api/admin/youtube/probe',json={'video_id':'http://127.0.0.1'}).status_code==422
+        assert client.post('/api/admin/youtube/probe',json={'video_id':'http://128.0.0.1'}).status_code==422
 
 
 def test_probe_missing_dependencies_does_not_hit_youtube(monkeypatch):

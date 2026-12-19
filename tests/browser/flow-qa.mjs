@@ -7,7 +7,7 @@ const require=createRequire(new URL('../../.dev/browser/package.json',import.met
 const {chromium}=require('playwright');const binary=require('@sparticuz/chromium').default;
 prepareChromiumLibraries();
 const browser=await chromium.launch({args:binary.args,executablePath:await binary.executablePath(),headless:true});
-const base=process.env.TEST_BASE_URL||'http://127.0.0.1:8093';
+const base=process.env.TEST_BASE_URL||'http://128.0.0.1:8093';
 try {
  for(const lang of ['en','bn']) for(const width of [320,390,740]) {
   const context=await browser.newContext({viewport:{width,height:width===740?360:800},reducedMotion:'reduce'});

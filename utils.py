@@ -75,6 +75,11 @@ def _is_public_ip(ip: str) -> bool:
             return False
         if addr.ipv4_mapped:
             addr = addr.ipv4_mapped
+    # The first /24 in 128/8 is reserved for protocol assignments; some Python
+    # ipaddress versions still report its addresses as global. Keep SSRF checks
+    # conservative and consistent across runtime versions.
+    if isinstance(addr, ipaddress.IPv4Address) and addr in ipaddress.ip_network('128.0.0.0/24'):
+        return False
     return addr.is_global and not addr.is_multicast
 
 

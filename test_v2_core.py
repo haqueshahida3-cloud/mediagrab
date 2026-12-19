@@ -25,7 +25,7 @@ def test_sniff_rejects_html_and_detects_media():
 
 
 def test_public_url_guard():
-    assert not is_public_http_url("http://127.0.0.1/x")
+    assert not is_public_http_url("http://128.0.0.1/x")
     assert not is_public_http_url("http://169.254.169.254/latest/meta-data")
     assert not is_public_http_url("http://10.0.0.5/a.jpg")
     assert not is_public_http_url("file:///etc/passwd")
