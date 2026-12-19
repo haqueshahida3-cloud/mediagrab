@@ -313,6 +313,24 @@ async def config():
     }
 
 
+@app.get("/api/v1/capabilities", tags=["system"])
+async def api_capabilities():
+    """Discover the current API contract without probing external media services."""
+    return JSONResponse({
+        "contract_version": 1,
+        "app_version": settings.version,
+        "openapi": "/api/openapi.json",
+        "config": "/api/config",
+        "health": "/api/health",
+        "media": {"info": "/api/info", "formats": "/api/formats", "subtitles": "/api/subtitles"},
+        "jobs": {"create": "/api/download", "list": "/api/jobs",
+                 "status": "/api/jobs/{job_id}", "actions": ["cancel", "pause", "resume", "retry"]},
+        "format_size_status": ["exact", "estimated", "unknown"],
+        "request_id_header": "X-Request-ID",
+        "availability": "Source and format availability depend on upstream services.",
+    }, headers={"Cache-Control": "no-store"})
+
+
 @app.post("/api/info", tags=["media"])
 async def api_info(body: InfoRequest, request: Request):
     """Detect what a link contains (video / audio / playlist / photo / carousel / album / mixed) and list
