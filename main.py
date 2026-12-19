@@ -328,7 +328,7 @@ async def api_capabilities():
         "health": "/api/health",
         "media": {"info": "/api/info", "formats": "/api/formats", "subtitles": "/api/subtitles",
                   "batch_info": "/api/v1/media/batch-info", "batch_info_limit": 5},
-        "jobs": {"create": "/api/download", "list": "/api/jobs",
+        "jobs": {"create": "/api/download", "batch_create": "/api/v1/jobs/batch", "batch_limit": 5, "list": "/api/jobs",
                  "status": "/api/jobs/{job_id}", "actions": ["cancel", "pause", "resume", "retry"]},
         "format_size_status": ["exact", "estimated", "unknown"],
         "request_id_header": "X-Request-ID",
@@ -492,6 +492,34 @@ async def api_download(body: DownloadRequest, request: Request):
         playlist_index=body.playlist_index, title=title, thumbnail=thumb, label=label,
     )
     return manager.public(job)
+
+
+class BatchDownloadRequest(BaseModel):
+    entries: list[DownloadRequest] = Field(..., min_length=1, max_length=5)
+
+
+@app.post("/api/v1/jobs/batch", tags=["jobs"])
+async def api_batch_download(body: BatchDownloadRequest, request: Request):
+    """Explicit batch submission; partial success is possible. Never replay automatically."""
+    results = []
+    seen = set()
+    for index, entry in enumerate(body.entries):
+        key = entry.model_dump_json(exclude={"title", "thumbnail", "label"})
+        if key in seen:
+            results.append({"index": index, "status": "duplicate"})
+            continue
+        seen.add(key)
+        try:
+            job = await api_download(entry, request)
+            results.append({"index": index, "status": "created", "job": job})
+        except (HTTPException, MediaError, InvalidURL) as exc:
+            code = ("invalid_url" if isinstance(exc, InvalidURL) else
+                    exc.code if isinstance(exc, MediaError) else f"http_{exc.status_code}")
+            results.append({"index": index, "status": "error", "code": code})
+            if isinstance(exc, HTTPException) and exc.status_code == 429:
+                results.extend({"index": i, "status": "not_submitted"} for i in range(index + 1, len(body.entries)))
+                break
+    return JSONResponse({"results": results}, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/jobs", tags=["jobs"])
