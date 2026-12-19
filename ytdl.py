@@ -588,7 +588,7 @@ class InfoCache:
             if not item:
                 return None
             ts, info = item
-            if time.time() - ts > self.ttl:
+            if time.monotonic() - ts > self.ttl:
                 self._data.pop(key, None)
                 return None
             return copy.deepcopy(info)
@@ -597,13 +597,19 @@ class InfoCache:
         """Read-only access without copying (callers must not mutate the result)."""
         with self._lock:
             item = self._data.get(key)
-            if not item or time.time() - item[0] > self.ttl:
+            if not item:
+                return None
+            if time.monotonic() - item[0] > self.ttl:
+                self._data.pop(key, None)
                 return None
             return item[1]
 
     def set(self, key: str, info: dict) -> None:
         with self._lock:
-            self._data[key] = (time.time(), info)
+            now = time.monotonic()
+            for stale in [k for k, (ts, _) in self._data.items() if now - ts > self.ttl]:
+                self._data.pop(stale, None)
+            self._data[key] = (now, info)
             if len(self._data) > self.max_items:
                 oldest = sorted(self._data.items(), key=lambda kv: kv[1][0])[: len(self._data) - self.max_items]
                 for k, _ in oldest:
@@ -614,7 +620,8 @@ class InfoCache:
             self._data.pop(key, None)
 
     def __len__(self) -> int:
-        return len(self._data)
+        with self._lock:
+            return len(self._data)
 
 
 info_cache = InfoCache(settings.info_cache_ttl)
