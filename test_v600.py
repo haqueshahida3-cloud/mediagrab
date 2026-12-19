@@ -5,7 +5,7 @@ from app.config import settings
 
 def test_v600_visible_platform_cleanup():
     with TestClient(app) as client:
-        assert settings.version=='8.0.0'
+        assert settings.version=='9.0.0'
         for lang in ['en','bn']:
             client.cookies.set('mg_lang',lang)
             for path in ['/app','/platforms','/']:

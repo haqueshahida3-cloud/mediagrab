@@ -1,3 +1,11 @@
+# v9.0.0 — Professional Website Redesign
+
+- Replaces the v8 decorative glass/glow treatment with a calmer professional interface: restrained blue palette, neutral surfaces, consistent borders, reduced shadows and clear type hierarchy.
+- Refreshes homepage, top navigation, sidebar, cards, forms, tools, tables, drawers, results, settings, and information pages without removing existing features or element contracts.
+- Keeps desktop quick navigation, advanced menu, Poppins/Hind typography, theme selection, responsive layouts, visible keyboard focus, and reduced-motion support.
+- Preserves video/audio/photo/gallery/playlist, captions, batch, scheduler, collections, automation, profiles, history/recovery, privacy and diagnostics workflows.
+- Adds cross-route design and feature-preservation contracts; version/cache bumped to 9.0.0.
+
 # v8.0.0 — Full Website Redesign & Advanced Workspace UI
 
 - Redesigns all routes with a consistent visual system, updated glass surfaces, navigation, focus states, responsive components and reduced-motion support while preserving existing feature hooks/IDs.
