@@ -578,6 +578,8 @@ async def resume_job(job_id: str, request: Request):
 async def retry_job(job_id: str, request: Request):
     _job_or_404(job_id)
     limiter.enforce(f"dl:{client_ip(request)}", settings.rate_limit_download)
+    if manager.active_count(client_ip(request)) >= settings.max_jobs_per_ip:
+        raise HTTPException(429, "Too many active downloads; wait before retrying.")
     return manager.public(manager.retry(job_id))
 
 
