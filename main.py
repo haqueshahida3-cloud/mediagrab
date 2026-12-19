@@ -176,6 +176,10 @@ class InfoRequest(BaseModel):
     playlist: bool = False
 
 
+class BatchInfoRequest(BaseModel):
+    entries: list[InfoRequest] = Field(..., min_length=1, max_length=5)
+
+
 class DownloadOptions(BaseModel):
     aspect_ratio: Literal["original", "16:9", "9:16", "1:1", "4:5"] = "original"
     tiktok_watermark: bool = False
@@ -322,7 +326,8 @@ async def api_capabilities():
         "openapi": "/api/openapi.json",
         "config": "/api/config",
         "health": "/api/health",
-        "media": {"info": "/api/info", "formats": "/api/formats", "subtitles": "/api/subtitles"},
+        "media": {"info": "/api/info", "formats": "/api/formats", "subtitles": "/api/subtitles",
+                  "batch_info": "/api/v1/media/batch-info", "batch_info_limit": 5},
         "jobs": {"create": "/api/download", "list": "/api/jobs",
                  "status": "/api/jobs/{job_id}", "actions": ["cancel", "pause", "resume", "retry"]},
         "format_size_status": ["exact", "estimated", "unknown"],
@@ -339,6 +344,31 @@ async def api_info(body: InfoRequest, request: Request):
     url = await run_in_threadpool(validate_public_url, body.url)
     result = await run_in_threadpool(analyze, url, body.playlist)
     return build_any(result, url)
+
+
+@app.post("/api/v1/media/batch-info", tags=["media"])
+async def api_batch_info(body: BatchInfoRequest, request: Request):
+    """Inspect up to five links sequentially; never create download jobs."""
+    results = []
+    seen = set()
+    for index, entry in enumerate(body.entries):
+        key = (entry.url.strip(), entry.playlist)
+        if key in seen:
+            results.append({"index": index, "status": "duplicate"})
+            continue
+        seen.add(key)
+        try:
+            data = await api_info(entry, request)
+            results.append({"index": index, "status": "ok", "data": data})
+        except InvalidURL:
+            results.append({"index": index, "status": "error", "code": "invalid_url"})
+        except MediaError as exc:
+            results.append({"index": index, "status": "error", "code": exc.code})
+        except HTTPException as exc:
+            if exc.status_code == 429:
+                raise
+            results.append({"index": index, "status": "error", "code": f"http_{exc.status_code}"})
+    return JSONResponse({"results": results}, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/formats", tags=["media"])
