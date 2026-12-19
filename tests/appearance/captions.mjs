@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const source = readFileSync(new URL('../../captions.js', import.meta.url), 'utf8');
+const { parseCaptions, formatWebVtt, captionSummary } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+
+const srt = '\uFEFF1\r\n00:00:01,250 --> 00:00:03,000\r\nHello <i>world</i>\r\n\r\n2\r\n00:00:04,000 --> 00:00:05,500\r\nSecond line\r\ncontinues';
+const cues = parseCaptions(srt);
+assert.equal(cues.length, 2);
+assert.equal(cues[0].start, 1250);
+assert.equal(cues[0].end, 3000);
+assert.equal(cues[1].text, 'Second line\ncontinues');
+assert.deepEqual(captionSummary(cues), { cues: 2, durationMs: 5500, coveredMs: 3250 });
+const vtt = formatWebVtt(cues);
+assert.ok(vtt.startsWith('WEBVTT\n\n1\n00:00:01.250 --> 00:00:03.000'));
+assert.deepEqual(parseCaptions(vtt).map(({ start, end, text }) => ({ start, end, text })), cues.map(({ start, end, text }) => ({ start, end, text })));
+const malformed = parseCaptions('WEBVTT\n\nX\n00:00:02.000 --> 00:00:01.000\nBackwards\n\n00:00:01.000 --> 00:00:02.000\nValid');
+assert.equal(malformed.length, 1);
+assert.equal(malformed[0].text, 'Valid');
+const max = Array.from({ length: 10002 }, (_, i) => `${i}\n00:00:00.000 --> 00:00:01.000\nCue ${i}`).join('\n\n');
+assert.equal(parseCaptions(max).length, 10000);
+assert.equal(parseCaptions('empty').length, 0);
+console.log('Local SRT/VTT parser, summary, safe export and cue cap passed');

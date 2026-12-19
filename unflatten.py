@@ -17,6 +17,7 @@ MANIFEST = {
  "dedupe.js": "static/js/dedupe.js",
  "workspace-tools.js": "static/js/workspace-tools.js",
  "advanced-menu.js": "static/js/advanced-menu.js",
+ "captions.js": "static/js/captions.js",
  "v660-release.css": "static/css/v660-release.css",
  "poppins-latin-400-normal.woff2": "static/fonts/poppins/poppins-latin-400-normal.woff2",
  "poppins-latin-500-normal.woff2": "static/fonts/poppins/poppins-latin-500-normal.woff2",

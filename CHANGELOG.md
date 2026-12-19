@@ -1,3 +1,11 @@
+# v7.0.0 — Unified Media Workspace
+
+- Introduce a local-first **Captions & Subtitles** tool for inspecting SRT/WebVTT cues and exporting normalized WebVTT entirely in the browser (10 MB cap; no upload).
+- Unify media workflows under existing Studio, Queue, Library, Collections, Tools and Recovery navigation; advanced menu now links directly to subtitle tools.
+- Expand release readiness with v7 asset/version/cache contracts and caption parser tests; preserve previous batch, formats, automation, library and privacy flows.
+- Retain v6.6 homepage refresh and self-hosted Poppins with Bengali fallback, accessibility preferences, and privacy-safe diagnostics.
+- Do not claim provider support, availability or downloads from the new caption inspector; no cloud sync/backup added.
+
 # v6.6.0 — Final Major Workspace Release
 
 - **Unified Download Studio:** consolidate single, playlist/gallery and batch entry points with explicit source-information and pre-queue review; retain existing support and report source-dependent availability honestly.

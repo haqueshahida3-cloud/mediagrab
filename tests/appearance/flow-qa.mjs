@@ -46,16 +46,16 @@ console.log('Flow QA: 251-job batching, read timeout, offline polling, cancel ra
 {
  const id='0123456789abcdef';const state={jobMeta:{[id]:{req:{url:'source'}}},jobs:new Map(),pending:[]};let fail=true,scheduled;
  const body=src.slice(src.indexOf('let recoveryPending ='),src.indexOf('/* ------------------------------------------------------------------ events */'));
- const harness=new Function('state','navigator','readJobBatches','api','renderQueue','updateBadge','persistJobs','ensurePolling','pumpPending','setTimeout','clearTimeout',body+';return {restoreJobs,pending:()=>recoveryPending};')(state,{onLine:true},async()=>{if(fail)throw Error('offline');return {jobs:[{id,status:'downloading'}],missing:[]};},()=>{},()=>{},()=>{},()=>{},()=>{},()=>{},fn=>{scheduled=fn;return 1;},()=>{});
+ const harness=new Function('state','navigator','readJobBatches','api','renderQueue','updateBadge','persistJobs','ensurePolling','pumpPending','setTimeout','clearTimeout','drawRecoveryCenter',body+';return {restoreJobs,pending:()=>recoveryPending};')(state,{onLine:true},async()=>{if(fail)throw Error('offline');return {jobs:[{id,status:'downloading'}],missing:[]};},()=>{},()=>{},()=>{},()=>{},()=>{},()=>{},fn=>{scheduled=fn;return 1;},()=>{},()=>{});
  await harness.restoreJobs();assert.equal(harness.pending(),true);assert.equal(typeof scheduled,'function');assert.equal(state.jobs.size,0);
  fail=false;await scheduled();assert.equal(harness.pending(),false);assert.equal(state.jobs.get(id).status,'downloading');
 }
 // Actual submission implementation: unknown restored queue blocks POST; concurrent identical clicks share it.
 {
  const body=src.slice(src.indexOf('async function submitJob('),src.indexOf('function registerJob('));
- const state={jobs:new Map(),jobMeta:{}};let recovering=true,posts=0,resolve;
- const make=new Function('state','ACTIVE','submitKey','pendingSubmits','api','registerJob','toast','t','truncate','openDrawer','ui','restoreJobs','let recoveryPending=true;'+body+';return {submitJob,ready:()=>{recoveryPending=false;}};');
- const harness=make(state,new Set(['queued']),b=>JSON.stringify(b),new Map(),async()=>{posts++;return new Promise(r=>{resolve=r;});},()=>{},()=>{},k=>k,s=>s,()=>{},{lang:'en'},async()=>{});
+ const state={jobs:new Map(),jobMeta:{},rules:[],uncertain:[],collections:[]};let recovering=true,posts=0,resolve;
+ const make=new Function('state','ACTIVE','submitKey','pendingSubmits','api','registerJob','toast','t','truncate','openDrawer','ui','restoreJobs','planRequestKey','let recoveryPending=true;'+body+';return {submitJob,ready:()=>{recoveryPending=false;}};');
+ const harness=make(state,new Set(['queued']),b=>JSON.stringify(b),new Map(),async()=>{posts++;return new Promise(r=>{resolve=r;});},()=>{},()=>{},k=>k,s=>s,()=>{},{lang:'en'},async()=>{},b=>JSON.stringify(b));
  await assert.rejects(harness.submitJob({url:'x'}),/Previous queue/);assert.equal(posts,0);
  harness.ready();const a=harness.submitJob({url:'x'}),b=harness.submitJob({url:'x'});assert.equal(posts,1);resolve({id:'new',url:'x'});assert.equal((await a).id,(await b).id);
 }
