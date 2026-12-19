@@ -20,6 +20,7 @@ MANIFEST = {
  "captions.js": "static/js/captions.js",
  "v660-release.css": "static/css/v660-release.css",
  "v800-redesign.css": "static/css/v800-redesign.css",
+ "v900-professional.css": "static/css/v900-professional.css",
  "poppins-latin-400-normal.woff2": "static/fonts/poppins/poppins-latin-400-normal.woff2",
  "poppins-latin-500-normal.woff2": "static/fonts/poppins/poppins-latin-500-normal.woff2",
  "poppins-latin-600-normal.woff2": "static/fonts/poppins/poppins-latin-600-normal.woff2",

@@ -35,7 +35,7 @@ try {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`gallery overflow ${lang}/${width}`);
   // Diagnostics copy is deliberately user initiated; inspect only allowlisted report.
   await page.goto(base+'/app?open=settings');await page.locator('#openDiagnostics').click();await page.waitForSelector('#diagnosticsReport');
-  const report=JSON.parse(await page.locator('#diagnosticsReport').textContent());assert.equal(report.version,'8.0.0');assert.deepEqual(Object.keys(report).sort(),['app','version','online','connection','serviceWorker','controlled'].sort());
+  const report=JSON.parse(await page.locator('#diagnosticsReport').textContent());assert.equal(report.version,'9.0.0');assert.deepEqual(Object.keys(report).sort(),['app','version','online','connection','serviceWorker','controlled'].sort());
   assert.deepEqual(errors,[],`JS errors ${lang}/${width}`);await context.close();
  }
  console.log('EN/BN mobile/tablet/desktop collection selection, paused queue reorder, explicit gallery payload and safe diagnostics passed');
