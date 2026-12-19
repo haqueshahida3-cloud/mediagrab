@@ -483,7 +483,12 @@ class JobManager:
                     job.attempts += 1
                     job.status, job.stage = "preparing", "retrying"
                     job.speed = job.eta = None
-                    time.sleep(3)
+                    # Bounded exponential backoff, interruptible by pause/cancel.
+                    deadline = time.monotonic() + min(30, 3 * (2 ** min(job.attempts - 1, 4)))
+                    while time.monotonic() < deadline and not self._stop_requested(job):
+                        time.sleep(min(0.25, max(0, deadline - time.monotonic())))
+                    if self._stop_requested(job):
+                        break
                     continue  # partial files are kept → resume
                 self._fail(job, code, msg)
                 monitor.result(area, job.platform, False)
