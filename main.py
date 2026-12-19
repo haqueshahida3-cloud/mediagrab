@@ -105,6 +105,12 @@ async def api_request_trace(request: Request, call_next):
     request.state.request_id = uuid4().hex
     response = await call_next(request)
     response.headers["X-Request-ID"] = request.state.request_id
+    # Job status and API metadata must not be replayed from intermediary caches.
+    # Preserve media streaming, thumbnail caching and existing explicit policies.
+    if request.url.path in ("/api/health", "/api/config", "/api/jobs") or (
+        request.url.path.startswith("/api/jobs/") and not request.url.path.endswith("/file")
+    ):
+        response.headers["Cache-Control"] = "no-store"
     return response
 
 
@@ -147,7 +153,8 @@ async def unhandled_error_handler(request: Request, exc: Exception):
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(_: Request, exc: RequestValidationError):
     first = (exc.errors() or [{}])[0]
-    field = ".".join(str(x) for x in first.get("loc", [])[1:]) or "request"
+    field = ".".join(str(x) for x in first.get("loc", [])[1:]
+                     if isinstance(x, int) or (isinstance(x, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", x))) or "request"
     return JSONResponse({"error": f"Invalid {field}: check the supplied value", "code": "validation"},
                         status_code=422)
 
@@ -167,6 +174,10 @@ def client_ip(request: Request) -> str:
 class InfoRequest(BaseModel):
     url: str = Field(..., min_length=4, max_length=4096)
     playlist: bool = False
+
+
+class BatchInfoRequest(BaseModel):
+    entries: list[InfoRequest] = Field(..., min_length=1, max_length=5)
 
 
 class DownloadOptions(BaseModel):
@@ -306,6 +317,25 @@ async def config():
     }
 
 
+@app.get("/api/v1/capabilities", tags=["system"])
+async def api_capabilities():
+    """Discover the current API contract without probing external media services."""
+    return JSONResponse({
+        "contract_version": 1,
+        "app_version": settings.version,
+        "openapi": "/api/openapi.json",
+        "config": "/api/config",
+        "health": "/api/health",
+        "media": {"info": "/api/info", "formats": "/api/formats", "subtitles": "/api/subtitles",
+                  "batch_info": "/api/v1/media/batch-info", "batch_info_limit": 5},
+        "jobs": {"create": "/api/download", "batch_create": "/api/v1/jobs/batch", "batch_limit": 5, "list": "/api/jobs",
+                 "status": "/api/jobs/{job_id}", "actions": ["cancel", "pause", "resume", "retry"]},
+        "format_size_status": ["exact", "estimated", "unknown"],
+        "request_id_header": "X-Request-ID",
+        "availability": "Source and format availability depend on upstream services.",
+    }, headers={"Cache-Control": "no-store"})
+
+
 @app.post("/api/info", tags=["media"])
 async def api_info(body: InfoRequest, request: Request):
     """Detect what a link contains (video / audio / playlist / photo / carousel / album / mixed) and list
@@ -314,6 +344,31 @@ async def api_info(body: InfoRequest, request: Request):
     url = await run_in_threadpool(validate_public_url, body.url)
     result = await run_in_threadpool(analyze, url, body.playlist)
     return build_any(result, url)
+
+
+@app.post("/api/v1/media/batch-info", tags=["media"])
+async def api_batch_info(body: BatchInfoRequest, request: Request):
+    """Inspect up to five links sequentially; never create download jobs."""
+    results = []
+    seen = set()
+    for index, entry in enumerate(body.entries):
+        key = (entry.url.strip(), entry.playlist)
+        if key in seen:
+            results.append({"index": index, "status": "duplicate"})
+            continue
+        seen.add(key)
+        try:
+            data = await api_info(entry, request)
+            results.append({"index": index, "status": "ok", "data": data})
+        except InvalidURL:
+            results.append({"index": index, "status": "error", "code": "invalid_url"})
+        except MediaError as exc:
+            results.append({"index": index, "status": "error", "code": exc.code})
+        except HTTPException as exc:
+            if exc.status_code == 429:
+                raise
+            results.append({"index": index, "status": "error", "code": f"http_{exc.status_code}"})
+    return JSONResponse({"results": results}, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/formats", tags=["media"])
@@ -439,6 +494,34 @@ async def api_download(body: DownloadRequest, request: Request):
     return manager.public(job)
 
 
+class BatchDownloadRequest(BaseModel):
+    entries: list[DownloadRequest] = Field(..., min_length=1, max_length=5)
+
+
+@app.post("/api/v1/jobs/batch", tags=["jobs"])
+async def api_batch_download(body: BatchDownloadRequest, request: Request):
+    """Explicit batch submission; partial success is possible. Never replay automatically."""
+    results = []
+    seen = set()
+    for index, entry in enumerate(body.entries):
+        key = entry.model_dump_json(exclude={"title", "thumbnail", "label"})
+        if key in seen:
+            results.append({"index": index, "status": "duplicate"})
+            continue
+        seen.add(key)
+        try:
+            job = await api_download(entry, request)
+            results.append({"index": index, "status": "created", "job": job})
+        except (HTTPException, MediaError, InvalidURL) as exc:
+            code = ("invalid_url" if isinstance(exc, InvalidURL) else
+                    exc.code if isinstance(exc, MediaError) else f"http_{exc.status_code}")
+            results.append({"index": index, "status": "error", "code": code})
+            if isinstance(exc, HTTPException) and exc.status_code == 429:
+                results.extend({"index": i, "status": "not_submitted"} for i in range(index + 1, len(body.entries)))
+                break
+    return JSONResponse({"results": results}, headers={"Cache-Control": "no-store"})
+
+
 @app.get("/api/jobs", tags=["jobs"])
 async def list_jobs(ids: str = Query("", max_length=4000)):
     wanted = [i for i in ids.split(",") if re.fullmatch(r"[a-f0-9]{16}", i)][:100]
@@ -495,6 +578,8 @@ async def resume_job(job_id: str, request: Request):
 async def retry_job(job_id: str, request: Request):
     _job_or_404(job_id)
     limiter.enforce(f"dl:{client_ip(request)}", settings.rate_limit_download)
+    if manager.active_count(client_ip(request)) >= settings.max_jobs_per_ip:
+        raise HTTPException(429, "Too many active downloads; wait before retrying.")
     return manager.public(manager.retry(job_id))
 
 
