@@ -479,7 +479,9 @@ class JobManager:
                     code, msg = getattr(e, "code", "failed"), e.message
                 else:
                     code, msg = humanize_error(str(e))
-                if code in TRANSIENT_CODES and job.attempts < settings.auto_retries:
+                # Upstream access refusal and throttling require a later explicit retry,
+                # not repeated automatic requests from the same worker.
+                if code in TRANSIENT_CODES and code not in {"forbidden", "rate_limited"} and job.attempts < settings.auto_retries:
                     job.attempts += 1
                     job.status, job.stage = "preparing", "retrying"
                     job.speed = job.eta = None
