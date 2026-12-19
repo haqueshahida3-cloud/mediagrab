@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import time
+from uuid import uuid4
 from contextlib import asynccontextmanager
 from typing import Literal
 from urllib.parse import quote, unquote, urlparse
@@ -96,6 +97,17 @@ app.add_middleware(GZipMiddleware, minimum_size=800, exclude_content_types=DEFAU
     "video/*", "application/octet-stream", "image/heic", "application/x-subrip"))
 
 
+# API correlation IDs are generated locally; never trust or log caller-supplied IDs.
+@app.middleware("http")
+async def api_request_trace(request: Request, call_next):
+    if not request.url.path.startswith("/api/"):
+        return await call_next(request)
+    request.state.request_id = uuid4().hex
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request.state.request_id
+    return response
+
+
 # ---------------------------------------------------------------------------- errors
 @app.exception_handler(MediaError)
 async def media_error_handler(_: Request, exc: MediaError):
@@ -122,17 +134,21 @@ async def unhandled_error_handler(request: Request, exc: Exception):
     Without this, an unexpected exception leaves a bare 500 that the UI cannot explain and that
     leaves nothing in the Render log stream beyond an ASGI traceback.
     """
-    monitor.error("request", request.url.path, "unhandled", f"{type(exc).__name__}: {exc}",
-                  request.url.path, [repr(exc)[:300]])
+    request_id = getattr(request.state, "request_id", None) or uuid4().hex
+    route = request.scope.get("route")
+    route_template = getattr(route, "path", "unknown")
+    monitor.error("request", route_template, "unhandled", type(exc).__name__,
+                  route_template, [f"request_id={request_id}"])
     return JSONResponse({"error": "Something went wrong on our side. Please try again in a moment.",
-                         "code": "server_error"}, status_code=500)
+                         "code": "server_error", "request_id": request_id}, status_code=500,
+                        headers={"X-Request-ID": request_id})
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(_: Request, exc: RequestValidationError):
     first = (exc.errors() or [{}])[0]
     field = ".".join(str(x) for x in first.get("loc", [])[1:]) or "request"
-    return JSONResponse({"error": f"Invalid {field}: {first.get('msg', 'bad value')}", "code": "validation"},
+    return JSONResponse({"error": f"Invalid {field}: check the supplied value", "code": "validation"},
                         status_code=422)
 
 
