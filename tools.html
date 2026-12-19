@@ -24,6 +24,7 @@
     <button type="button" role="tab" id="toolTab-frame" aria-controls="toolPanel-frame" aria-selected="false" tabindex="-1" data-tool="frame"><i data-icon="camera"></i><span data-i18n="tl.frame">{{ "থাম্বনেইল ও ফ্রেম" if bn else "Thumbnails & frames" }}</span></button>
     <button type="button" role="tab" id="toolTab-photos" aria-controls="toolPanel-photos" aria-selected="false" tabindex="-1" data-tool="photos"><i data-icon="images"></i><span data-i18n="tl.photos">{{ "ছবি ডাউনলোডার" if bn else "Image downloader" }}</span></button>
     <button type="button" role="tab" id="toolTab-meta" aria-controls="toolPanel-meta" aria-selected="false" tabindex="-1" data-tool="meta"><i data-icon="info"></i><span data-i18n="tl.meta">{{ "মেটাডেটা ভিউয়ার" if bn else "Metadata viewer" }}</span></button>
+    <button type="button" role="tab" id="toolTab-captions" aria-controls="toolPanel-captions" aria-selected="false" tabindex="-1" data-tool="captions"><i data-icon="file-text"></i><span>{{ "সাবটাইটেল টুল" if bn else "Captions & subtitles" }}</span></button>
   </div>
 
   <div class="tool-panel" id="toolPanel-audio" role="tabpanel" aria-labelledby="toolTab-audio" tabindex="0" data-panel-tool="audio">
@@ -60,6 +61,13 @@
       <h2><i data-icon="info"></i><span data-i18n="tl.meta">{{ "মেটাডেটা ভিউয়ার" if bn else "Metadata viewer" }}</span></h2>
       <p data-i18n="tl.metaD">{{ "রেজোলিউশন, কোডেক, বিটরেট, ফ্রেম রেট, ফাইল সাইজ, ট্যাগ ও ক্যামেরার EXIF তথ্য দেখুন।" if bn else "See resolution, codecs, bitrate, frame rate, file size, tags and camera EXIF data." }}</p>
       <div class="tool-ui" id="metaUi"></div>
+    </div>
+  </div>
+  <div class="tool-panel hidden" id="toolPanel-captions" role="tabpanel" aria-labelledby="toolTab-captions" tabindex="0" data-panel-tool="captions">
+    <div class="card tool-card">
+      <h2><i data-icon="file-text"></i><span>{{ "সাবটাইটেল টুল" if bn else "Captions & subtitles" }}</span></h2>
+      <p>{{ "SRT ও WebVTT ফাইল ব্রাউজারেই পড়ুন এবং WebVTT-তে রূপান্তর করুন। কোনো ফাইল সার্ভারে পাঠানো হয় না।" if bn else "Inspect SRT and WebVTT captions and convert them to WebVTT locally in your browser. Files are never uploaded." }}</p>
+      <div class="tool-ui" id="captionsUi"></div>
     </div>
   </div>
 </section>

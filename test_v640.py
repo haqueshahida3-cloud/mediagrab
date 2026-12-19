@@ -5,7 +5,7 @@ from app.config import settings
 
 def test_v640_assets_and_contracts():
     with TestClient(app) as client:
-        assert settings.version == '6.6.0'
+        assert settings.version == '7.0.0'
         assert client.get('/static/js/smart-collections.js').status_code == 200
         assert client.get('/static/js/batch-scheduler.js').status_code == 200
         assert client.get('/static/js/virtual-list.js').status_code == 200
@@ -20,7 +20,7 @@ def test_v640_assets_and_contracts():
         assert 'workspace-tools.js' in js
         assert 'Batch Composer' in js
         assert 'Format Advisor' in js
-        assert 'v660finalmajor1' in html
+        assert 'v700unified1' in html
         assert 'v640workspace1' in client.get('/sw.js').text
         # previous release suffixes are still present in the cache chain
         assert 'v622collections1' in client.get('/sw.js').text

@@ -6,11 +6,12 @@ import {
 import { validateFiles, desktopDrop } from './file-drop.js';
 import { makeZip } from './zip.js';
 import { readExif, describeExif } from './exif.js';
+import { parseCaptions, formatWebVtt, captionSummary } from './captions.js';
 
 let config = null;
 const maxMb = () => config?.max_upload_mb || 200;
 const ttl = () => config?.file_ttl_minutes || 30;
-const TOOLS = ['audio', 'image', 'frame', 'photos', 'meta'];
+const TOOLS = ['audio', 'image', 'frame', 'photos', 'meta', 'captions'];
 const inited = new Set();
 let currentTool = 'audio';
 const fileHandlers = new Map();
@@ -106,7 +107,7 @@ function showTool(name) {
   currentTool = name;
   $$('.tools-tabs [data-tool]').forEach((b) => { b.classList.toggle('active', b.dataset.tool === name); b.setAttribute('aria-selected', String(b.dataset.tool === name)); b.tabIndex = b.dataset.tool === name ? 0 : -1; });
   $$('[data-panel-tool]').forEach((p) => p.classList.toggle('hidden', p.dataset.panelTool !== name));
-  if (!inited.has(name)) { inited.add(name); ({ audio: initAudio, image: initImage, frame: initFrame, photos: initPhotos, meta: initMeta })[name](); }
+  if (!inited.has(name)) { inited.add(name); ({ audio: initAudio, image: initImage, frame: initFrame, photos: initPhotos, meta: initMeta, captions: initCaptions })[name](); }
   if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
 }
 
@@ -435,6 +436,39 @@ function initMeta() {
       }
     });
   });
+}
+
+/* ------------------------------------------------------------------ local captions tool */
+function initCaptions() {
+  const root = $('#captionsUi');
+  const bn = document.documentElement.lang === 'bn';
+  root.innerHTML = `<label class="caption-drop" id="captionDrop" tabindex="0"><input id="captionFile" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" hidden><span class="dz-ic">${icon('upload')}</span><b>${bn ? 'SRT বা VTT ফাইল নির্বাচন করুন' : 'Choose an SRT or VTT file'}</b><small>${bn ? 'সর্বোচ্চ 10 MB · প্রক্রিয়াকরণ শুধুই এই ব্রাউজারে' : 'Up to 10 MB · processed only in this browser'}</small></label><div class="tool-result" id="captionResult" role="status"></div>`;
+  const input = $('#captionFile'), drop = $('#captionDrop'), result = $('#captionResult');
+  const process = async (file) => {
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { result.textContent = bn ? 'ফাইল 10 MB-এর বেশি।' : 'File exceeds the 10 MB local-processing limit.'; return; }
+    if (!/\.(srt|vtt)$/i.test(file.name)) { result.textContent = bn ? 'শুধু .srt বা .vtt ফাইল সমর্থিত।' : 'Only .srt and .vtt files are supported.'; return; }
+    try {
+      const cues = parseCaptions(await file.text());
+      if (!cues.length) { result.textContent = bn ? 'কোনো বৈধ caption cue পাওয়া যায়নি।' : 'No valid caption cues were found.'; return; }
+      const summary = captionSummary(cues);
+      const preview = cues.slice(0, 5).map((c) => `<li><time>${esc(fmtDur(c.start / 1000))}–${esc(fmtDur(c.end / 1000))}</time><span>${esc(c.text)}</span></li>`).join('');
+      result.innerHTML = `<div class="caption-summary"><b>${esc(file.name)}</b><span>${localDigits(summary.cues)} ${bn ? 'টি cue' : 'cues'}</span><span>${esc(fmtDur(summary.durationMs / 1000))}</span></div><ol class="caption-preview">${preview}</ol><button type="button" class="btn btn-primary" id="captionExport">${icon('download')}<span>${bn ? 'WebVTT ডাউনলোড' : 'Download WebVTT'}</span></button>`;
+      $('#captionExport').onclick = () => {
+        const blob = new Blob([formatWebVtt(cues)], { type: 'text/vtt;charset=utf-8' });
+        const url = URL.createObjectURL(blob); const a = document.createElement('a');
+        a.href = url; a.download = file.name.replace(/\.(srt|vtt)$/i, '') + '.vtt';
+        document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      };
+      hydrateIcons(result);
+    } catch { result.textContent = bn ? 'ফাইলটি পড়া যায়নি।' : 'Could not read this caption file.'; }
+  };
+  fileHandlers.set('captions', (files) => process(files?.[0]));
+  input.addEventListener('change', () => { process(input.files?.[0]); input.value = ''; });
+  drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', (e) => { if (!drop.contains(e.relatedTarget)) drop.classList.remove('over'); });
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); process(e.dataTransfer.files?.[0]); });
 }
 
 /* ------------------------------------------------------------------ init */
