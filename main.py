@@ -335,6 +335,7 @@ async def api_formats(body: InfoRequest, request: Request):
             "channels": f.get("audio_channels"), "dynamic_range": f.get("dynamic_range"),
             "size": f.get("filesize") or f.get("filesize_approx"), "approx": not f.get("filesize"),
             "protocol": f.get("protocol"), "language": f.get("language"),
+            "size_status": "exact" if f.get("filesize") else ("estimated" if f.get("filesize_approx") else "unknown"),
         })
     return {
         "id": raw.get("id"), "title": nice_title(raw) if raw else None, "duration": raw.get("duration"),
@@ -356,11 +357,13 @@ async def api_download(body: DownloadRequest, request: Request):
             raise HTTPException(400, "Unknown audio format")
         label = AUDIO_PRESETS[quality]["tag"]
     elif body.kind == "gallery":
-        items = sorted({i for i in (body.items or []) if 1 <= i <= settings.max_gallery_items})
+        if body.items is not None and (not body.items or any(i < 1 or i > settings.max_gallery_items for i in body.items)):
+            raise HTTPException(400, "Invalid gallery selection; select at least one valid item")
+        items = sorted(set(body.items or []))
         quality = "all" if not items else "items"
         label = ""
     else:
-        if quality != "best" and not (quality.isdigit() and 100 <= int(quality) <= 8640):
+        if quality != "best" and not (re.fullmatch(r"[0-9]{1,4}", quality) and 100 <= int(quality) <= 8640):
             raise HTTPException(400, "Invalid video quality")
         label = (body.label or (f"{quality}p" if quality != "best" else "best")).strip()
 
