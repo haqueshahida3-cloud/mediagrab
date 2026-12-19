@@ -105,6 +105,12 @@ async def api_request_trace(request: Request, call_next):
     request.state.request_id = uuid4().hex
     response = await call_next(request)
     response.headers["X-Request-ID"] = request.state.request_id
+    # Job status and API metadata must not be replayed from intermediary caches.
+    # Preserve media streaming, thumbnail caching and existing explicit policies.
+    if request.url.path in ("/api/health", "/api/config", "/api/jobs") or (
+        request.url.path.startswith("/api/jobs/") and not request.url.path.endswith("/file")
+    ):
+        response.headers["Cache-Control"] = "no-store"
     return response
 
 
@@ -147,7 +153,8 @@ async def unhandled_error_handler(request: Request, exc: Exception):
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(_: Request, exc: RequestValidationError):
     first = (exc.errors() or [{}])[0]
-    field = ".".join(str(x) for x in first.get("loc", [])[1:]) or "request"
+    field = ".".join(str(x) for x in first.get("loc", [])[1:]
+                     if isinstance(x, int) or (isinstance(x, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", x))) or "request"
     return JSONResponse({"error": f"Invalid {field}: check the supplied value", "code": "validation"},
                         status_code=422)
 
