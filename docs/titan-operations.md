@@ -35,6 +35,18 @@ The admin overview adds these fields inside `titan`.
 | `concurrency.memory_percent` | Last sampled cgroup usage as an integer percent in adaptive mode, or null when unavailable. |
 | `recovery.enabled`, `recovery.restored`, `recovery.journal_errors` | Whether persistence is active, records recovered during startup, and failed journal writes. |
 
+## Current Free Plan profile
+
+Use two download slots and two extraction slots as the configured ceilings on the current 512 MiB instance. Adaptive download concurrency and the admission guard are enabled. Keep `TITAN_PERSISTENT_JOBS=0` until a durable disk is available. The active admission cap is 128 queued and running jobs. The configured ceilings can be observed in service configuration and authenticated admin metrics. Actual admission depends on current pressure.
+
+Production smoke testing should use authorized media, check the public health revision before and after the run, and keep concurrent probes within the current slot ceiling. Validate saturation, memory pressure, process replacement and failed-deploy rollback with local fixtures or a separate authorized staging service. The verified platform and operation results are in the [release compatibility report](titan-platform-compatibility.md).
+
+## Render CI gate
+
+The current standalone service tracks `main` and its live auto-deploy mode is **On Commit**. An authorized operator can select **After CI Checks Pass** in the service's Render Settings and verify that the service reports `autoDeployTrigger: checksPass`. Render treats GitHub checks marked success, neutral or skipped as passing and does not deploy a commit when it detects zero checks or a failing check. Keep **CI** and **Titan X Regression** running on `main` and verify the exact release SHA in both results. [Render deploy settings](https://render.com/docs/deploys#configuring-auto-deploys)
+
+This setting is for Render's ordinary Git-triggered deployment. The manually dispatched guarded rollback workflow described below expects the managed service's autonomous auto-deploy to be off.
+
 ## Render promotion and automatic rollback
 
 Configure the GitHub environment `render-production` with secret `RENDER_API_KEY` and variable `RENDER_SERVICE_ID`. Keep Render autodeploy off for the managed service and use the protected `main` branch. Dispatch **Titan X Render Promotion** from `main` after both **CI** and **Titan X Regression** pass for that exact commit. The workflow serializes promotions, checks the current live baseline and submits the exact Git SHA to Render.
@@ -42,3 +54,7 @@ Configure the GitHub environment `render-production` with secret `RENDER_API_KEY
 Render keeps serving the previous healthy release if a candidate fails before going live. Once Render reports the candidate live, the workflow verifies the new revision through `/api/health`, including FFmpeg availability. Three consecutive failed candidate probes can trigger an automatic rollback to the captured healthy deployment after Render confirms the same candidate is still live. A network-only or rate-limited health signal leaves the result inconclusive. An attempted rollback fails the workflow visibly even when the prior release is successfully restored. Job state stays on its existing disk during code rollback. Check Render and the GitHub job log before retrying a failed or inconclusive promotion.
 
 The workflow has no PR or push deployment trigger. Use staging to exercise live Render promotion and rollback before using this workflow on production.
+
+For a hosted rollback rehearsal, use an authorized separate Render service with its own environment and recent rollback-eligible baseline. Check eligibility in Render before triggering the rehearsal. A rollback creates a new deployment using a previous artifact and selected settings. It does not rewind every saved configuration value or recover ephemeral job files. Render Dashboard rollback disables auto-deploy. API rollback leaves the existing auto-deploy setting in effect. [Render rollback behavior](https://render.com/docs/rollbacks)
+
+Render persistent disks are available on paid service plans. The Free Plan service uses ephemeral storage. With a disk attached later, set `DATA_DIR` to the actual mount path and verify the single-worker lock and retained jobs in staging before enabling persistence. Render stops the existing disk-backed instance before starting its replacement, so deployments with a disk can have a brief interruption. [Render persistent disk limitations](https://render.com/docs/disks#disk-limitations-and-considerations)
