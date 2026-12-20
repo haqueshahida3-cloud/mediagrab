@@ -72,7 +72,7 @@ def test_photo_fallback_routes_to_native_media(platform, url):
 def test_platform_page_and_version():
     with TestClient(app) as client:
         html = client.get('/platforms').text
-        for label in ['Supported platforms', 'no exaggeration', 'id="pinterest"', 'Native photo pins', '6.6.0']:
+        for label in ['Supported platforms', 'no exaggeration', 'id="pinterest"', 'Native photo pins', '9.1.1']:
             assert label in html
         assert detect_platform('https://pin.it/abc') == 'pinterest'
         assert detect_platform('https://redd.it/abc') == 'reddit'

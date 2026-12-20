@@ -10,7 +10,8 @@
   ("tools", "nav.groupTools", "Tools", [
     ("tools", "/tools?tool=image", "Image Tools", "tl.image", "image", "Convert · resize · metadata"),
     ("tools-video", "/tools?tool=frame", "Video Tools", "tl.frame", "film", "Frames · thumbnails"),
-    ("tools-audio", "/tools?tool=audio", "Audio Tools", "tl.audio", "music", "Video → MP3 · M4A · FLAC")
+    ("tools-audio", "/tools?tool=audio", "Audio Tools", "tl.audio", "music", "Video → MP3 · M4A · FLAC"),
+    ("tools-captions", "/tools?tool=captions", "Captions & Subtitles", "tl.captions", "file-text", "Inspect SRT/VTT locally")
   ]),
   ("platforms", "nav.groupPlatforms", "Platforms", [
     ("platforms", "/platforms#youtube", "YouTube", "nav.pfYoutube", "youtube", "Videos · Shorts · MP3"),
@@ -100,6 +101,12 @@
       <span class="ver-pill">V{{ version }}</span>
     </a>
   </div>
+  <nav class="v8-quick-nav" aria-label="{{ 'দ্রুত নেভিগেশন' if lang == 'bn' else 'Workspace shortcuts' }}">
+    <a href="/app#urlInput"><i data-icon="download"></i><span>{{ 'নতুন ডাউনলোড' if lang == 'bn' else 'New download' }}</span></a>
+    <a href="/tools"><i data-icon="sliders"></i><span>{{ 'Media Tools' if lang == 'bn' else 'Media Tools' }}</span></a>
+    <a href="/app?open=downloads"><i data-icon="layers"></i><span>{{ 'Queue' if lang == 'bn' else 'Queue' }}</span></a>
+    <a href="/app?open=history"><i data-icon="clock"></i><span>{{ 'Library' if lang == 'bn' else 'Library' }}</span></a>
+  </nav>
 
   <div class="topbar-actions">
     <button id="globalSearchBtn" class="global-search" type="button" aria-label="{{ 'পেজ ও কমান্ড খুঁজুন' if lang == 'bn' else 'Search pages and commands' }}" aria-haspopup="dialog" aria-controls="mgdaPalette" aria-expanded="false" title="Ctrl+K / Command+K"><i data-icon="search"></i><span class="gs-text" data-i18n="nav.searchShort">Search pages & tools</span><kbd>Ctrl K</kbd></button>
@@ -114,6 +121,7 @@
         <span class="menu-divider" aria-hidden="true"></span>
         <span class="menu-caption">{{ 'আরও' if lang == 'bn' else 'More' }}</span>
         <a href="/tools"><i data-icon="image"></i><span>{{ 'Media Tools' if lang == 'bn' else 'Media Tools' }}</span></a>
+        <a href="/tools?tool=captions"><i data-icon="file-text"></i><span>{{ 'সাবটাইটেল ও Captions' if lang == 'bn' else 'Captions & subtitles' }}</span></a>
         <a href="/app?open=settings"><i data-icon="settings"></i><span>{{ 'Settings & Privacy' if lang == 'bn' else 'Settings & Privacy' }}</span></a>
         <a href="/faq"><i data-icon="help"></i><span>{{ 'Help & FAQ' if lang == 'bn' else 'Help & FAQ' }}</span></a>
       </nav>

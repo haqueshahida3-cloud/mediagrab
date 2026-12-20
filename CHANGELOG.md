@@ -1,3 +1,35 @@
+# v9.1.1 — Screenshot Shortcut Privacy Notice
+
+- Adds a best-effort notice when the page receives a PrintScreen/Snapshot keyboard event; explains how to use a Private/Incognito window for browsing privacy.
+- Clearly states that browsers do not reliably expose OS-level screenshot events and Incognito does not prevent screenshots. No claim of universal screenshot detection.
+- Does not capture the screen, read clipboard contents, request screen/capture permissions, or block screenshots.
+- Loads the notice on all website routes; updates version/cache contracts and adds bilingual interaction tests.
+
+# v9.0.0 — Professional Website Redesign
+
+- Replaces the v8 decorative glass/glow treatment with a calmer professional interface: restrained blue palette, neutral surfaces, consistent borders, reduced shadows and clear type hierarchy.
+- Refreshes homepage, top navigation, sidebar, cards, forms, tools, tables, drawers, results, settings, and information pages without removing existing features or element contracts.
+- Keeps desktop quick navigation, advanced menu, Poppins/Hind typography, theme selection, responsive layouts, visible keyboard focus, and reduced-motion support.
+- Preserves video/audio/photo/gallery/playlist, captions, batch, scheduler, collections, automation, profiles, history/recovery, privacy and diagnostics workflows.
+- Adds cross-route design and feature-preservation contracts; version/cache bumped to 9.0.0.
+
+# v8.0.0 — Full Website Redesign & Advanced Workspace UI
+
+- Redesigns all routes with a consistent visual system, updated glass surfaces, navigation, focus states, responsive components and reduced-motion support while preserving existing feature hooks/IDs.
+- Adds a persistent desktop quick-navigation bar for New Download, Media Tools, Queue and Library; advanced menu remains available for all workspace routes and on mobile.
+- Reworks the homepage hierarchy and download dock, with responsive treatment for link entry, batch mode, trust chips and result sections.
+- Applies the global UI system to tools, results, history, collections, recovery, settings, help and informational pages without removing existing workflows.
+- Preserves v7 caption/subtitle tool and all prior download, batch, collection, automation, privacy, accessibility and recovery features.
+- Bumps version/cache contracts and adds cross-route redesign test coverage. Makes SSRF filtering consistent for reserved 128.0.0.0/24 across Python ipaddress versions. No provider availability or production deployment claims.
+
+# v7.0.0 — Unified Media Workspace
+
+- Introduce a local-first **Captions & Subtitles** tool for inspecting SRT/WebVTT cues and exporting normalized WebVTT entirely in the browser (10 MB cap; no upload).
+- Unify media workflows under existing Studio, Queue, Library, Collections, Tools and Recovery navigation; advanced menu now links directly to subtitle tools.
+- Expand release readiness with v7 asset/version/cache contracts and caption parser tests; preserve previous batch, formats, automation, library and privacy flows.
+- Retain v6.6 homepage refresh and self-hosted Poppins with Bengali fallback, accessibility preferences, and privacy-safe diagnostics.
+- Do not claim provider support, availability or downloads from the new caption inspector; no cloud sync/backup added.
+
 # v6.6.0 — Final Major Workspace Release
 
 - **Unified Download Studio:** consolidate single, playlist/gallery and batch entry points with explicit source-information and pre-queue review; retain existing support and report source-dependent availability honestly.

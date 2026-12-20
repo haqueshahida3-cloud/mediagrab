@@ -32,4 +32,4 @@ assert.equal(tools.splitPastedLinks(Array.from({ length: 8 }, (_, i) => `https:/
 const options = [{ height: 1080, duration: 90 }, { height: 720, duration: 20 }, { height: 2160, duration: 3600 }];
 assert.deepEqual(tools.filterAdvisorOptions(options, { maxDuration: 120 }).map((x) => x.height), [1080, 720]);
 
-console.log('v6.6.0 workspace export/import, local merge, batch link validation, and format advisor helpers passed');
+console.log('v9.1.1 workspace export/import, local merge, batch link validation, and format advisor helpers passed');
