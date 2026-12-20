@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import shutil
 import time
+from copy import copy
 from uuid import uuid4
 from contextlib import asynccontextmanager
 from typing import Literal
@@ -19,6 +20,7 @@ import yt_dlp
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from starlette.background import BackgroundTask
@@ -941,10 +943,16 @@ def _enable_head() -> None:
     headers only, so a HEAD on a multi-gigabyte download never reads the file.
     """
     def walk(routes) -> None:
-        for route in routes:
+        for route in tuple(routes):
             methods = getattr(route, "methods", None)
-            if methods and "GET" in methods:
-                methods.add("HEAD")
+            if methods and "GET" in methods and "HEAD" not in methods:
+                if isinstance(route, APIRoute):
+                    head = copy(route)
+                    head.methods = {"HEAD"}
+                    head.operation_id = f"{route.operation_id or route.unique_id}_head"
+                    routes.append(head)
+                else:
+                    methods.add("HEAD")
             children = getattr(route, "routes", None)
             if children:
                 walk(children)
