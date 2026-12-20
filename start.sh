@@ -8,5 +8,12 @@ if [ "${YTDLP_AUTO_UPDATE:-true}" = "true" ]; then
     && python -c "import yt_dlp; print('[start] yt-dlp', yt_dlp.version.__version__)" \
     || echo "[start] yt-dlp update skipped (offline?)"
 fi
+# SQLite recovery uses a process-owned journal. Override the platform's worker
+# count only in durable mode so Uvicorn cannot start competing processes.
+set --
+case "$(printf '%s' "${TITAN_PERSISTENT_JOBS:-}" | tr '[:upper:]' '[:lower:]' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')" in
+  1|true|yes|on) set -- --workers 1 ;;
+esac
+
 exec python -m uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}" \
-  --proxy-headers --forwarded-allow-ips='*' --timeout-keep-alive 30
+  --proxy-headers --forwarded-allow-ips='*' --timeout-keep-alive 30 "$@"

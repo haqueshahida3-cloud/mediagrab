@@ -8,7 +8,7 @@ The default worker count is `MAX_CONCURRENT_DOWNLOADS`. `TITAN_DYNAMIC_CONCURREN
 
 ## Persistent recovery
 
-Set `TITAN_PERSISTENT_JOBS=1` and mount a persistent disk at the configured `DATA_DIR` to survive instance replacement. Use one Linux application worker and one service instance per data directory. Startup fails if another process holds the journal lock. With an ephemeral filesystem, recovery only works for restarts that preserve that filesystem.
+Set `TITAN_PERSISTENT_JOBS=1` and mount a persistent disk at the configured `DATA_DIR` to survive instance replacement. Use one Linux service instance per data directory. In durable mode the container entrypoint starts one Uvicorn worker even if the platform sets a higher worker count. Startup fails if another process holds the journal lock. With an ephemeral filesystem, recovery only works for restarts that preserve that filesystem.
 
 SQLite checkpoints live in the private `DATA_DIR/titan` directory. Job IDs, source URLs, executed options, client addresses and output metadata follow the existing job retention rules. Protect this directory and its backups. Paused jobs keep their partial data and can resume explicitly. Finished jobs retain their original IDs and files until the usual expiry if the files are valid and present. Queued or in-flight jobs surface as failed with `error_code: interrupted` after a restart. They require explicit retry, which clears incomplete output before starting, or a fresh upload for conversion jobs. Jobs created before persistence was enabled have no checkpoint.
 

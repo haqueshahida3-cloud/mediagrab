@@ -51,3 +51,10 @@ class APIEngineContract(unittest.TestCase):
                              ("/api/v1/media/batch-info", "post"),
                              ("/api/v1/jobs/batch", "post")):
             self.assertIn(method, data["paths"][path])
+
+        operations = [operation["operationId"] for methods in data["paths"].values()
+                      for operation in methods.values() if isinstance(operation, dict) and "operationId" in operation]
+        self.assertEqual(len(operations), len(set(operations)))
+        health = data["paths"]["/api/health"]
+        self.assertIn("head", health)
+        self.assertNotEqual(health["get"]["operationId"], health["head"]["operationId"])
