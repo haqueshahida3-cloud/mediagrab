@@ -1,5 +1,4 @@
 """Cancellation lifecycle regression; no network, media tools or background workers."""
-import threading
 from types import SimpleNamespace
 
 import pytest
@@ -10,10 +9,7 @@ from app.config import settings
 
 @pytest.fixture
 def manager(monkeypatch, tmp_path):
-    m = JobManager.__new__(JobManager)
-    m.jobs = {}
-    m.lock = threading.Lock()
-    m.stats = {'completed': 0, 'bytes': 0, 'failed': 0}
+    m = JobManager()
     m.submissions = []
     m.executor = SimpleNamespace(submit=lambda *args: m.submissions.append(args))
     monkeypatch.setattr(settings, 'download_dir', tmp_path)

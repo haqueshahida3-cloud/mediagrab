@@ -8,7 +8,10 @@ import unittest
 
 class CooldownTests(unittest.TestCase):
     def setUp(self):
-        tree = ast.parse((pathlib.Path(__file__).resolve().parents[1] / "jobs.py").read_text())
+        source = pathlib.Path(__file__).resolve().parents[1] / "jobs.py"
+        if not source.exists():
+            source = source.parent / "app" / source.name
+        tree = ast.parse(source.read_text())
         names = {"_youtube_cooldown_lock", "_youtube_cooldown_until", "_youtube_last_throttle", "_youtube_throttle_streak"}
         funcs = {"_youtube_cooldown_remaining", "_record_youtube_throttle"}
         nodes = [n for n in tree.body if

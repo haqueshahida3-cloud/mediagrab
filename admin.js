@@ -30,6 +30,46 @@ function renderLogin(msg = '') {
   });
 }
 
+function renderTitan(titan) {
+  if (!titan?.concurrency || !titan?.recovery) return '';
+  const { concurrency: c, recovery: r } = titan;
+  const platforms = Object.entries(titan.platform_downloads || {}).filter(([, p]) => p.success + p.failed > 0);
+  const errors = Object.entries(titan.recent_error_codes || {}).sort((a, b) => b[1] - a[1]);
+  const timings = Object.entries(titan.timing_seconds || {});
+  return `
+    <section class="panel" aria-labelledby="titan-title">
+      <h2 id="titan-title">Titan X</h2>
+      <div class="admin-grid">
+        <div class="stat-card"><small>Download concurrency · ${c.adaptive ? 'Adaptive' : 'Fixed'}</small>
+          <b>${esc(c.running)} running · ${esc(c.effective)} of ${esc(c.maximum)} slots</b>
+          <div class="sub">${esc(c.pending)} waiting · ${esc(c.queue_limit)} active job limit</div></div>
+        <div class="stat-card"><small>Container memory protection</small>
+          <b>${c.memory_percent == null ? 'Usage unavailable' : esc(rate(c.memory_percent))}</b>
+          <div class="sub">Admission guard ${c.adaptive || c.memory_guard ? 'enabled' : 'disabled'}</div></div>
+        <div class="stat-card"><small>Job recovery</small><b>${r.enabled ? 'Enabled' : 'Disabled'}</b>
+          <div class="sub">${esc(r.restored)} restored · ${esc(r.journal_errors)} storage errors</div></div>
+      </div>
+      <div class="admin-cols">
+        <div>
+          <h3>Platform downloads</h3>
+          ${platforms.length ? `<div class="table-wrap"><table class="table">
+            <thead><tr><th scope="col">Platform</th><th scope="col">Success</th><th scope="col">Failed</th><th scope="col">Success rate</th></tr></thead>
+            <tbody>${platforms.map(([name, p]) => `<tr><th scope="row">${esc(name)}</th><td>${esc(p.success)}</td>
+              <td>${esc(p.failed)}</td><td>${esc(rate(p.success_percent))}</td></tr>`).join('')}</tbody>
+          </table></div>` : '<p class="muted">No download results in this process yet.</p>'}
+        </div>
+        <div>
+          <h3>Recent error codes</h3>
+          ${errors.length ? `<dl class="kv">${errors.map(([code, count]) =>
+            `<dt>${esc(code)}</dt><dd>${esc(count)}</dd>`).join('')}</dl>` : '<p class="muted">No recent errors.</p>'}
+          <h3>Request timings</h3>
+          ${timings.length ? `<dl class="kv">${timings.map(([name, seconds]) =>
+            `<dt>${esc(name)}</dt><dd>${esc(seconds)} s</dd>`).join('')}</dl>` : '<p class="muted">No timing samples yet.</p>'}
+        </div>
+      </div>
+    </section>`;
+}
+
 function render(d) {
   const s = d.system, mem = s.memory || {}, disk = s.disk || {};
   const active = d.jobs.list.filter((j) => ['queued', 'preparing', 'downloading', 'processing', 'paused'].includes(j.status));
@@ -59,6 +99,7 @@ function render(d) {
       <div class="stat-card"><small>Data served</small><b>${esc(fmtBytes(d.jobs.stats.bytes))}</b><div class="sub">cache: ${esc(d.cache.info)} info · ${esc(d.cache.gallery)} galleries</div></div>
       <div class="stat-card"><small>FFmpeg</small><b>${pill(d.ffmpeg.ok, 'Ready', 'Missing')}</b><div class="sub" title="${esc(d.ffmpeg.version || '')}">${esc((d.ffmpeg.version || 'not found').slice(0, 42))}</div></div>
     </div>
+    ${renderTitan(d.titan)}
     <div class="admin-cols">
       <div>
         <div class="panel"><h3>${icon('download')}Queue & recent jobs <span class="muted" style="font-weight:500;font-size:.8rem">(${esc(d.jobs.list.length)})</span></h3>

@@ -116,8 +116,9 @@ def comment_provider_status() -> dict:
 
 
 @router.get("/overview")
-async def overview(request: Request):
+def overview(request: Request, response: Response):
     require_admin(request)
+    response.headers["Cache-Control"] = "no-store"
     snap = monitor.snapshot()
     c = snap["counters"]
 
@@ -142,7 +143,7 @@ async def overview(request: Request):
                     "convert": rate("convert")},
         "counters": c,
         "platforms": snap["platforms"],
-        "titan": snap["titan"],
+        "titan": {**snap["titan"], **manager.titan_status()},
         "rate_limit": {"blocked": snap["rate_limited"], "tracked_clients": limiter.tracked(),
                        "limits": {"info": settings.rate_limit_info, "download": settings.rate_limit_download,
                                   "tools": settings.rate_limit_tools}},
@@ -161,7 +162,7 @@ async def overview(request: Request):
 @router.post("/jobs/{job_id}/cancel")
 async def admin_cancel(job_id: str, request: Request):
     require_admin(request)
-    job = manager.cancel(job_id)
+    job = await run_in_threadpool(manager.cancel, job_id)
     if not job:
         raise HTTPException(404, "Job not found")
     return {"ok": True, "status": job.status}

@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import io
 import mimetypes
+import os
 from pathlib import Path
 import re
 import shutil
@@ -69,17 +70,27 @@ async def _janitor() -> None:
             pass
 
 
+async def _capacity_loop() -> None:
+    while True:
+        await asyncio.sleep(2)
+        await run_in_threadpool(manager.refresh_capacity)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    await run_in_threadpool(manager.start)
     await run_in_threadpool(manager.cleanup)
     task = asyncio.create_task(_janitor())
+    capacity = asyncio.create_task(_capacity_loop()) if settings.titan_dynamic_concurrency else None
     keep_awake = asyncio.create_task(keep_awake_loop())
     try:
         yield
     finally:
         task.cancel()
         keep_awake.cancel()
-        manager.shutdown()
+        if capacity:
+            capacity.cancel()
+        await run_in_threadpool(manager.shutdown)
 
 
 app = FastAPI(
@@ -287,6 +298,7 @@ async def health():
         "status": "ok",
         "app": settings.app_name,
         "version": settings.version,
+        "revision": os.getenv("RENDER_GIT_COMMIT", ""),
         "yt_dlp": yt_dlp.version.__version__,
         "photo_engine_revision": "native-share-cookies-2",
         "ffmpeg": ffmpeg_ok,
@@ -487,7 +499,8 @@ async def api_download(body: DownloadRequest, request: Request):
         "items": items,
     }
     thumb = body.thumbnail if (body.thumbnail or "").startswith("/api/thumb?") else None
-    job = manager.create(
+    job = await run_in_threadpool(
+        manager.create,
         url=url, platform=platform, kind=body.kind, quality=quality, options=options, client_ip=ip,
         playlist_index=body.playlist_index, title=title, thumbnail=thumb, label=label,
     )
@@ -516,7 +529,7 @@ async def api_batch_download(body: BatchDownloadRequest, request: Request):
             code = ("invalid_url" if isinstance(exc, InvalidURL) else
                     exc.code if isinstance(exc, MediaError) else f"http_{exc.status_code}")
             results.append({"index": index, "status": "error", "code": code})
-            if isinstance(exc, HTTPException) and exc.status_code == 429:
+            if getattr(exc, "status_code", getattr(exc, "status", None)) == 429:
                 results.extend({"index": i, "status": "not_submitted"} for i in range(index + 1, len(body.entries)))
                 break
     return JSONResponse({"results": results}, headers={"Cache-Control": "no-store"})
@@ -550,7 +563,7 @@ async def get_job(job_id: str):
 @app.delete("/api/jobs/{job_id}", tags=["jobs"])
 async def delete_job(job_id: str):
     job = _job_or_404(job_id)
-    manager.remove(job_id)
+    await run_in_threadpool(manager.remove, job_id)
     return {"ok": True, "status": job.status}
 
 
@@ -558,20 +571,20 @@ async def delete_job(job_id: str):
 async def cancel_job(job_id: str):
     """Stop a job but keep it in the list (it can be retried). DELETE removes it entirely."""
     _job_or_404(job_id)
-    return manager.public(manager.cancel(job_id))
+    return manager.public(await run_in_threadpool(manager.cancel, job_id))
 
 
 @app.post("/api/jobs/{job_id}/pause", tags=["jobs"])
 async def pause_job(job_id: str):
     _job_or_404(job_id)
-    return manager.public(manager.pause(job_id))
+    return manager.public(await run_in_threadpool(manager.pause, job_id))
 
 
 @app.post("/api/jobs/{job_id}/resume", tags=["jobs"])
 async def resume_job(job_id: str, request: Request):
     _job_or_404(job_id)
     limiter.enforce(f"dl:{client_ip(request)}", settings.rate_limit_download)
-    return manager.public(manager.resume(job_id))
+    return manager.public(await run_in_threadpool(manager.resume, job_id))
 
 
 @app.post("/api/jobs/{job_id}/retry", tags=["jobs"])
@@ -580,7 +593,7 @@ async def retry_job(job_id: str, request: Request):
     limiter.enforce(f"dl:{client_ip(request)}", settings.rate_limit_download)
     if manager.active_count(client_ip(request)) >= settings.max_jobs_per_ip:
         raise HTTPException(429, "Too many active downloads; wait before retrying.")
-    return manager.public(manager.retry(job_id))
+    return manager.public(await run_in_threadpool(manager.retry, job_id))
 
 
 @app.get("/api/jobs/{job_id}/file", tags=["jobs"])
@@ -592,6 +605,8 @@ async def job_file(job_id: str, inline: int = 0):
         raise HTTPException(409, "File is not ready yet")
     path = job.filepath
     try:
+        if not manager._valid_output(Path(path), settings.download_dir / job.id):
+            raise OSError("Invalid job file")
         open(path, "rb").close()
     except OSError:
         raise HTTPException(410, "This file has been cleaned up. Please download it again.") from None
@@ -893,7 +908,8 @@ async def tools_convert(body: ConvertRequest, request: Request):
     _, meta = await run_in_threadpool(get_upload, body.upload_id)
     if manager.active_count(ip) >= settings.max_jobs_per_ip:
         raise HTTPException(429, "Too many jobs in progress. Please wait for some to finish.")
-    job = manager.create(
+    job = await run_in_threadpool(
+        manager.create,
         url=f"upload:{body.upload_id}", platform="local", kind="convert", quality=body.target,
         options={"upload_id": body.upload_id, "target": body.target}, client_ip=ip,
         title=meta["name"].rsplit(".", 1)[0][:200], label=CONVERT_TARGETS[body.target]["label"].split(" (")[0],

@@ -83,6 +83,8 @@ MANIFEST = {
  "main.py": "app/main.py",
  "pages.py": "app/pages.py",
  "jobs.py": "app/jobs.py",
+ "titan_resources.py": "app/titan_resources.py",
+ "titan_journal.py": "app/titan_journal.py",
  "config.py": "app/config.py",
  "__init__.py": "app/__init__.py",
  "gallery.py": "app/gallery.py",
