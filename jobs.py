@@ -5,6 +5,7 @@ Job kinds:  video | audio  (yt-dlp + FFmpeg)   gallery (photos / carousel items,
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import threading
@@ -465,6 +466,14 @@ class JobManager:
         while True:
             try:
                 self._check_disk()
+                if os.environ.get("TITAN_MEMORY_GUARD") == "1":
+                    try:
+                        limit = int(Path("/sys/fs/cgroup/memory.max").read_text().strip())
+                        used = int(Path("/sys/fs/cgroup/memory.current").read_text().strip())
+                    except (OSError, ValueError):
+                        limit = used = 0
+                    if limit > 0 and used >= limit * 0.95:
+                        raise MediaError("Server memory is busy. Please retry shortly.", "resource_busy")
                 if job.platform == "youtube" and job.kind in {"video", "audio"}:
                     remaining = _youtube_cooldown_remaining()
                     if remaining:
