@@ -6,6 +6,8 @@ from collections import Counter, deque
 from pathlib import Path
 
 source = Path(__file__).resolve().parents[1] / "monitor.py"
+if not source.exists():
+    source = source.parent / "app" / source.name
 tree = ast.parse(source.read_text())
 cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Monitor")
 ns = dict(threading=threading, time=time, Counter=Counter, deque=deque)

@@ -26,7 +26,7 @@
     <tr><td><span class="endpoint"><span class="method post">POST</span>/api/subtitles</span></td><td>Subtitles as SRT or VTT.</td></tr>
     <tr><td><span class="endpoint"><span class="method post">POST</span>/api/tools/upload</span></td><td>Raw-body upload (header <code>X-Filename</code>), max {{ settings.max_upload_mb }} MB → <code>upload_id</code>.</td></tr>
     <tr><td><span class="endpoint"><span class="method post">POST</span>/api/tools/probe</span> · <span class="endpoint"><span class="method post">POST</span>/api/tools/convert</span></td><td>ffprobe metadata of an upload · convert it to <code>mp3-320/256/192/128</code>, <code>m4a</code>, <code>wav</code>, <code>flac</code>, <code>opus</code> or <code>original</code> (returns a job).</td></tr>
-    <tr><td><span class="endpoint"><span class="method get">GET</span>/api/health</span> · <span class="endpoint"><span class="method get">GET</span>/api/config</span></td><td>Service health and public limits.</td></tr>
+    <tr><td><span class="endpoint"><span class="method get">GET</span>/api/health</span> · <span class="endpoint"><span class="method get">GET</span>/api/config</span></td><td>Service health (including the deployed Git <code>revision</code> on Render) and public limits.</td></tr>
   </tbody></table></div>
   <p id="endpointEmpty" class="hidden">{{ 'কোনো এন্ডপয়েন্ট পাওয়া যায়নি। অন্য শব্দ লিখুন।' if lang == 'bn' else 'No endpoints match. Try another search.' }}</p>
   <h2 id="docs-video">Example: genuine 4K video</h2>
@@ -59,6 +59,8 @@ curl -s -X POST {{ api_base }}/api/tools/convert -H 'content-type: application/j
   <p>An HTTP 403 or login-required result can mean the source refused the server request, not that the URL is malformed. Public browser access does not guarantee server access. Report the public URL, exact error, chosen format and browser; never send authentication cookies or passwords through feedback.</p>
   <h2 id="docs-errors">Errors</h2>
   <p>Errors are JSON: <code>{"error": "human readable message", "code": "machine_code"}</code>. Common codes: <code>invalid_url</code>, <code>unsupported</code>, <code>no_video</code>, <code>login_required</code>, <code>private</code>, <code>quality_unavailable</code>, <code>bot_check</code>, <code>yt_blocked</code>, <code>rate_limited</code>, <code>too_large</code>, <code>ffmpeg_failed</code>, <code>incomplete</code>.</p>
+  <p>HTTP 429 with <code>queue_full</code> means download admission is saturated. HTTP 503 with <code>job_storage_unavailable</code> means a persistent checkpoint could not be saved.</p>
+  <p>On a server with job recovery enabled, an unfinished job can return <code>status: error</code> and <code>error_code: interrupted</code> under its original ID after a restart. If it is <code>retryable</code>, submit an explicit retry. Conversion jobs require a new upload.</p>
   <h2 id="docs-limits">Limits</h2>
   <ul><li>{{ settings.rate_limit_info }} detection requests and {{ settings.rate_limit_download }} downloads per minute per IP (HTTP 429 with <code>Retry-After</code>).</li>
     <li>Max file size {{ settings.max_filesize_mb }} MB · max video length {{ settings.max_duration_minutes or "unlimited" }} minutes · files expire after {{ settings.file_ttl_minutes }} minutes.</li>
