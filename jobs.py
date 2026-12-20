@@ -401,14 +401,15 @@ class JobManager:
                 j for j in self.jobs.values()
                 if (j.status in DONE and j.finished and now - j.finished > ttl)
                 or (j.status == "paused" and now - j.created > max(ttl * 2, 3600))
-                or (now - j.created > max(ttl * 6, 7200))
+                or (j.status in DONE and now - j.created > max(ttl * 6, 7200))
             ]
             for j in stale:
                 self.jobs.pop(j.id, None)
         for j in stale:
             j.cancel_requested = True
             shutil.rmtree(settings.download_dir / j.id, ignore_errors=True)
-        known = set(self.jobs)
+        with self.lock:
+            known = set(self.jobs)
         for d in settings.download_dir.iterdir():
             try:
                 if d.is_dir() and d.name not in known and now - d.stat().st_mtime > 600:
@@ -557,7 +558,7 @@ class JobManager:
     # ------------------------------------------------------------------ verification
     def _verify_output(self, job: Job, path: Path) -> None:
         """Never present a broken/incomplete file as a success."""
-        if not path.exists() or path.stat().st_size == 0:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size == 0:
             raise MediaError("The download produced an empty file. Please try again.", "incomplete")
         probe = ffprobe(path)
         if not probe:
