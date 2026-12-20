@@ -142,6 +142,7 @@ async def overview(request: Request):
                     "convert": rate("convert")},
         "counters": c,
         "platforms": snap["platforms"],
+        "titan": snap["titan"],
         "rate_limit": {"blocked": snap["rate_limited"], "tracked_clients": limiter.tracked(),
                        "limits": {"info": settings.rate_limit_info, "download": settings.rate_limit_download,
                                   "tools": settings.rate_limit_tools}},

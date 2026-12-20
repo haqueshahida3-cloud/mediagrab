@@ -162,6 +162,20 @@ class Monitor:
                 "rate_limited": dict(self.rate_limited),
                 "notices": dict(self.notices),
                 "errors": list(self.errors),
+                "titan": {
+                    "platform_downloads": {
+                        p: {
+                            "success": c["download.ok"],
+                            "failed": c["download.fail"],
+                            "success_percent": round(100 * c["download.ok"] / (c["download.ok"] + c["download.fail"]), 1)
+                            if c["download.ok"] + c["download.fail"] else None,
+                        }
+                        for p, c in self.platforms.items()
+                    },
+                    "recent_error_codes": dict(Counter(e["code"] for e in self.errors)),
+                    "timing_seconds": dict(self.times),
+                    "scope": "process_lifetime",
+                },
             }
 
 
