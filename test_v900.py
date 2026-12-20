@@ -5,7 +5,7 @@ from app.config import settings
 
 def test_v900_professional_design_preserves_site_features():
     with TestClient(app) as client:
-        assert settings.version == '9.0.0'
+        assert settings.version == '9.1.1'
         routes = ['/app', '/tools', '/platforms', '/faq', '/privacy', '/about']
         for path in routes:
             html = client.get(path).text
@@ -22,5 +22,5 @@ def test_v900_professional_design_preserves_site_features():
         for marker in ['professional system', '[data-theme="light"]', '.page-home .hero-dock', 'prefers-reduced-motion']:
             assert marker in css
         sw = client.get('/sw.js').text
-        assert 'v900professional1' in sw
+        assert 'v911privacy1' in sw
         assert '/static/css/v900-professional.css' in sw

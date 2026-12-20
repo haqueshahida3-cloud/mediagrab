@@ -110,3 +110,8 @@ main { min-height: calc(100vh - 64px); }
   html { scroll-behavior: auto; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Best-effort screenshot-key notice. No screen capture or clipboard permissions are requested. */
+.screenshot-hint { position: fixed; z-index: 1200; inset: auto 18px 18px auto; width: min(560px, calc(100vw - 32px)); padding: 14px 16px; border: 1px solid var(--border-strong); border-inline-start: 4px solid var(--a2); border-radius: 10px; background: var(--bg-elev); color: var(--text); box-shadow: 0 12px 36px rgba(15,23,42,.2); font-size: .9rem; line-height: 1.55; }
+.screenshot-hint[hidden] { display: none !important; }
+@media (max-width: 600px) { .screenshot-hint { inset: auto 10px 10px; width: auto; } }
