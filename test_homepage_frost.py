@@ -5,7 +5,7 @@ from app.config import settings
 
 def test_homepage_frost_610_scope_and_fallbacks():
     with TestClient(app) as client:
-        assert settings.version=='10.0.0'
+        assert settings.version=='11.0.0'
         for lang in ['en','bn']:
             client.cookies.set('mg_lang',lang)
             assert 'homepage-frost.css?v=9.1.1' in client.get('/app').text

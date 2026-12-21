@@ -14,7 +14,7 @@ def client():
 @pytest.mark.parametrize('path', ['/', '/app', '/tools', '/feedback', '/privacy', '/dmca', '/transparency', '/faq', '/about'])
 def test_prism_styles_delivered_everywhere(client, path):
     html = client.get(path).text
-    assert settings.version == '10.0.0'
+    assert settings.version == '11.0.0'
     assert '/static/css/glass-511.css?v=9.1.1-motion2' in html
     assert html.index('/static/css/style.css') < html.index('/static/css/glass-511.css')
 

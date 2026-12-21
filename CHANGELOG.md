@@ -1,3 +1,10 @@
+# v11.0.0 — Desktop Liquid Glass Workspace
+
+- Refreshes desktop layouts with a dark violet glass workspace inspired by the supplied concept: persistent left navigation, refined top search/actions, centered download prompt and a contextual quick-tools rail.
+- Keeps all existing routes, download forms, controls and element contracts; the desktop rail points to the existing queue, library, collections and tools.
+- Scope is desktop-only at 1100px and wider. Mobile and tablet styling and layout are left unchanged.
+- Maintains the existing theme switch, with a coordinated light desktop palette; respects reduced motion and keyboard focus styles.
+
 # v10.0.0 — Local Smart Search & Link Analyzer
 
 - Adds local heuristic Smart Search over saved history and collections, with platform, media-type, keyword and date interpretation. No AI model, API call, or network search is involved.
