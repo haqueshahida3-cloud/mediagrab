@@ -7,11 +7,12 @@ import { validateFiles, desktopDrop } from './file-drop.js';
 import { makeZip } from './zip.js';
 import { readExif, describeExif } from './exif.js';
 import { parseCaptions, formatWebVtt, captionSummary } from './captions.js';
+import { analyzeMediaLink } from './local-intelligence.js';
 
 let config = null;
 const maxMb = () => config?.max_upload_mb || 200;
 const ttl = () => config?.file_ttl_minutes || 30;
-const TOOLS = ['audio', 'image', 'frame', 'photos', 'meta', 'captions'];
+const TOOLS = ['audio', 'image', 'frame', 'photos', 'meta', 'captions', 'link'];
 const inited = new Set();
 let currentTool = 'audio';
 const fileHandlers = new Map();
@@ -107,7 +108,7 @@ function showTool(name) {
   currentTool = name;
   $$('.tools-tabs [data-tool]').forEach((b) => { b.classList.toggle('active', b.dataset.tool === name); b.setAttribute('aria-selected', String(b.dataset.tool === name)); b.tabIndex = b.dataset.tool === name ? 0 : -1; });
   $$('[data-panel-tool]').forEach((p) => p.classList.toggle('hidden', p.dataset.panelTool !== name));
-  if (!inited.has(name)) { inited.add(name); ({ audio: initAudio, image: initImage, frame: initFrame, photos: initPhotos, meta: initMeta, captions: initCaptions })[name](); }
+  if (!inited.has(name)) { inited.add(name); ({ audio: initAudio, image: initImage, frame: initFrame, photos: initPhotos, meta: initMeta, captions: initCaptions, link: initLinkAnalyzer })[name](); }
   if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
 }
 
@@ -469,6 +470,34 @@ function initCaptions() {
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', (e) => { if (!drop.contains(e.relatedTarget)) drop.classList.remove('over'); });
   drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); process(e.dataTransfer.files?.[0]); });
+}
+
+/* ------------------------------------------------------------------ local smart link analyzer */
+function initLinkAnalyzer() {
+  const root = $('#linkAnalyzerUi');
+  const bn = document.documentElement.lang === 'bn';
+  root.innerHTML = `<form id="linkAnalyzerForm" class="url-row" novalidate><input class="input" id="linkAnalyzerInput" type="url" inputmode="url" placeholder="https://…" aria-label="${bn ? 'বিশ্লেষণের জন্য লিংক' : 'Link to analyze'}"><button class="btn btn-primary" type="submit">${icon('search')}<span>${bn ? 'Local analysis' : 'Analyze locally'}</span></button></form><p class="muted">${bn ? 'শুধু URL-এর গঠন দেখা হবে; কোনো network request বা AI API call হবে না।' : 'Only the URL structure is inspected; no network request or AI API call is made.'}</p><div class="tool-result" id="linkAnalyzerResult" role="status"></div>`;
+  $('#linkAnalyzerForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const data = analyzeMediaLink($('#linkAnalyzerInput').value);
+    const riskLabels = {
+      'no-local-warning': bn ? 'সাধারণ URL গঠন' : 'No local URL warning',
+      'private-or-local-host': bn ? 'Local/private host — সতর্কতা' : 'Local/private host — review',
+      'ip-literal-review': bn ? 'IP address — যাচাই করুন' : 'IP literal — review',
+      'internationalized-host-review': bn ? 'Internationalized domain — যাচাই করুন' : 'Internationalized hostname — review',
+      'invalid': bn ? 'URL অবৈধ' : 'Invalid URL',
+      'unsupported-scheme': bn ? 'Scheme সমর্থিত নয়' : 'Unsupported scheme',
+      'credentials-or-host': bn ? 'Host বা credentials সমস্যা' : 'Host or credentials issue',
+      'nonstandard-port': bn ? 'Port যাচাই করুন' : 'Non-standard port',
+    };
+    const out = $('#linkAnalyzerResult');
+    out.innerHTML = `<div class="link-analysis-card"><h3>${esc(data.valid ? (bn ? 'লিংক বিশ্লেষণ' : 'Link analysis') : (bn ? 'লিংক পরীক্ষা করুন' : 'Check this link'))}</h3><dl class="kv">
+      <dt>${bn ? 'Platform hint' : 'Platform hint'}</dt><dd>${esc(data.platform || 'unknown')}</dd>
+      <dt>${bn ? 'Type hint' : 'Type hint'}</dt><dd>${esc(data.typeHint || 'unknown')}</dd>
+      <dt>${bn ? 'Local URL check' : 'Local URL check'}</dt><dd>${esc(riskLabels[data.risk] || data.risk)}</dd>
+      <dt>${bn ? 'AI-generated?' : 'AI-generated?'}</dt><dd>${bn ? 'শুধু URL থেকে জানা যায় না' : 'Cannot be determined from URL alone'}</dd>
+    </dl><p>${esc(data.message)}</p><small>${bn ? 'এটি remote site খোলে না এবং availability যাচাই করে না।' : 'This does not open the remote site or verify availability.'}</small></div>`;
+  });
 }
 
 /* ------------------------------------------------------------------ init */

@@ -5,7 +5,7 @@ from app.config import settings
 
 def test_v640_assets_and_contracts():
     with TestClient(app) as client:
-        assert settings.version == '9.1.1'
+        assert settings.version == '10.0.0'
         assert client.get('/static/js/smart-collections.js').status_code == 200
         assert client.get('/static/js/batch-scheduler.js').status_code == 200
         assert client.get('/static/js/virtual-list.js').status_code == 200

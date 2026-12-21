@@ -25,6 +25,7 @@
     <button type="button" role="tab" id="toolTab-photos" aria-controls="toolPanel-photos" aria-selected="false" tabindex="-1" data-tool="photos"><i data-icon="images"></i><span data-i18n="tl.photos">{{ "ছবি ডাউনলোডার" if bn else "Image downloader" }}</span></button>
     <button type="button" role="tab" id="toolTab-meta" aria-controls="toolPanel-meta" aria-selected="false" tabindex="-1" data-tool="meta"><i data-icon="info"></i><span data-i18n="tl.meta">{{ "মেটাডেটা ভিউয়ার" if bn else "Metadata viewer" }}</span></button>
     <button type="button" role="tab" id="toolTab-captions" aria-controls="toolPanel-captions" aria-selected="false" tabindex="-1" data-tool="captions"><i data-icon="file-text"></i><span>{{ "সাবটাইটেল টুল" if bn else "Captions & subtitles" }}</span></button>
+    <button type="button" role="tab" id="toolTab-link" aria-controls="toolPanel-link" aria-selected="false" tabindex="-1" data-tool="link"><i data-icon="shield"></i><span>{{ "Smart Link Analyzer" if bn else "Smart Link Analyzer" }}</span></button>
   </div>
 
   <div class="tool-panel" id="toolPanel-audio" role="tabpanel" aria-labelledby="toolTab-audio" tabindex="0" data-panel-tool="audio">
@@ -68,6 +69,13 @@
       <h2><i data-icon="file-text"></i><span>{{ "সাবটাইটেল টুল" if bn else "Captions & subtitles" }}</span></h2>
       <p>{{ "SRT ও WebVTT ফাইল ব্রাউজারেই পড়ুন এবং WebVTT-তে রূপান্তর করুন। কোনো ফাইল সার্ভারে পাঠানো হয় না।" if bn else "Inspect SRT and WebVTT captions and convert them to WebVTT locally in your browser. Files are never uploaded." }}</p>
       <div class="tool-ui" id="captionsUi"></div>
+    </div>
+  </div>
+  <div class="tool-panel hidden" id="toolPanel-link" role="tabpanel" aria-labelledby="toolTab-link" tabindex="0" data-panel-tool="link">
+    <div class="card tool-card">
+      <h2><i data-icon="shield"></i><span>{{ "Smart Link Analyzer" if bn else "Smart Link Analyzer" }}</span></h2>
+      <p>{{ "লিংকের host ও গঠন localভাবে পরীক্ষা করুন। URL একা থেকে AI-generated content শনাক্ত করা যায় না।" if bn else "Inspect link host and structure locally. A URL alone cannot reveal whether content is AI-generated." }}</p>
+      <div class="tool-ui" id="linkAnalyzerUi"></div>
     </div>
   </div>
 </section>

@@ -5,7 +5,7 @@ from app.config import settings
 
 def test_v800_global_redesign_routes_and_cache_contract():
     with TestClient(app) as client:
-        assert settings.version == '9.1.1'
+        assert settings.version == '10.0.0'
         for path in ['/app', '/tools', '/platforms', '/faq', '/privacy']:
             html = client.get(path).text
             assert '/static/css/v800-redesign.css' in html

@@ -5,7 +5,7 @@ from app.config import settings
 
 def test_v700_caption_type_and_unified_workspace_contract():
     with TestClient(app) as client:
-        assert settings.version == '9.1.1'
+        assert settings.version == '10.0.0'
         html = client.get('/tools?tool=captions').text
         assert 'toolTab-captions' in html
         assert 'toolPanel-captions' in html

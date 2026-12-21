@@ -1,3 +1,10 @@
+# v10.0.0 — Local Smart Search & Link Analyzer
+
+- Adds local heuristic Smart Search over saved history and collections, with platform, media-type, keyword and date interpretation. No AI model, API call, or network search is involved.
+- Adds URL-only link analysis for platform/type hints and suspicious/local URL structures; never requests the destination or sends the URL to a provider.
+- Discloses that URL-only inspection cannot verify AI-generated origin, remote availability, ownership, or content safety.
+- No paid AI service is needed for these features.
+
 # v9.1.1 — Screenshot Shortcut Privacy Notice
 
 - Adds a best-effort notice when the page receives a PrintScreen/Snapshot keyboard event; explains how to use a Private/Incognito window for browsing privacy.

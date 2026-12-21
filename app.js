@@ -6,6 +6,7 @@ import { defaultScheduler, loadScheduler, saveScheduler, canRetry, concurrencyCa
 import { mountVirtualList, computeWindow } from './virtual-list.js';
 import { findDuplicateGroups, chooseKeepIndex, duplicatesToRemove, canonicalMediaKey } from './dedupe.js';
 import { createWorkspaceExport, parseWorkspaceImport, mergeWorkspaceData, splitPastedLinks, filterAdvisorOptions } from './workspace-tools.js';
+import { parseLocalSearch } from './local-intelligence.js';
 import { linkHint, canonicalLink, preferredFormat, matchesHistory, exportHistory } from './polish.js';
 import { downloadProgress, renderDownloadProgress } from './download-progress.js';
 import { recoveryHint } from './reliability.js';
@@ -2227,6 +2228,8 @@ function renderCollections() {
   const bn = ui.lang === 'bn';
   const _ = (en, b) => (bn ? b : en);
   const catalog = buildCatalog({ history: state.history, recent: state.recent, pending: state.pending, uncertain: state.uncertain, info: state.info });
+  let smartDraft = '';
+  try { smartDraft = sessionStorage.getItem('mg.smartSearchDraft') || ''; if (smartDraft) sessionStorage.removeItem('mg.smartSearchDraft'); } catch {}
   const platforms = [...new Set(catalog.map((c) => c.platform).filter(Boolean))];
   const platformOpts = ['', ...platforms].map((p) => `<option value="${esc(p)}">${esc(p ? pname(p) : (bn ? 'সব' : 'All'))}</option>`).join('');
   const kindOpts = ['', 'video', 'audio', 'photo', 'playlist'].map((k) => `<option value="${k}">${esc(k ? (bn ? ({ video: 'ভিডিও', audio: 'অডিও', photo: 'ছবি', playlist: 'প্লেলিস্ট' }[k] || k) : k) : (bn ? 'সব' : 'All'))}</option>`).join('');
@@ -2261,12 +2264,13 @@ function renderCollections() {
 
     <section class="col-sec-pane" data-pane="search">
       <div class="collection-controls">
-        <label>${bn ? 'খুঁজুন' : 'Search'}<input id="searchQuery" type="search" placeholder="${bn ? 'নাম, লিংক বা স্রষ্টা' : 'Title, link or creator'}"></label>
+        <label>${bn ? 'Smart Search' : 'Smart Search'}<input id="searchQuery" type="search" value="${esc(smartDraft)}" placeholder="${bn ? 'যেমন: show YouTube videos last week NASA' : 'Try: show YouTube videos last week NASA'}"></label>
         <label>${bn ? 'প্ল্যাটফর্ম' : 'Platform'}<select id="searchPlatform">${platformOpts}</select></label>
         <label>${bn ? 'ধরন' : 'Type'}<select id="searchKind">${kindOpts}</select></label>
         <label>${bn ? 'শুরু তারিখ' : 'From date'}<input id="searchFrom" type="date"></label>
         <label>${bn ? 'শেষ তারিখ' : 'To date'}<input id="searchTo" type="date"></label>
         <div class="collection-actions"><button type="button" class="chip-btn" id="saveAsCollection">${bn ? 'ভিউ কালেকশন হিসেবে সেভ' : 'Save view as collection'}</button></div>
+        <p class="muted smart-search-note">${bn ? 'Platform, media type ও date শব্দগুলো এই ডিভাইসে locally বোঝে; কোনো AI API বা network search নয়।' : 'Understands platform, media-type and date words locally on this device; no AI API or network search.'}</p>
         <p role="status" id="searchStatus"></p>
       </div>
       <div class="vlist" id="searchResults" style="height:38vh;overflow:auto"></div>
@@ -2307,16 +2311,19 @@ function renderCollections() {
     if (b.dataset.sec === 'search') runSearch();
   }));
 
-  // Search
+  // Smart Search uses an on-device intent parser (keywords/platform/type/date), not a paid AI API.
+  let activeSmartFilters = parseLocalSearch(smartDraft);
   const runSearch = () => {
     if (collectionsVList) { collectionsVList.destroy(); collectionsVList = null; }
-    const query = $('#searchQuery').value;
-    const platform = $('#searchPlatform').value;
-    const kind = $('#searchKind').value;
-    const from = $('#searchFrom').value ? Date.parse($('#searchFrom').value) / 1000 : null;
-    const to = $('#searchTo').value ? Date.parse($('#searchTo').value) / 1000 + 86399 : null;
+    activeSmartFilters = parseLocalSearch($('#searchQuery').value);
+    const query = activeSmartFilters.query;
+    const platform = $('#searchPlatform').value || activeSmartFilters.platform;
+    const kind = $('#searchKind').value || activeSmartFilters.kind;
+    const from = $('#searchFrom').value ? Date.parse($('#searchFrom').value) / 1000 : activeSmartFilters.from;
+    const to = $('#searchTo').value ? Date.parse($('#searchTo').value) / 1000 + 86399 : activeSmartFilters.to;
     const results = searchCatalog(catalog, { query, platform, kind, from, to });
-    $('#searchStatus').textContent = `${localDigits(results.length)} ${bn ? 'টি ফলাফল' : 'results'}`;
+    const facets = [platform, kind, from ? (bn ? 'তারিখ থেকে' : 'date range') : ''].filter(Boolean).join(' · ');
+    $('#searchStatus').textContent = `${localDigits(results.length)} ${bn ? 'টি ফলাফল' : 'results'}${facets ? ` · ${esc(facets)}` : ''}`;
     const host = $('#searchResults');
     collectionsVList = mountVirtualList(host, { items: results, rowHeight: 56, overscan: 8, renderRow: catalogItemRow });
   };
@@ -2327,9 +2334,9 @@ function renderCollections() {
   $('#saveAsCollection').addEventListener('click', () => {
     const name = (bn ? 'কালেকশন ' : 'Collection ') + (state.collections.length + 1);
     const c = createCollection(name, {
-      query: $('#searchQuery').value, platform: $('#searchPlatform').value, kind: $('#searchKind').value,
-      from: $('#searchFrom').value ? Date.parse($('#searchFrom').value) / 1000 : null,
-      to: $('#searchTo').value ? Date.parse($('#searchTo').value) / 1000 : null,
+      query: activeSmartFilters.query, platform: $('#searchPlatform').value || activeSmartFilters.platform, kind: $('#searchKind').value || activeSmartFilters.kind,
+      from: $('#searchFrom').value ? Date.parse($('#searchFrom').value) / 1000 : activeSmartFilters.from,
+      to: $('#searchTo').value ? Date.parse($('#searchTo').value) / 1000 : (activeSmartFilters.to ? activeSmartFilters.to - 86399 : null),
     });
     state.collections = [...state.collections, c];
     saveCollections(store, state.collections);
