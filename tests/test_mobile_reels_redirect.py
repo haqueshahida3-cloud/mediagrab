@@ -21,8 +21,8 @@ def test_mobile_reels_route_keeps_login_gate(monkeypatch, tmp_path):
     assert response.headers['location'] == '/login'
 
 
-def test_desktop_reels_route_remains_available():
+def test_desktop_reels_route_returns_visitors_to_workspace():
     client = TestClient(app, follow_redirects=False)
     response = client.get('/reels', headers={'User-Agent': 'Desktop Browser'})
-    assert response.status_code == 200
-    assert 'MediaGrab Reels' in response.text
+    assert response.status_code == 302
+    assert response.headers['location'] == '/app'

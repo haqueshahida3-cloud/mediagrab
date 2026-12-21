@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from urllib.parse import parse_qs, quote, urlsplit
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse, FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
@@ -407,78 +407,14 @@ async def home(request: Request):
 
 import asyncio
 
-def _reels_short_duration(value):
-    match = re.fullmatch(r"PT(?:(\d+)M)?(?:(\d+)S)?", value)
-    return bool(match and 0 < int(match.group(1) or 0) * 60 + int(match.group(2) or 0) <= 180)
-
-
-_reels_youtube_cache = {"at": -1e12, "urls": []}
-_reels_youtube_lock = asyncio.Lock()
-
-
-@router.get("/api/reels/feed")
-async def reels_feed():
-    # Operator-curated public URLs, shared by all visitors. No visitor tokens.
-    raw = os.getenv("REELS_PUBLIC_URLS", "").strip()
-    # Public starter embeds from NASA and official platform developer examples.
-    if not raw:
-        raw = "\n".join([
-            "https://www.youtube.com/watch?v=iTHUUjTA-LI",
-            "https://www.tiktok.com/@scout2015/video/6718335390845095173",
-            "https://www.facebook.com/FacebookDevelopers/videos/10152454700553553/",
-            "https://www.youtube.com/watch?v=5tE5XJzZ-Rw",
-            "https://www.facebook.com/facebook/videos/10153231379946729/",
-        ])
-    urls = list(dict.fromkeys(s.strip() for s in raw.splitlines() if s.strip().startswith("https://")))[:500]
-    # Keep Instagram available even if an older custom catalog omitted it.
-    if not any(urlsplit(u).hostname in ("instagram.com", "www.instagram.com") for u in urls):
-        urls = urls[:497] + [
-            "https://www.instagram.com/reel/Dd1gQBsCWE8/",
-            "https://www.instagram.com/reel/Dfc1mYxFevS/",
-            "https://www.instagram.com/reel/Df0DoVpmTBI/",
-        ]
-    # Optional official YouTube Data API. Cache results to protect daily quota.
-    api_key = os.getenv("YOUTUBE_DATA_API_KEY", "").strip()
-    if api_key:
-        import httpx
-        now = time.monotonic()
-        if now - _reels_youtube_cache["at"] > 7200:
-            async with _reels_youtube_lock:
-                if time.monotonic() - _reels_youtube_cache["at"] > 7200:
-                    try:
-                        async with httpx.AsyncClient(timeout=8) as client:
-                            response = await client.get("https://www.googleapis.com/youtube/v3/videos", params={
-                                "part": "id,status,contentDetails", "chart": "mostPopular", "regionCode": "BD",
-                                "maxResults": 50, "key": api_key})
-                            response.raise_for_status()
-                            popular = response.json().get("items", [])
-                            search = await client.get("https://www.googleapis.com/youtube/v3/search", params={"part": "snippet", "type": "video", "videoDuration": "short", "videoEmbeddable": "true", "q": "#shorts", "order": "date", "regionCode": "BD", "maxResults": 50, "key": api_key})
-                            if search.is_success:
-                                ids = [x.get("id", {}).get("videoId", "") for x in search.json().get("items", [])]
-                                ids = [v for v in ids if re.fullmatch(r"[A-Za-z0-9_-]{11}", v)]
-                                if ids:
-                                    details = await client.get("https://www.googleapis.com/youtube/v3/videos", params={"part": "id,status,contentDetails", "id": ",".join(ids), "key": api_key})
-                                    if details.is_success:
-                                        popular = details.json().get("items", []) + popular
-                            _reels_youtube_cache["urls"] = [
-                                "https://www.youtube.com/watch?v=" + x["id"]
-                                for x in popular
-                                if x.get("status", {}).get("embeddable") and _reels_short_duration(x.get("contentDetails", {}).get("duration", "")) and re.fullmatch(r"[\\w-]{11}", x.get("id", ""))]
-                    except (httpx.HTTPError, ValueError, KeyError, TypeError):
-                        pass
-                    finally:
-                        _reels_youtube_cache["at"] = time.monotonic()
-        urls = list(dict.fromkeys(_reels_youtube_cache["urls"] + urls))
-    return JSONResponse({"urls": urls, "configured": bool(urls), "youtube_discovery": bool(api_key)}, headers={"Cache-Control": "no-store"})
-
 
 @router.get("/reels")
 async def reels_page(request: Request):
-    # Mobile visitors should land in the main workspace, not the separate swipe-feed experience.
-    if mobile_auth.mobile(request):
-        entry = await asyncio.to_thread(mobile_auth.mobile_entry, request)
-        return entry or RedirectResponse("/app", status_code=302, headers={"Cache-Control": "no-store", "Vary": "User-Agent, Sec-CH-UA-Mobile"})
-    return render(request, "reels.html", "reels", mobile_account=False)
+    # The standalone swipe-feed page is retired: keep the mobile login gate, then land in the workspace.
+    entry = await asyncio.to_thread(mobile_auth.mobile_entry, request)
+    if entry is not None:
+        return entry
+    return RedirectResponse("/app", status_code=302, headers={"Cache-Control": "no-store", "Vary": "User-Agent, Sec-CH-UA-Mobile"})
 
 
 @router.get("/dashboard")
