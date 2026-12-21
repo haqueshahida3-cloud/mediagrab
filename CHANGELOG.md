@@ -4,7 +4,7 @@
 - Keeps all existing routes, download forms, controls and element contracts; the desktop rail points to the existing queue, library, collections and tools.
 - Scope is desktop-only at 1100px and wider. Mobile and tablet styling and layout are left unchanged.
 - Maintains the existing theme switch, with a coordinated light desktop palette; respects reduced motion and keyboard focus styles.
-- Directs mobile visitors to the main workspace instead of auto-opening the separate swipe-based Reels page; the desktop Reels page and Instagram Reel downloading remain available.
+- Retires the standalone swipe-feed Reels page: `/reels` keeps the mobile login gate and otherwise returns visitors to the workspace, and the page assets are removed. Instagram Reel URL downloading remains supported.
 
 # v10.0.0 — Local Smart Search & Link Analyzer
 

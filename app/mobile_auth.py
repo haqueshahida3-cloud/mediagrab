@@ -213,7 +213,7 @@ def google_callback(request: Request, state: str="", code: str=""):
         with database() as db:
             db.execute("INSERT OR IGNORE INTO users VALUES(?,?,NULL,?)",(new_token(),g["email"].lower(),g["sub"]))
             user=db.execute("SELECT id FROM users WHERE google_sub=?",(g["sub"],)).fetchone()
-        result=session(request,RedirectResponse("/reels",status_code=302),user[0])
+        result=session(request,RedirectResponse("/app",status_code=302),user[0])
         result.delete_cookie(STATE_COOKIE,secure=secure(request),httponly=True,samesite="lax");return result
     except (httpx.HTTPError,KeyError,ValueError,sqlite3.Error): return fail
 @router.post("/api/mobile-auth/forgot")
