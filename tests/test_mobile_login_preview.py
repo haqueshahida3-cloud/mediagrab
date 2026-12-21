@@ -23,7 +23,7 @@ def test_mobile_login_preview(monkeypatch,tmp_path):
     b={"email":"test@example.invalid","password":"test-password-123"}
     assert c.post("/api/mobile-auth/register",json=b,headers=h).status_code==201
     assert c.get("/api/mobile-auth/session").json()["user"]["email"]==b["email"]
-    assert c.get("/",headers=mobile).headers["location"]=="/reels"
+    assert c.get("/",headers=mobile).headers["location"]=="/app"
     assert c.post("/api/mobile-auth/logout",headers=h).status_code==200
     assert c.get("/api/mobile-auth/session").json()["user"] is None
     assert c.post("/api/mobile-auth/login",json={**b,"password":"wrong"},headers=h).status_code==401

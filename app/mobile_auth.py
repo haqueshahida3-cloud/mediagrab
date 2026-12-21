@@ -146,7 +146,7 @@ def email_valid(email):
     return bool(re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",email))
 def mobile_entry(request):
     if enabled() and mobile(request):
-        target = "/reels" if active(request) else "/login"
+        target = "/app" if active(request) else "/login"
         return RedirectResponse(target,status_code=302,headers={"Cache-Control":"no-store","Vary":"User-Agent, Sec-CH-UA-Mobile"})
     return None
 @router.get("/login",include_in_schema=False)
@@ -154,7 +154,7 @@ def login_page(request: Request):
     if not enabled():
         return RedirectResponse("/app",status_code=302)
     if active(request) and not request.query_params.get("reset"):
-        return RedirectResponse("/reels",status_code=302)
+        return RedirectResponse("/app",status_code=302)
     return HTMLResponse((settings.templates_dir/"mobile_login.html").read_text(encoding="utf-8"),headers={"Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"no-referrer"})
 @router.get("/api/mobile-auth/session")
 def get_session(request: Request):
