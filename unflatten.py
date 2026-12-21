@@ -17,6 +17,7 @@ MANIFEST = {
  "dedupe.js": "static/js/dedupe.js",
  "workspace-tools.js": "static/js/workspace-tools.js",
  "advanced-menu.js": "static/js/advanced-menu.js",
+ "screenshot-hint.js": "static/js/screenshot-hint.js",
  "captions.js": "static/js/captions.js",
  "v660-release.css": "static/css/v660-release.css",
  "v800-redesign.css": "static/css/v800-redesign.css",

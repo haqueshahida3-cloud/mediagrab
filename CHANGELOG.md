@@ -1,3 +1,10 @@
+# v9.1.1 — Screenshot Shortcut Privacy Notice
+
+- Adds a best-effort notice when the page receives a PrintScreen/Snapshot keyboard event; explains how to use a Private/Incognito window for browsing privacy.
+- Clearly states that browsers do not reliably expose OS-level screenshot events and Incognito does not prevent screenshots. No claim of universal screenshot detection.
+- Does not capture the screen, read clipboard contents, request screen/capture permissions, or block screenshots.
+- Loads the notice on all website routes; updates version/cache contracts and adds bilingual interaction tests.
+
 # v9.0.0 — Professional Website Redesign
 
 - Replaces the v8 decorative glass/glow treatment with a calmer professional interface: restrained blue palette, neutral surfaces, consistent borders, reduced shadows and clear type hierarchy.
