@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const css = readFileSync(new URL('../../v1100-desktop.css', import.meta.url), 'utf8');
+const base = readFileSync(new URL('../../base.html', import.meta.url), 'utf8');
+const home = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+assert.match(css, /@media\s*\(min-width:\s*1100px\)/);
+assert.match(base, /v1100-desktop\.css/);
+assert.match(home, /id="urlInput"/);
+assert.match(home, /id="batchForm"/);
+assert.match(home, /id="activeJobSlot"/);
+assert.match(home, /v11-desktop-rail/);
+assert.match(css, /Mobile\/tablet rules are intentionally untouched/);
+assert.match(css.slice(0, css.indexOf('@media')), /^\/\*[^]*?\*\/\s*\.v11-desktop-welcome, \.v11-desktop-rail \{ display: none; \}\s*$/);
+console.log('V11 desktop-only design and existing home workflow contracts passed');

@@ -5,7 +5,7 @@ from app.config import settings
 
 def test_v911_screenshot_notice_is_best_effort_and_everywhere():
     with TestClient(app) as client:
-        assert settings.version == '10.0.0'
+        assert settings.version == '11.0.0'
         for path in ['/app', '/tools', '/privacy', '/faq']:
             html = client.get(path).text
             assert '/static/js/screenshot-hint.js' in html

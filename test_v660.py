@@ -5,7 +5,7 @@ from app.config import settings
 
 def test_v660_final_major_release_contracts():
     with TestClient(app) as client:
-        assert settings.version == '10.0.0'
+        assert settings.version == '11.0.0'
         html = client.get('/app').text
         assert 'v911privacy1' in html
         assert 'advancedMenuBar' in html

@@ -34,6 +34,7 @@
 
           <h1 class="hero-title"><span data-i18n="hero.title">Download videos from</span><br>
             <span class="rotator"><span class="rotator-word" id="rotator" data-pf="youtube">YouTube</span></span></h1>
+          <h2 class="v11-desktop-welcome" aria-hidden="true">{{ 'আজ কী ডাউনলোড করতে চান?' if lang == 'bn' else 'What can I help you download today?' }}</h2>
           <p class="hero-sub" data-i18n="hero.sub2">One link. Video, photos or audio — choose from the formats and quality available at the source.</p>
 
           <div class="hero-trust" aria-label="Capabilities">
@@ -100,6 +101,30 @@
         <div class="platform-chips" id="platformChips"></div>
         <p id="dockHint" class="hint" data-i18n-html="hero.hint2">Tip: press <kbd>Ctrl</kbd> + <kbd>V</kbd> anywhere to paste &amp; fetch · <kbd>?</kbd> shows all shortcuts</p>
       </div>
+      <aside class="v11-desktop-rail" aria-label="Workspace overview">
+        <section class="v11-rail-card">
+          <h2>{{ 'MediaGrab-এর সুবিধা' if lang == 'bn' else 'Workspace capabilities' }}</h2>
+          <ul class="v11-capabilities">
+            <li><i data-icon="globe"></i><span>{{ 'একাধিক platform' if lang == 'bn' else 'Featured platforms' }}</span></li>
+            <li><i data-icon="hd"></i><span>{{ 'উৎসে থাকলে উচ্চ quality' if lang == 'bn' else 'Quality available at source' }}</span></li>
+            <li><i data-icon="music"></i><span>{{ 'ভিডিও ও audio format' if lang == 'bn' else 'Video and audio formats' }}</span></li>
+            <li><i data-icon="shield"></i><span>{{ 'No account required' if lang == 'bn' else 'No account required' }}</span></li>
+          </ul>
+        </section>
+        <section class="v11-rail-card">
+          <h2>{{ 'দ্রুত tools' if lang == 'bn' else 'Quick tools' }}</h2>
+          <nav class="v11-tool-links" aria-label="Quick tools">
+            <a href="/app?open=downloads"><i data-icon="layers"></i><span>{{ 'Queue ও downloads' if lang == 'bn' else 'Queue & downloads' }}</span></a>
+            <a href="/app?open=history"><i data-icon="clock"></i><span>{{ 'Library ও history' if lang == 'bn' else 'Library & history' }}</span></a>
+            <a href="/app?open=collections"><i data-icon="archive"></i><span>{{ 'Collections' if lang == 'bn' else 'Collections' }}</span></a>
+            <a href="/tools"><i data-icon="sliders"></i><span>{{ 'Media tools' if lang == 'bn' else 'Media tools' }}</span></a>
+          </nav>
+        </section>
+        <section class="v11-rail-card v11-privacy">
+          <b><i data-icon="shield"></i> {{ 'Privacy-first' if lang == 'bn' else 'Privacy first' }}</b>
+          <p>{{ 'আপনার input processing-এর জন্য প্রয়োজন ছাড়া বাইরে পাঠানো হয় না।' if lang == 'bn' else 'Links are only sent to the service when you request source processing.' }}</p>
+        </section>
+      </aside>
     </div>
   </section>
 
