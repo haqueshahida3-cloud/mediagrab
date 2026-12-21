@@ -4,7 +4,7 @@ export function linkHint(raw) {
   if (!['http:', 'https:'].includes(u.protocol)) return null;
   const host = u.hostname.toLowerCase().replace(/^www\./, '');
   const is = domain => host === domain || host.endsWith('.' + domain);
-  const platform = is('youtube.com') || is('youtu.be') ? 'youtube' : is('facebook.com') || is('fb.watch') ? 'facebook' : is('instagram.com') ? 'instagram' : is('tiktok.com') ? 'tiktok' : is('pinterest.com') || is('pin.it') ? 'pinterest' : is('x.com') || is('twitter.com') ? 'twitter' : 'other';
+  const platform = is('youtube.com') || is('youtu.be') ? 'youtube' : is('facebook.com') || is('fb.watch') ? 'facebook' : is('instagram.com') ? 'instagram' : is('tiktok.com') ? 'tiktok' : is('x.com') || is('twitter.com') ? 'twitter' : 'other';
   const playlist = platform === 'youtube' && !!u.searchParams.get('list');
   const kind = playlist ? 'playlist' : /\.(jpe?g|png|webp|gif)$/i.test(u.pathname) || (platform === 'tiktok' && /\/photo\//.test(u.pathname)) ? 'photo' : /\.(mp4|webm|mov)$/i.test(u.pathname) || /\/(reel|shorts|video)\//.test(u.pathname) ? 'video' : 'unknown';
   return { platform, kind, playlist };

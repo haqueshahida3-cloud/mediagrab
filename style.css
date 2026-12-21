@@ -418,16 +418,9 @@ html[lang="bn"] .hero-title { letter-spacing: -.005em; line-height: 1.22; font-w
 .pf-instagram { background: radial-gradient(circle at 30% 110%, #fdf497 0%, #fd5949 40%, #d6249f 65%, #285aeb 100%); }
 .pf-twitter { background: #0b0b0d; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
 .pf-tiktok { background: #0b0b0d; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
-.pf-other, .pf-vimeo, .pf-reddit, .pf-dailymotion, .pf-soundcloud, .pf-pinterest, .pf-threads, .pf-twitch, .pf-linkedin, .pf-snapchat, .pf-bilibili { background: var(--grad); }
-.pf-vimeo { background: #1ab7ea; }
-.pf-reddit { background: #ff4500; }
-.pf-soundcloud { background: #ff5500; }
-.pf-pinterest { background: #e60023; }
-.pf-twitch { background: #9146ff; }
-.pf-linkedin { background: #0a66c2; }
-.pf-dailymotion { background: #0d0d0d; }
+.pf-other { background: var(--grad); }
 .pf-tiktok svg { filter: drop-shadow(1.2px 1.2px 0 var(--tt2)) drop-shadow(-1.2px -1.2px 0 var(--tt)); }
-[data-theme="light"] .pf-twitter, [data-theme="light"] .pf-tiktok, [data-theme="light"] .pf-dailymotion { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .2); }
+[data-theme="light"] .pf-twitter, [data-theme="light"] .pf-tiktok { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .2); }
 
 /* ---------- surfaces (frosted liquid glass) ---------- */
 .card {

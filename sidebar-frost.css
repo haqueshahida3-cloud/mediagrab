@@ -39,6 +39,5 @@ html body .menu-brand-youtube { background:#e60023; }
 html body .menu-brand-facebook { background:#0866ff; }
 html body .menu-brand-instagram { background:linear-gradient(35deg,#f9a43d,#d62976 50%,#7837ab); }
 html body .menu-brand-tiktok,html body .menu-brand-twitter { background:#101010; }
-html body .menu-brand-pinterest { background:#bd081c; }
 html[data-nav-compact="true"] body .side-nav .side-link .menu-glyph { display:inline-grid; }
 @media(forced-colors:active) { html body :is(.side-nav .side-link,.mm-sheet > a) .menu-glyph { background:Canvas; color:CanvasText; border-color:CanvasText; } }

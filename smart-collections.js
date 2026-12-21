@@ -43,7 +43,6 @@ function detectPlatformLocal(url) {
     if (h.endsWith('facebook.com') || h.endsWith('fb.watch')) return 'facebook';
     if (h.endsWith('instagram.com')) return 'instagram';
     if (h.endsWith('tiktok.com')) return 'tiktok';
-    if (h.endsWith('pinterest.com') || h.endsWith('pin.it')) return 'pinterest';
     if (h.endsWith('x.com') || h.endsWith('twitter.com')) return 'twitter';
     return '';
   } catch { return ''; }

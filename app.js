@@ -15,7 +15,7 @@ import {
   fmtDate, timeAgo, applyI18n, setLang, onLang, extractUrl, detectPlatform, pname, api, toast, openModal, closeModal,
   modalOpen, icon, brandIcon, hydrateIcons, initChrome, showShortcuts, THEMES, ACCENTS, BACKGROUNDS, themePref, setTheme,
   langName, openWallpaperPicker,
-  accentKey, setAccent, bgPref, setBg, setBgImage, motionReduced, setMotion, saveUrl, saveBlob, PLATFORM_META,
+  accentKey, setAccent, bgPref, setBg, setBgImage, motionReduced, setMotion, saveUrl, saveBlob, PLATFORM_META, PLATFORM_HOSTS,
   themeCardsHTML, accentPickerHTML, bgCardsHTML, liveStripHTML, bindAccentCustom, bindThemePreview, paintBgPreviews, endThemePreview,
 } from './core.js';
 import { attachInlinePreview, attachPhotoFullscreen } from './inline-preview.js';
@@ -2227,7 +2227,7 @@ function renderCollections() {
   const bn = ui.lang === 'bn';
   const _ = (en, b) => (bn ? b : en);
   const catalog = buildCatalog({ history: state.history, recent: state.recent, pending: state.pending, uncertain: state.uncertain, info: state.info });
-  const platforms = [...new Set(catalog.map((c) => c.platform).filter(Boolean))];
+  const platforms = Object.keys(PLATFORM_HOSTS);
   const platformOpts = ['', ...platforms].map((p) => `<option value="${esc(p)}">${esc(p ? pname(p) : (bn ? 'সব' : 'All'))}</option>`).join('');
   const kindOpts = ['', 'video', 'audio', 'photo', 'playlist'].map((k) => `<option value="${k}">${esc(k ? (bn ? ({ video: 'ভিডিও', audio: 'অডিও', photo: 'ছবি', playlist: 'প্লেলিস্ট' }[k] || k) : k) : (bn ? 'সব' : 'All'))}</option>`).join('');
   const ratioOpts = ['', 'original', '16:9', '9:16', '1:1', '4:5'].map((r) => `<option value="${r}">${esc(r || (bn ? 'আসল' : 'Original'))}</option>`).join('');

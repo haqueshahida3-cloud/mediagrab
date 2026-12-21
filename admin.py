@@ -19,14 +19,13 @@ from .jobs import manager
 from .monitor import monitor
 from .ratelimit import limiter
 from .security import is_https
-from .utils import sign, verify
+from .utils import PLATFORM_HOSTS, sign, verify
 from .ytdl import gallery_cache, has_cookies, info_cache, youtube_diagnostics, extract_info, MediaError, max_video_height
 from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 COOKIE = "mg_admin"
 SESSION_TTL = 8 * 3600
-PLATFORMS = ("youtube", "facebook", "instagram", "twitter", "tiktok", "pinterest")
 
 
 def _binding() -> str:
@@ -147,7 +146,7 @@ def overview(request: Request, response: Response):
         "rate_limit": {"blocked": snap["rate_limited"], "tracked_clients": limiter.tracked(),
                        "limits": {"info": settings.rate_limit_info, "download": settings.rate_limit_download,
                                   "tools": settings.rate_limit_tools}},
-        "cookies": {p: has_cookies(p) for p in PLATFORMS},
+        "cookies": {p: has_cookies(p) for p in PLATFORM_HOSTS},
         "youtube": youtube_diagnostics(),
         "comments": comment_provider_status(),
         "notices": snap["notices"],

@@ -14,7 +14,7 @@ URLS = ['https://www.reddit.com/r/oscarmoments/s/8SgUajAqLk',
 @pytest.mark.parametrize('url', URLS)
 def test_reddit_refused_before_dns_or_extraction(url):
     with patch('app.utils.socket.getaddrinfo') as dns:
-        with pytest.raises(InvalidURL, match='no longer supported'):
+        with pytest.raises(InvalidURL, match='not supported'):
             validate_public_url(url)
         dns.assert_not_called()
     with pytest.raises(InvalidURL):
@@ -27,7 +27,7 @@ def test_no_public_support_claims_or_menu_links():
             html = client.get('/platforms', params={'lang': lang}).text
             assert 'Reddit' not in html
             assert '/platforms#reddit' not in html
-            assert 'id="pinterest"' in html
+            assert 'id="pinterest"' not in html
         assert 'reddit' not in client.get('/api/config').json()['platforms']
 
 
@@ -36,7 +36,7 @@ def test_download_endpoint_refuses_reddit(kind):
     with TestClient(app) as client, patch.object(manager, 'create') as create:
         response = client.post('/api/download', json={'url': URLS[0], 'kind': kind, 'quality': 'mp3-320' if kind == 'audio' else 'best'})
         assert response.status_code == 400
-        assert 'no longer supported' in response.json()['error']
+        assert 'not supported' in response.json()['error']
         create.assert_not_called()
 
 

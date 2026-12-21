@@ -19,7 +19,7 @@ from yt_dlp.utils import DownloadError
 
 from .config import settings
 from .monitor import monitor
-from .utils import detect_platform
+from .utils import InvalidURL, detect_platform, is_public_http_url, require_supported_media
 
 
 class MediaError(Exception):
@@ -270,6 +270,8 @@ def youtube_diagnostics() -> dict:
 
 def base_opts(platform: str, logger: CollectLogger, youtube_clients: list[str] | None = None) -> dict:
     opts: dict = {
+        "allowed_extractors": [r"(?:youtube|facebook|instagram|twitter|tiktok)(?::.*)?",
+                               r"facebookpluginsvideo|facebookredirecturl|instagramios|vm[.]tiktok|youtubeytbe|youtubelivestreamembed"],
         "quiet": True,
         "no_warnings": False,
         "noprogress": True,
@@ -465,16 +467,46 @@ class ExtractGate:
 extract_gate = ExtractGate(settings.max_concurrent_extract)
 
 
+def resolve_media_share(url: str) -> str:
+    """Follow a bounded public redirect chain within the selected provider."""
+    from urllib.parse import urljoin, urlparse
+    import httpx
+
+    def is_short(candidate: str) -> bool:
+        parsed = urlparse(candidate)
+        return (parsed.hostname in {"fb.watch", "fb.me", "fb.com", "instagr.am", "t.co"}
+                or (platform in {"facebook", "instagram"} and parsed.path.startswith("/share/")))
+
+    require_supported_media(url)
+    platform = detect_platform(url)
+    if not is_short(url):
+        return url
+    try:
+        with httpx.Client(follow_redirects=False, timeout=8, proxy=settings.proxy or None) as client:
+            for _ in range(5):
+                if not is_public_http_url(url):
+                    raise InvalidURL("This share link is not allowed.")
+                with client.stream("GET", url) as response:
+                    location = response.headers.get("location")
+                    if not response.is_redirect or not location:
+                        break
+                url = urljoin(url, location)
+                if detect_platform(url) != platform or not is_public_http_url(url):
+                    raise InvalidURL("Use a direct post link from the selected platform.")
+                if not is_short(url):
+                    return url
+    except httpx.HTTPError as exc:
+        raise MediaError("Could not follow this share link. Use the direct post link.", "network") from exc
+    raise MediaError("Could not resolve this share link. Use the direct post link.", "unsupported")
+
+
 def extract_info(url: str, playlist: bool = False) -> dict:
     """Extract metadata (no download). YouTube: retries other player clients and cookie-less mode.
 
     Waits for a slot in the extraction gate so a paste burst cannot open unbounded connections.
     """
     with extract_gate.slot():
-        if detect_platform(url) == "reddit":
-            from .native_photos import resolve_reddit_url
-            url = resolve_reddit_url(url)
-        return _extract_info(url, playlist)
+        return _extract_info(resolve_media_share(url), playlist)
 
 
 def _extract_info(url: str, playlist: bool = False) -> dict:
