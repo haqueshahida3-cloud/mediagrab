@@ -476,7 +476,8 @@ async def reels_feed():
 async def reels_page(request: Request):
     # Mobile visitors should land in the main workspace, not the separate swipe-feed experience.
     if mobile_auth.mobile(request):
-        return RedirectResponse("/app", status_code=302, headers={"Cache-Control": "no-store", "Vary": "User-Agent, Sec-CH-UA-Mobile"})
+        entry = await asyncio.to_thread(mobile_auth.mobile_entry, request)
+        return entry or RedirectResponse("/app", status_code=302, headers={"Cache-Control": "no-store", "Vary": "User-Agent, Sec-CH-UA-Mobile"})
     return render(request, "reels.html", "reels", mobile_account=False)
 
 
