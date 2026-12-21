@@ -9,6 +9,7 @@ import hashlib
 import hmac
 import secrets
 import time
+from collections import Counter
 
 import yt_dlp
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -131,6 +132,31 @@ def overview(request: Request, response: Response):
     except Exception:  # noqa: BLE001
         gdl = None
     versions = monitor.versions()
+    youtube_counts = snap["platforms"].get("youtube", {})
+    youtube = youtube_diagnostics()
+    titan = manager.titan_status()
+    cutoff = time.time() - 900
+    recent_errors = Counter(e["code"] for e in snap["errors"]
+                            if e["platform"] == "youtube" and e["time"] >= cutoff
+                            and e["code"] != "upstream_cooldown")
+    successes = youtube_counts.get("download.ok", 0)
+    downloads = successes + youtube_counts.get("download.fail", 0)
+    cookie_status = "not_configured"
+    if youtube["cookies_present"]:
+        cookie_status = "rotation_warning" if "youtube_cookies" in snap["notices"] else "unverified"
+    youtube.update(
+        last_download_at=snap["youtube_last_download_at"],
+        recent_failure_codes=dict(recent_errors),
+        recurring_failure_codes=[code for code, count in recent_errors.items() if count >= 3],
+        counts=youtube_counts,
+        download_success_percent=round(100 * successes / downloads, 1) if downloads else None,
+        cookie_status=cookie_status,
+        workers=titan["concurrency"],
+        health_status=("cooldown" if youtube["cooldown_seconds"] else
+                       "preflight_required" if not youtube["challenge_dependencies_present"] or not versions.get("ffmpeg") else
+                       "failures_observed" if recent_errors else
+                       "download_observed" if successes else "awaiting_sample"),
+    )
     return {
         "app": {"name": settings.app_name, "version": settings.version},
         "versions": {"yt_dlp": yt_dlp.version.__version__, "gallery_dl": gdl, **versions},
@@ -142,12 +168,12 @@ def overview(request: Request, response: Response):
                     "convert": rate("convert")},
         "counters": c,
         "platforms": snap["platforms"],
-        "titan": {**snap["titan"], **manager.titan_status()},
+        "titan": {**snap["titan"], **titan},
         "rate_limit": {"blocked": snap["rate_limited"], "tracked_clients": limiter.tracked(),
                        "limits": {"info": settings.rate_limit_info, "download": settings.rate_limit_download,
                                   "tools": settings.rate_limit_tools}},
         "cookies": {p: has_cookies(p) for p in PLATFORM_HOSTS},
-        "youtube": youtube_diagnostics(),
+        "youtube": youtube,
         "comments": comment_provider_status(),
         "notices": snap["notices"],
         "errors": snap["errors"][:100],
@@ -201,8 +227,8 @@ async def youtube_probe(body: YouTubeProbeBody, request: Request):
     try:
         info = await run_in_threadpool(extract_info, 'https://www.youtube.com/watch?v=' + body.video_id)
     except MediaError as exc:
-        return {"ok": False, "code": exc.code, "stage": "extraction", "message": exc.message,
-                "diagnostics": diagnostics}
+        return {"ok": False, "code": exc.code, "stage": "extraction", "message": exc.message, "retry_after": exc.retry_after,
+                "diagnostics": youtube_diagnostics()}
     formats = [f for f in info.get('formats', []) if f.get('url') and f.get('ext') != 'mhtml']
     return {"ok": bool(formats), "code": "ok" if formats else "no_formats", "stage": "extraction",
             "format_count": len(formats), "max_video_height": max_video_height(info),

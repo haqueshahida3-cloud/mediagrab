@@ -40,6 +40,7 @@ class Monitor:
     def __init__(self) -> None:
         self.lock = threading.Lock()
         self.started = time.time()
+        self.youtube_last_download_at: float | None = None
         self.errors: deque[dict] = deque(maxlen=200)
         self.counters: Counter[str] = Counter()
         self.times: Counter[str] = Counter()   # monotonic seconds spent in a subsystem (feedback store, etc.)
@@ -64,6 +65,8 @@ class Monitor:
         with self.lock:
             self.counters[f"{area}.{'ok' if ok else 'fail'}"] += 1
             c = self.platforms.setdefault(platform or "other", Counter())
+            if platform == "youtube" and area == "download" and ok:
+                self.youtube_last_download_at = time.time()
             c[f"{area}.{'ok' if ok else 'fail'}"] += 1
 
     def error(self, area: str, platform: str, code: str, message: str,
@@ -158,6 +161,7 @@ class Monitor:
         with self.lock:
             return {
                 "counters": dict(self.counters),
+                "youtube_last_download_at": self.youtube_last_download_at,
                 "platforms": {k: dict(v) for k, v in self.platforms.items()},
                 "rate_limited": dict(self.rate_limited),
                 "notices": dict(self.notices),

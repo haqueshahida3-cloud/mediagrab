@@ -118,8 +118,16 @@ function render(d) {
         <div class="panel"><h3>${icon('server')}Versions</h3><dl class="kv">
           <dt>yt-dlp</dt><dd>${esc(d.versions.yt_dlp)}</dd><dt>gallery-dl</dt><dd>${esc(d.versions.gallery_dl || '—')}</dd>
           <dt>FFmpeg</dt><dd>${esc(d.versions.ffmpeg || '—')}</dd><dt>Deno</dt><dd>${esc(d.versions.deno || '—')}</dd></dl></div>
-        <div class="panel"><h3>${icon('film')}YouTube server check</h3>
+        <div class="panel"><h3>${icon('film')}YouTube Reliability Engine</h3>
+          <dl class="kv"><dt>Health</dt><dd>${esc((d.youtube?.health_status || 'awaiting_sample').replaceAll('_', ' '))}</dd>
+          <dt>Download success</dt><dd>${d.youtube?.download_success_percent == null ? 'No samples' : esc(d.youtube.download_success_percent) + '%'}</dd>
+          <dt>Worker capacity</dt><dd>${esc(d.youtube?.workers?.running ?? '—')} / ${esc(d.youtube?.workers?.effective ?? '—')}</dd>
+          <dt>Cookie status</dt><dd>${esc((d.youtube?.cookie_status || 'unverified').replaceAll('_', ' '))}</dd>
+          <dt>Cooldown</dt><dd>${esc(d.youtube?.cooldown_seconds || 0)} s</dd>
+          <dt>Last successful download</dt><dd>${esc(d.youtube?.last_download_at ? new Date(d.youtube.last_download_at * 1000).toLocaleString() : 'No success recorded')}</dd>
+          <dt>Recent failure codes</dt><dd>${esc(Object.entries(d.youtube?.recent_failure_codes || {}).map(([code, count]) => `${code} (${count})`).join(', ') || 'None recorded')}</dd></dl>
           <dl class="kv"><dt>Challenge package</dt><dd>${esc(d.youtube?.challenge_package_version || 'Missing')}</dd><dt>Runtime found</dt><dd>${esc((d.youtube?.available_runtimes || []).join(', ') || 'None')}</dd><dt>Proxy configured</dt><dd>${d.youtube?.proxy_configured ? 'Yes (not connectivity-tested)' : 'No'}</dd></dl>
+          ${d.youtube?.recurring_failure_codes?.length ? `<p role="status">Recurring failures in the last 15 minutes: ${esc(d.youtube.recurring_failure_codes.join(', '))}</p>` : ''}
           <p class="muted">Test metadata from this server, not your browser. Presence checks do not prove runtime compatibility or cookie validity. No file download is tested.</p>
           <form id="ytProbeForm"><label class="field">YouTube video ID (11 characters)<input class="input" id="ytProbeId" value="cFnLRjJ-mlI" pattern="[A-Za-z0-9_-]{11}" maxlength="11" required></label><button type="submit" class="chip-btn" id="ytProbeBtn">Run server check</button></form>
           <pre id="ytProbeResult" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(probeResult)}</pre>

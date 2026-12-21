@@ -24,3 +24,10 @@ The `thumbnail` field can provide a signed same-origin image URL. The optional `
 Unsupported domains return HTTP 400 with `invalid_url`. Batch requests report this per entry. Invalid video quality returns HTTP 400. Schema validation, such as an empty or oversized batch, returns HTTP 422. HTTP 429 can indicate a request rate limit or saturated queue. A source can also fail after job acceptance. Poll the job, show its reported error, and wait for an explicit retry action. Avoid automatic batch replay after a timeout, because individual jobs may already have been accepted.
 
 Run against staging: `API_BASE_URL=http://127.0.0.1:8000 python -m unittest discover -s tests -p test_api_engine_x_contract.py`.
+
+### YouTube extraction cooldown
+
+Metadata endpoints can return HTTP 429 with `rate_limited` on upstream
+YouTube throttling or `upstream_cooldown` during the shared cooldown.
+Both include `Retry-After` in seconds. Wait at least that long before
+sending another YouTube metadata request.

@@ -58,3 +58,24 @@ The workflow has no PR or push deployment trigger. Use staging to exercise live 
 For a hosted rollback rehearsal, use an authorized separate Render service with its own environment and recent rollback-eligible baseline. Check eligibility in Render before triggering the rehearsal. A rollback creates a new deployment using a previous artifact and selected settings. It does not rewind every saved configuration value or recover ephemeral job files. Render Dashboard rollback disables auto-deploy. API rollback leaves the existing auto-deploy setting in effect. [Render rollback behavior](https://render.com/docs/rollbacks)
 
 Render persistent disks are available on paid service plans. The Free Plan service uses ephemeral storage. With a disk attached later, set `DATA_DIR` to the actual mount path and verify the single-worker lock and retained jobs in staging before enabling persistence. Render stops the existing disk-backed instance before starting its replacement, so deployments with a disk can have a brief interruption. [Render persistent disk limitations](https://render.com/docs/disks#disk-limitations-and-considerations)
+
+## YouTube reliability and downloader upgrades
+
+The admin overview reports process-local YouTube extraction/download counts,
+the last successful download, recent failure codes, and cooldown time.
+The authenticated metadata probe checks one authorized YouTube video ID per
+minute. It reports metadata and formats. Verify download, preview, and
+audio/video integrity separately. Cookie presence does not establish validity.
+
+YouTube 429 responses share one process-local cooldown across metadata and
+downloads. Metadata returns HTTP 429 with `Retry-After` while the cooldown is
+active. Job polling reports `upstream_cooldown` for affected queued downloads.
+Repeated throttling increases the cooldown from 60 seconds to a maximum of
+300 seconds. Public downloads can be unavailable when YouTube refuses access.
+
+Downloader and challenge-package versions are pinned in requirements.txt.
+Test upgrades in a dependency PR using the normal CI checks, then build the
+container and confirm FFmpeg, FFprobe and Deno start. Use authorized media for
+format, download, preview and audio/video playback checks before approval.
+If an upgrade fails, retain the previous pins or revert the upgrade commit.
+Do not change packages inside a running production instance.
