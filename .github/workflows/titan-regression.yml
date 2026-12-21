@@ -1,0 +1,42 @@
+name: Titan X Regression
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Python syntax validation
+        run: python -m compileall -q -x '/[.]git/' .
+      - name: Offline cooldown regression
+        run: python -m unittest discover -s tests -p test_api_ultra_cooldown.py -v
+      - name: Titan monitoring regression
+        run: python -m unittest discover -s tests -p test_titan_monitor.py -v
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Test the real queue, recovery, and Render rollback policy offline
+        run: |
+          python unflatten.py
+          python -m pytest -q tests/test_titan_jobs.py tests/test_titan_release.py tests/test_titan_startup.py test_flow_qa.py
+      - name: Check HTTP contracts against a temporary local server
+        run: |
+          export DATA_DIR="$(mktemp -d)"
+          export KEEP_AWAKE=false
+          export API_BASE_URL=http://127.0.0.1:8765
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8765 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --fail --silent "$API_BASE_URL/api/health" > /dev/null; then break; fi
+            sleep 1
+          done
+          python -m unittest discover -s tests -p test_api_engine_x_contract.py -v

@@ -120,6 +120,7 @@ jobs:
           node --test test_creator_card.mjs test_appearance.mjs test_v5_privacy.mjs test_file_drop.mjs test_quality_result.mjs
           npm test --prefix tests/appearance
           node tests/appearance/docs.mjs
+          node tests/appearance/titan-admin.mjs
           node tests/appearance/inline-preview.mjs
           node tests/appearance/url-safety.mjs
           node tests/appearance/workspace.mjs

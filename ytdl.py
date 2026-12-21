@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import copy
+import random
 import re
 import shutil
 import tempfile
 import threading
 import time
+from concurrent.futures import Future
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator, NamedTuple
@@ -19,15 +21,45 @@ from yt_dlp.utils import DownloadError
 
 from .config import settings
 from .monitor import monitor
-from .utils import detect_platform
+from .utils import InvalidURL, detect_platform, is_public_http_url, require_supported_media
 
 
 class MediaError(Exception):
-    def __init__(self, message: str, code: str = "failed", status: int = 400):
+    def __init__(self, message: str, code: str = "failed", status: int = 400, *, retry_after: int | None = None):
         super().__init__(message)
         self.message = message
         self.code = code
         self.status = status
+        self.retry_after = retry_after
+
+
+# Process-local cooldown for confirmed YouTube metadata and download throttling.
+_youtube_cooldown_lock = threading.Lock()
+_youtube_cooldown_until = 0.0
+_youtube_last_throttle = None
+_youtube_throttle_streak = 0
+
+
+def youtube_cooldown_remaining() -> int:
+    with _youtube_cooldown_lock:
+        return max(0, int(_youtube_cooldown_until - time.monotonic() + 0.999))
+
+
+def record_youtube_throttle() -> None:
+    global _youtube_cooldown_until, _youtube_last_throttle, _youtube_throttle_streak
+    with _youtube_cooldown_lock:
+        now = time.monotonic()
+        if _youtube_last_throttle is None or now - _youtube_last_throttle >= 900:
+            _youtube_throttle_streak = 0
+        _youtube_throttle_streak = min(4, _youtube_throttle_streak + 1)
+        _youtube_last_throttle = now
+        delay = min(300, 60 * 2 ** (_youtube_throttle_streak - 1))
+        _youtube_cooldown_until = max(_youtube_cooldown_until, now + delay)
+
+
+def retry_delay(attempt: int, *, base: float = 1.0) -> float:
+    ceiling = min(30, base * 2 ** min(attempt, 5))
+    return random.uniform(ceiling / 2, ceiling)
 
 
 class CollectLogger:
@@ -118,7 +150,7 @@ _ERROR_RULES: list[tuple[tuple[str, ...], str, str]] = [
      "This video is not available in the server's region."),
     (("unsupported url",), "unsupported",
      "This link isn't supported. Please paste a direct link to a video or post."),
-    (("is not a valid url", "no suitable extractor", "unable to extract webpage", "unable to download webpage",
+    (("is not a valid url", "no suitable extractor", "unable to extract webpage",
       "could not find a suitable extractor"), "invalid_url",
      "That address doesn't look like a media link. Please paste the full link to a public video or post."),
     (("no video could be found", "no video formats found", "there's no video in this post", "there is no video",
@@ -182,12 +214,14 @@ def humanize_error(msg: str | None) -> tuple[str, str]:
     raw = re.sub(r"^\s*ERROR:\s*", "", raw).strip()
     raw = re.sub(r"^\[[^\]]+\]\s*[^:\s]{0,80}:\s*", "", raw)
     low = raw.lower()
+    # A transport status can be wrapped in a generic extraction error.
+    for keys, code, friendly in _ERROR_RULES:
+        if code in {"rate_limited", "forbidden"} and any(key in low for key in keys):
+            return code, friendly
     for keys, code, friendly in _ERROR_RULES:
         if any(k in low for k in keys):
             return code, friendly
-    raw = raw.split("\n")[0].strip()
-    raw = re.sub(r";?\s*please report this issue on\s+https?://\S+.*$", "", raw, flags=re.I).strip(" ;,")
-    return "failed", (raw[:280] or "Something went wrong while processing this link.")
+    return "failed", "The media extractor failed while processing this link."
 
 
 # ---------------------------------------------------------------------------- cookies
@@ -264,12 +298,15 @@ def youtube_diagnostics() -> dict:
     runtimes = [rt for rt in settings.js_runtimes if shutil.which(rt)]
     return {'extractor_version': yt_dlp.version.__version__, 'challenge_package_version': ejs,
             'available_runtimes': runtimes, 'challenge_dependencies_present': bool(ejs and runtimes),
+            'cooldown_seconds': youtube_cooldown_remaining(),
             'cookies_present': has_cookies('youtube'), 'proxy_configured': bool(settings.proxy),
             'note': 'Presence checks only; these do not prove runtime compatibility, cookie validity or YouTube access.'}
 
 
 def base_opts(platform: str, logger: CollectLogger, youtube_clients: list[str] | None = None) -> dict:
     opts: dict = {
+        "allowed_extractors": [r"(?:youtube|facebook|instagram|twitter|tiktok)(?::.*)?",
+                               r"facebookpluginsvideo|facebookredirecturl|instagramios|vm[.]tiktok|youtubeytbe|youtubelivestreamembed"],
         "quiet": True,
         "no_warnings": False,
         "noprogress": True,
@@ -465,16 +502,76 @@ class ExtractGate:
 extract_gate = ExtractGate(settings.max_concurrent_extract)
 
 
+def resolve_media_share(url: str) -> str:
+    """Follow a bounded public redirect chain within the selected provider."""
+    from urllib.parse import urljoin, urlparse
+    import httpx
+
+    def is_short(candidate: str) -> bool:
+        parsed = urlparse(candidate)
+        return (parsed.hostname in {"fb.watch", "fb.me", "fb.com", "instagr.am", "t.co"}
+                or (platform in {"facebook", "instagram"} and parsed.path.startswith("/share/")))
+
+    require_supported_media(url)
+    platform = detect_platform(url)
+    if not is_short(url):
+        return url
+    try:
+        with httpx.Client(follow_redirects=False, timeout=8, proxy=settings.proxy or None) as client:
+            for _ in range(5):
+                if not is_public_http_url(url):
+                    raise InvalidURL("This share link is not allowed.")
+                with client.stream("GET", url) as response:
+                    location = response.headers.get("location")
+                    if not response.is_redirect or not location:
+                        break
+                url = urljoin(url, location)
+                if detect_platform(url) != platform or not is_public_http_url(url):
+                    raise InvalidURL("Use a direct post link from the selected platform.")
+                if not is_short(url):
+                    return url
+    except httpx.HTTPError as exc:
+        raise MediaError("Could not follow this share link. Use the direct post link.", "network") from exc
+    raise MediaError("Could not resolve this share link. Use the direct post link.", "unsupported")
+
+
+_pending_extracts: dict[tuple[str, bool], Future[dict]] = {}
+_pending_extracts_lock = threading.Lock()
+
+
 def extract_info(url: str, playlist: bool = False) -> dict:
     """Extract metadata (no download). YouTube: retries other player clients and cookie-less mode.
 
     Waits for a slot in the extraction gate so a paste burst cannot open unbounded connections.
     """
-    with extract_gate.slot():
-        if detect_platform(url) == "reddit":
-            from .native_photos import resolve_reddit_url
-            url = resolve_reddit_url(url)
-        return _extract_info(url, playlist)
+    platform = detect_platform(url)
+    if platform == "youtube":
+        url = canonical_youtube_url(url, playlist)
+    key = (url, playlist)
+    with _pending_extracts_lock:
+        pending = _pending_extracts.get(key)
+        leader = pending is None
+        if leader:
+            pending = _pending_extracts[key] = Future()
+    if not leader:
+        # Consumers shape metadata separately. Give each its own copy.
+        return copy.deepcopy(pending.result())
+    started = time.monotonic()
+    try:
+        with extract_gate.slot():
+            if platform == "youtube" and (remaining := youtube_cooldown_remaining()):
+                raise MediaError("YouTube is rate-limiting this server. Retry after the cooldown.",
+                                 "upstream_cooldown", 429, retry_after=remaining)
+            result = _extract_info(resolve_media_share(url), playlist)
+        pending.set_result(copy.deepcopy(result))
+        return result
+    except BaseException as exc:
+        pending.set_exception(exc)
+        raise
+    finally:
+        with _pending_extracts_lock:
+            _pending_extracts.pop(key)
+        monitor.spend(f"info.{platform or 'other'}", time.monotonic() - started)
 
 
 def _extract_info(url: str, playlist: bool = False) -> dict:
@@ -482,7 +579,7 @@ def _extract_info(url: str, playlist: bool = False) -> dict:
     if platform == "youtube":
         url = canonical_youtube_url(url, playlist)
     use_ig = platform == "instagram" and MGInstagramIE.suitable(url)
-    last_error, details = "", []
+    last_error = ""
     network_retry_done = extra_done = False
     best: dict | None = None
     attempts = youtube_attempts(platform)
@@ -517,16 +614,15 @@ def _extract_info(url: str, playlist: bool = False) -> dict:
                         info = ydl.extract_info(url, download=False)
                     info = ydl.sanitize_info(info)
             except DownloadError as e:
-                last_error, details = str(e), logger.details()
+                last_error = str(e)
             except Exception as e:  # extractor crash
-                last_error, details = f"{type(e).__name__}: {e}", logger.details()
+                last_error = f"{type(e).__name__}: {e}"
         _note_cookie_health(platform, logger)
         if platform == 'youtube' and info and info.get('_type') not in ('playlist', 'multi_video'):
             playable = [f for f in info.get('formats', []) if f.get('url') and f.get('ext') != 'mhtml' and f.get('format_note') != 'storyboard']
             if not playable and not info.get('url'):
                 info = None
                 last_error = 'No video formats found; failed to extract any player response'
-                details = logger.details()
         if info:
             info["_mg_platform"] = platform
             info["_mg_clients"] = att.clients
@@ -551,7 +647,7 @@ def _extract_info(url: str, playlist: bool = False) -> dict:
         code, _ = humanize_error(last_error)
         if code == "network" and not network_retry_done:
             network_retry_done = True
-            time.sleep(1.5)
+            time.sleep(retry_delay(0))
             continue  # same attempt once more
         if platform == "tiktok" and code in {"forbidden", "network", "invalid_url", "login_required"} and i + 1 < len(attempts):
             i += 1
@@ -563,13 +659,16 @@ def _extract_info(url: str, playlist: bool = False) -> dict:
             if anonymous is not None:
                 i = anonymous
                 continue
-        if platform == "youtube" and code not in {"private", "geo_blocked", "age_restricted", "login_required", "bot_check", "rate_limited"} and (is_youtube_retryable(last_error) or code in {"network", "invalid_url", "yt_runtime"}):
+        if platform == "youtube" and code not in {"private", "geo_blocked", "age_restricted", "login_required", "bot_check", "rate_limited", "forbidden"} and (is_youtube_retryable(last_error) or code in {"network", "invalid_url", "yt_runtime"}):
             i += 1
             continue
         break
     code, msg = humanize_error(last_error or "No media found")
     monitor.result("info", platform, False)
-    monitor.error("info", platform, code, msg, url, details + [last_error[:300]])
+    monitor.error("info", platform, code, msg)
+    if platform == "youtube" and code == "rate_limited":
+        record_youtube_throttle()
+        raise MediaError(msg, code, 429, retry_after=youtube_cooldown_remaining())
     raise MediaError(msg, code)
 
 
@@ -588,7 +687,7 @@ class InfoCache:
             if not item:
                 return None
             ts, info = item
-            if time.time() - ts > self.ttl:
+            if time.monotonic() - ts > self.ttl:
                 self._data.pop(key, None)
                 return None
             return copy.deepcopy(info)
@@ -597,13 +696,19 @@ class InfoCache:
         """Read-only access without copying (callers must not mutate the result)."""
         with self._lock:
             item = self._data.get(key)
-            if not item or time.time() - item[0] > self.ttl:
+            if not item:
+                return None
+            if time.monotonic() - item[0] > self.ttl:
+                self._data.pop(key, None)
                 return None
             return item[1]
 
     def set(self, key: str, info: dict) -> None:
         with self._lock:
-            self._data[key] = (time.time(), info)
+            now = time.monotonic()
+            for stale in [k for k, (ts, _) in self._data.items() if now - ts > self.ttl]:
+                self._data.pop(stale, None)
+            self._data[key] = (now, info)
             if len(self._data) > self.max_items:
                 oldest = sorted(self._data.items(), key=lambda kv: kv[1][0])[: len(self._data) - self.max_items]
                 for k, _ in oldest:
@@ -614,7 +719,8 @@ class InfoCache:
             self._data.pop(key, None)
 
     def __len__(self) -> int:
-        return len(self._data)
+        with self._lock:
+            return len(self._data)
 
 
 info_cache = InfoCache(settings.info_cache_ttl)

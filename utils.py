@@ -17,16 +17,6 @@ PLATFORM_HOSTS: dict[str, tuple[str, ...]] = {
     "instagram": ("instagram.com", "instagr.am"),
     "twitter": ("twitter.com", "x.com", "t.co"),
     "tiktok": ("tiktok.com",),
-    "vimeo": ("vimeo.com",),
-    "reddit": ("reddit.com", "redd.it"),
-    "dailymotion": ("dailymotion.com", "dai.ly"),
-    "soundcloud": ("soundcloud.com",),
-    "pinterest": ("pinterest.com", "pin.it"),
-    "threads": ("threads.net", "threads.com"),
-    "twitch": ("twitch.tv",),
-    "linkedin": ("linkedin.com",),
-    "snapchat": ("snapchat.com",),
-    "bilibili": ("bilibili.com", "bilibili.tv", "b23.tv"),
 }
 
 URL_RE = re.compile(r"https?://[^\s<>\"'`]+", re.IGNORECASE)
@@ -38,7 +28,10 @@ class InvalidURL(ValueError):
 
 
 def detect_platform(url: str) -> str:
-    host = (urlparse(url).hostname or "").lower()
+    try:
+        host = (urlparse(url).hostname or "").lower().rstrip(".")
+    except ValueError:
+        return "other"
     for name, hosts in PLATFORM_HOSTS.items():
         for h in hosts:
             if host == h or host.endswith("." + h):
@@ -47,9 +40,8 @@ def detect_platform(url: str) -> str:
 
 
 def require_supported_media(url: str) -> None:
-    # Retain host detection so Reddit cannot fall through to generic yt-dlp.
-    if detect_platform(url) == "reddit":
-        raise InvalidURL("Reddit video and photo downloads are no longer supported.")
+    if detect_platform(url) not in PLATFORM_HOSTS:
+        raise InvalidURL("This site is not supported. Use Facebook, Instagram, YouTube, TikTok, or X (Twitter).")
 
 
 def extract_url(text: str) -> str | None:

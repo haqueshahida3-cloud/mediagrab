@@ -1,5 +1,5 @@
 {% macro menu_icon(k, name) -%}
-  {% set brands = {'platforms':'youtube','platforms-fb':'facebook','platforms-ig':'instagram','platforms-tt':'tiktok','platforms-pinterest':'pinterest','platforms-x':'twitter'} %}
+  {% set brands = {'platforms':'youtube','platforms-fb':'facebook','platforms-ig':'instagram','platforms-tt':'tiktok','platforms-x':'twitter'} %}
   <span class="menu-glyph{% if k in brands %} menu-brand menu-brand-{{ brands[k] }}{% endif %}" aria-hidden="true">{% if k in brands %}<i data-brand="{{ brands[k] }}"></i>{% else %}<i data-icon="{{ name }}"></i>{% endif %}</span>
 {%- endmacro %}
 {% set groups = [
@@ -19,7 +19,6 @@
     ("platforms-fb", "/platforms#facebook", "Facebook", "nav.pfFacebook", "facebook", "Videos · Reels · photos"),
     ("platforms-ig", "/platforms#instagram", "Instagram", "nav.pfInstagram", "instagram", "Photos · Reels · carousels"),
     ("platforms-tt", "/platforms#tiktok", "TikTok", "nav.pfTiktok", "tiktok", "No-watermark video"),
-    ("platforms-pinterest", "/platforms#pinterest", "Pinterest", "nav.pfPinterest", "image", "Public pin videos & photos"),
     ("platforms-x", "/platforms#twitter", "X / Twitter", "nav.pfTwitter", "twitter", "Videos · photos")
   ]),
   ("library", "nav.groupLibrary", "Library", [

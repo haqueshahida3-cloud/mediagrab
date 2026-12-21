@@ -4,10 +4,13 @@ from __future__ import annotations
 import asyncio
 import io
 import mimetypes
+import os
 from pathlib import Path
 import re
 import shutil
 import time
+from copy import copy
+from uuid import uuid4
 from contextlib import asynccontextmanager
 from typing import Literal
 from urllib.parse import quote, unquote, urlparse
@@ -17,6 +20,7 @@ import yt_dlp
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from starlette.background import BackgroundTask
@@ -68,17 +72,27 @@ async def _janitor() -> None:
             pass
 
 
+async def _capacity_loop() -> None:
+    while True:
+        await asyncio.sleep(2)
+        await run_in_threadpool(manager.refresh_capacity)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    await run_in_threadpool(manager.start)
     await run_in_threadpool(manager.cleanup)
     task = asyncio.create_task(_janitor())
+    capacity = asyncio.create_task(_capacity_loop()) if settings.titan_dynamic_concurrency else None
     keep_awake = asyncio.create_task(keep_awake_loop())
     try:
         yield
     finally:
         task.cancel()
         keep_awake.cancel()
-        manager.shutdown()
+        if capacity:
+            capacity.cancel()
+        await run_in_threadpool(manager.shutdown)
 
 
 app = FastAPI(
@@ -96,10 +110,28 @@ app.add_middleware(GZipMiddleware, minimum_size=800, exclude_content_types=DEFAU
     "video/*", "application/octet-stream", "image/heic", "application/x-subrip"))
 
 
+# API correlation IDs are generated locally; never trust or log caller-supplied IDs.
+@app.middleware("http")
+async def api_request_trace(request: Request, call_next):
+    if not request.url.path.startswith("/api/"):
+        return await call_next(request)
+    request.state.request_id = uuid4().hex
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request.state.request_id
+    # Job status and API metadata must not be replayed from intermediary caches.
+    # Preserve media streaming, thumbnail caching and existing explicit policies.
+    if request.url.path in ("/api/health", "/api/config", "/api/jobs") or (
+        request.url.path.startswith("/api/jobs/") and not request.url.path.endswith("/file")
+    ):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 # ---------------------------------------------------------------------------- errors
 @app.exception_handler(MediaError)
 async def media_error_handler(_: Request, exc: MediaError):
-    return JSONResponse({"error": exc.message, "code": exc.code}, status_code=exc.status)
+    headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after is not None else None
+    return JSONResponse({"error": exc.message, "code": exc.code}, status_code=exc.status, headers=headers)
 
 
 @app.exception_handler(InvalidURL)
@@ -122,17 +154,22 @@ async def unhandled_error_handler(request: Request, exc: Exception):
     Without this, an unexpected exception leaves a bare 500 that the UI cannot explain and that
     leaves nothing in the Render log stream beyond an ASGI traceback.
     """
-    monitor.error("request", request.url.path, "unhandled", f"{type(exc).__name__}: {exc}",
-                  request.url.path, [repr(exc)[:300]])
+    request_id = getattr(request.state, "request_id", None) or uuid4().hex
+    route = request.scope.get("route")
+    route_template = getattr(route, "path", "unknown")
+    monitor.error("request", route_template, "unhandled", type(exc).__name__,
+                  route_template, [f"request_id={request_id}"])
     return JSONResponse({"error": "Something went wrong on our side. Please try again in a moment.",
-                         "code": "server_error"}, status_code=500)
+                         "code": "server_error", "request_id": request_id}, status_code=500,
+                        headers={"X-Request-ID": request_id})
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(_: Request, exc: RequestValidationError):
     first = (exc.errors() or [{}])[0]
-    field = ".".join(str(x) for x in first.get("loc", [])[1:]) or "request"
-    return JSONResponse({"error": f"Invalid {field}: {first.get('msg', 'bad value')}", "code": "validation"},
+    field = ".".join(str(x) for x in first.get("loc", [])[1:]
+                     if isinstance(x, int) or (isinstance(x, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", x))) or "request"
+    return JSONResponse({"error": f"Invalid {field}: check the supplied value", "code": "validation"},
                         status_code=422)
 
 
@@ -151,6 +188,10 @@ def client_ip(request: Request) -> str:
 class InfoRequest(BaseModel):
     url: str = Field(..., min_length=4, max_length=4096)
     playlist: bool = False
+
+
+class BatchInfoRequest(BaseModel):
+    entries: list[InfoRequest] = Field(..., min_length=1, max_length=5)
 
 
 class DownloadOptions(BaseModel):
@@ -260,6 +301,7 @@ async def health():
         "status": "ok",
         "app": settings.app_name,
         "version": settings.version,
+        "revision": os.getenv("RENDER_GIT_COMMIT", ""),
         "yt_dlp": yt_dlp.version.__version__,
         "photo_engine_revision": "native-share-cookies-2",
         "ffmpeg": ffmpeg_ok,
@@ -267,7 +309,7 @@ async def health():
         "jobs": manager.counts(),
         "stats": {k: v for k, v in manager.stats.items() if k != "started_at"},
         "uptime": int(time.time() - manager.stats["started_at"]),
-        "cookies": {p: has_cookies(p) for p in ("youtube", "facebook", "instagram", "twitter", "tiktok", "pinterest")},
+        "cookies": {p: has_cookies(p) for p in PLATFORM_HOSTS},
     }
 
 
@@ -283,11 +325,31 @@ async def config():
         "max_upload_mb": settings.max_upload_mb,
         "max_concurrent_downloads": settings.max_concurrent_downloads,
         "file_ttl_minutes": settings.file_ttl_minutes,
-        "platforms": [p for p in PLATFORM_HOSTS if p != "reddit"],
+        "platforms": list(PLATFORM_HOSTS),
         "audio_presets": [{"id": k, "label": v["label"], "quality": v["quality"]} for k, v in AUDIO_PRESETS.items()],
         "convert_targets": [{"id": k, "label": v["label"]} for k, v in CONVERT_TARGETS.items()],
         "admin": settings.admin_enabled,
     }
+
+
+@app.get("/api/v1/capabilities", tags=["system"])
+async def api_capabilities():
+    """Discover the current API contract without probing external media services."""
+    return JSONResponse({
+        "contract_version": 1,
+        "platforms": list(PLATFORM_HOSTS),
+        "app_version": settings.version,
+        "openapi": "/api/openapi.json",
+        "config": "/api/config",
+        "health": "/api/health",
+        "media": {"info": "/api/info", "formats": "/api/formats", "subtitles": "/api/subtitles",
+                  "batch_info": "/api/v1/media/batch-info", "batch_info_limit": 5},
+        "jobs": {"create": "/api/download", "batch_create": "/api/v1/jobs/batch", "batch_limit": 5, "list": "/api/jobs",
+                 "status": "/api/jobs/{job_id}", "actions": ["cancel", "pause", "resume", "retry"]},
+        "format_size_status": ["exact", "estimated", "unknown"],
+        "request_id_header": "X-Request-ID",
+        "availability": "Source and format availability depend on upstream services.",
+    }, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/info", tags=["media"])
@@ -298,6 +360,31 @@ async def api_info(body: InfoRequest, request: Request):
     url = await run_in_threadpool(validate_public_url, body.url)
     result = await run_in_threadpool(analyze, url, body.playlist)
     return build_any(result, url)
+
+
+@app.post("/api/v1/media/batch-info", tags=["media"])
+async def api_batch_info(body: BatchInfoRequest, request: Request):
+    """Inspect up to five links sequentially; never create download jobs."""
+    results = []
+    seen = set()
+    for index, entry in enumerate(body.entries):
+        key = (entry.url.strip(), entry.playlist)
+        if key in seen:
+            results.append({"index": index, "status": "duplicate"})
+            continue
+        seen.add(key)
+        try:
+            data = await api_info(entry, request)
+            results.append({"index": index, "status": "ok", "data": data})
+        except InvalidURL:
+            results.append({"index": index, "status": "error", "code": "invalid_url"})
+        except MediaError as exc:
+            results.append({"index": index, "status": "error", "code": exc.code})
+        except HTTPException as exc:
+            if exc.status_code == 429:
+                raise
+            results.append({"index": index, "status": "error", "code": f"http_{exc.status_code}"})
+    return JSONResponse({"results": results}, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/formats", tags=["media"])
@@ -319,6 +406,7 @@ async def api_formats(body: InfoRequest, request: Request):
             "channels": f.get("audio_channels"), "dynamic_range": f.get("dynamic_range"),
             "size": f.get("filesize") or f.get("filesize_approx"), "approx": not f.get("filesize"),
             "protocol": f.get("protocol"), "language": f.get("language"),
+            "size_status": "exact" if f.get("filesize") else ("estimated" if f.get("filesize_approx") else "unknown"),
         })
     return {
         "id": raw.get("id"), "title": nice_title(raw) if raw else None, "duration": raw.get("duration"),
@@ -340,11 +428,13 @@ async def api_download(body: DownloadRequest, request: Request):
             raise HTTPException(400, "Unknown audio format")
         label = AUDIO_PRESETS[quality]["tag"]
     elif body.kind == "gallery":
-        items = sorted({i for i in (body.items or []) if 1 <= i <= settings.max_gallery_items})
+        if body.items is not None and (not body.items or any(i < 1 or i > settings.max_gallery_items for i in body.items)):
+            raise HTTPException(400, "Invalid gallery selection; select at least one valid item")
+        items = sorted(set(body.items or []))
         quality = "all" if not items else "items"
         label = ""
     else:
-        if quality != "best" and not (quality.isdigit() and 100 <= int(quality) <= 8640):
+        if quality != "best" and not (re.fullmatch(r"[0-9]{1,4}", quality) and 100 <= int(quality) <= 8640):
             raise HTTPException(400, "Invalid video quality")
         label = (body.label or (f"{quality}p" if quality != "best" else "best")).strip()
 
@@ -413,11 +503,40 @@ async def api_download(body: DownloadRequest, request: Request):
         "items": items,
     }
     thumb = body.thumbnail if (body.thumbnail or "").startswith("/api/thumb?") else None
-    job = manager.create(
+    job = await run_in_threadpool(
+        manager.create,
         url=url, platform=platform, kind=body.kind, quality=quality, options=options, client_ip=ip,
         playlist_index=body.playlist_index, title=title, thumbnail=thumb, label=label,
     )
     return manager.public(job)
+
+
+class BatchDownloadRequest(BaseModel):
+    entries: list[DownloadRequest] = Field(..., min_length=1, max_length=5)
+
+
+@app.post("/api/v1/jobs/batch", tags=["jobs"])
+async def api_batch_download(body: BatchDownloadRequest, request: Request):
+    """Explicit batch submission; partial success is possible. Never replay automatically."""
+    results = []
+    seen = set()
+    for index, entry in enumerate(body.entries):
+        key = entry.model_dump_json(exclude={"title", "thumbnail", "label"})
+        if key in seen:
+            results.append({"index": index, "status": "duplicate"})
+            continue
+        seen.add(key)
+        try:
+            job = await api_download(entry, request)
+            results.append({"index": index, "status": "created", "job": job})
+        except (HTTPException, MediaError, InvalidURL) as exc:
+            code = ("invalid_url" if isinstance(exc, InvalidURL) else
+                    exc.code if isinstance(exc, MediaError) else f"http_{exc.status_code}")
+            results.append({"index": index, "status": "error", "code": code})
+            if getattr(exc, "status_code", getattr(exc, "status", None)) == 429:
+                results.extend({"index": i, "status": "not_submitted"} for i in range(index + 1, len(body.entries)))
+                break
+    return JSONResponse({"results": results}, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/jobs", tags=["jobs"])
@@ -448,7 +567,7 @@ async def get_job(job_id: str):
 @app.delete("/api/jobs/{job_id}", tags=["jobs"])
 async def delete_job(job_id: str):
     job = _job_or_404(job_id)
-    manager.remove(job_id)
+    await run_in_threadpool(manager.remove, job_id)
     return {"ok": True, "status": job.status}
 
 
@@ -456,27 +575,29 @@ async def delete_job(job_id: str):
 async def cancel_job(job_id: str):
     """Stop a job but keep it in the list (it can be retried). DELETE removes it entirely."""
     _job_or_404(job_id)
-    return manager.public(manager.cancel(job_id))
+    return manager.public(await run_in_threadpool(manager.cancel, job_id))
 
 
 @app.post("/api/jobs/{job_id}/pause", tags=["jobs"])
 async def pause_job(job_id: str):
     _job_or_404(job_id)
-    return manager.public(manager.pause(job_id))
+    return manager.public(await run_in_threadpool(manager.pause, job_id))
 
 
 @app.post("/api/jobs/{job_id}/resume", tags=["jobs"])
 async def resume_job(job_id: str, request: Request):
     _job_or_404(job_id)
     limiter.enforce(f"dl:{client_ip(request)}", settings.rate_limit_download)
-    return manager.public(manager.resume(job_id))
+    return manager.public(await run_in_threadpool(manager.resume, job_id))
 
 
 @app.post("/api/jobs/{job_id}/retry", tags=["jobs"])
 async def retry_job(job_id: str, request: Request):
     _job_or_404(job_id)
     limiter.enforce(f"dl:{client_ip(request)}", settings.rate_limit_download)
-    return manager.public(manager.retry(job_id))
+    if manager.active_count(client_ip(request)) >= settings.max_jobs_per_ip:
+        raise HTTPException(429, "Too many active downloads; wait before retrying.")
+    return manager.public(await run_in_threadpool(manager.retry, job_id))
 
 
 @app.get("/api/jobs/{job_id}/file", tags=["jobs"])
@@ -488,6 +609,8 @@ async def job_file(job_id: str, inline: int = 0):
         raise HTTPException(409, "File is not ready yet")
     path = job.filepath
     try:
+        if not manager._valid_output(Path(path), settings.download_dir / job.id):
+            raise OSError("Invalid job file")
         open(path, "rb").close()
     except OSError:
         raise HTTPException(410, "This file has been cleaned up. Please download it again.") from None
@@ -789,7 +912,8 @@ async def tools_convert(body: ConvertRequest, request: Request):
     _, meta = await run_in_threadpool(get_upload, body.upload_id)
     if manager.active_count(ip) >= settings.max_jobs_per_ip:
         raise HTTPException(429, "Too many jobs in progress. Please wait for some to finish.")
-    job = manager.create(
+    job = await run_in_threadpool(
+        manager.create,
         url=f"upload:{body.upload_id}", platform="local", kind="convert", quality=body.target,
         options={"upload_id": body.upload_id, "target": body.target}, client_ip=ip,
         title=meta["name"].rsplit(".", 1)[0][:200], label=CONVERT_TARGETS[body.target]["label"].split(" (")[0],
@@ -821,10 +945,16 @@ def _enable_head() -> None:
     headers only, so a HEAD on a multi-gigabyte download never reads the file.
     """
     def walk(routes) -> None:
-        for route in routes:
+        for route in tuple(routes):
             methods = getattr(route, "methods", None)
-            if methods and "GET" in methods:
-                methods.add("HEAD")
+            if methods and "GET" in methods and "HEAD" not in methods:
+                if isinstance(route, APIRoute):
+                    head = copy(route)
+                    head.methods = {"HEAD"}
+                    head.operation_id = f"{route.operation_id or route.unique_id}_head"
+                    routes.append(head)
+                else:
+                    methods.add("HEAD")
             children = getattr(route, "routes", None)
             if children:
                 walk(children)

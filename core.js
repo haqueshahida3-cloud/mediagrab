@@ -154,9 +154,6 @@ export const PLATFORM_HOSTS = {
   instagram: ['instagram.com', 'instagr.am'],
   twitter: ['twitter.com', 'x.com', 't.co'],
   tiktok: ['tiktok.com'],
-  vimeo: ['vimeo.com'], reddit: ['reddit.com', 'redd.it'], dailymotion: ['dailymotion.com', 'dai.ly'],
-  soundcloud: ['soundcloud.com'], pinterest: ['pinterest.com', 'pin.it'], threads: ['threads.net', 'threads.com'],
-  twitch: ['twitch.tv'], linkedin: ['linkedin.com'], snapchat: ['snapchat.com'], bilibili: ['bilibili.com', 'bilibili.tv', 'b23.tv'],
 };
 export function extractUrl(text) {
   const s = String(text || '').trim();

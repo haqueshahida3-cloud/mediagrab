@@ -30,6 +30,46 @@ function renderLogin(msg = '') {
   });
 }
 
+function renderTitan(titan) {
+  if (!titan?.concurrency || !titan?.recovery) return '';
+  const { concurrency: c, recovery: r } = titan;
+  const platforms = Object.entries(titan.platform_downloads || {}).filter(([, p]) => p.success + p.failed > 0);
+  const errors = Object.entries(titan.recent_error_codes || {}).sort((a, b) => b[1] - a[1]);
+  const timings = Object.entries(titan.timing_seconds || {});
+  return `
+    <section class="panel" aria-labelledby="titan-title">
+      <h2 id="titan-title">Titan X</h2>
+      <div class="admin-grid">
+        <div class="stat-card"><small>Download concurrency · ${c.adaptive ? 'Adaptive' : 'Fixed'}</small>
+          <b>${esc(c.running)} running · ${esc(c.effective)} of ${esc(c.maximum)} slots</b>
+          <div class="sub">${esc(c.pending)} waiting · ${esc(c.queue_limit)} active job limit</div></div>
+        <div class="stat-card"><small>Container memory protection</small>
+          <b>${c.memory_percent == null ? 'Usage unavailable' : esc(rate(c.memory_percent))}</b>
+          <div class="sub">Admission guard ${c.adaptive || c.memory_guard ? 'enabled' : 'disabled'}</div></div>
+        <div class="stat-card"><small>Job recovery</small><b>${r.enabled ? 'Enabled' : 'Disabled'}</b>
+          <div class="sub">${esc(r.restored)} restored · ${esc(r.journal_errors)} storage errors</div></div>
+      </div>
+      <div class="admin-cols">
+        <div>
+          <h3>Platform downloads</h3>
+          ${platforms.length ? `<div class="table-wrap"><table class="table">
+            <thead><tr><th scope="col">Platform</th><th scope="col">Success</th><th scope="col">Failed</th><th scope="col">Success rate</th></tr></thead>
+            <tbody>${platforms.map(([name, p]) => `<tr><th scope="row">${esc(name)}</th><td>${esc(p.success)}</td>
+              <td>${esc(p.failed)}</td><td>${esc(rate(p.success_percent))}</td></tr>`).join('')}</tbody>
+          </table></div>` : '<p class="muted">No download results in this process yet.</p>'}
+        </div>
+        <div>
+          <h3>Recent error codes</h3>
+          ${errors.length ? `<dl class="kv">${errors.map(([code, count]) =>
+            `<dt>${esc(code)}</dt><dd>${esc(count)}</dd>`).join('')}</dl>` : '<p class="muted">No recent errors.</p>'}
+          <h3>Request timings</h3>
+          ${timings.length ? `<dl class="kv">${timings.map(([name, seconds]) =>
+            `<dt>${esc(name)}</dt><dd>${esc(seconds)} s</dd>`).join('')}</dl>` : '<p class="muted">No timing samples yet.</p>'}
+        </div>
+      </div>
+    </section>`;
+}
+
 function render(d) {
   const s = d.system, mem = s.memory || {}, disk = s.disk || {};
   const active = d.jobs.list.filter((j) => ['queued', 'preparing', 'downloading', 'processing', 'paused'].includes(j.status));
@@ -59,6 +99,7 @@ function render(d) {
       <div class="stat-card"><small>Data served</small><b>${esc(fmtBytes(d.jobs.stats.bytes))}</b><div class="sub">cache: ${esc(d.cache.info)} info · ${esc(d.cache.gallery)} galleries</div></div>
       <div class="stat-card"><small>FFmpeg</small><b>${pill(d.ffmpeg.ok, 'Ready', 'Missing')}</b><div class="sub" title="${esc(d.ffmpeg.version || '')}">${esc((d.ffmpeg.version || 'not found').slice(0, 42))}</div></div>
     </div>
+    ${renderTitan(d.titan)}
     <div class="admin-cols">
       <div>
         <div class="panel"><h3>${icon('download')}Queue & recent jobs <span class="muted" style="font-weight:500;font-size:.8rem">(${esc(d.jobs.list.length)})</span></h3>
@@ -77,8 +118,16 @@ function render(d) {
         <div class="panel"><h3>${icon('server')}Versions</h3><dl class="kv">
           <dt>yt-dlp</dt><dd>${esc(d.versions.yt_dlp)}</dd><dt>gallery-dl</dt><dd>${esc(d.versions.gallery_dl || '—')}</dd>
           <dt>FFmpeg</dt><dd>${esc(d.versions.ffmpeg || '—')}</dd><dt>Deno</dt><dd>${esc(d.versions.deno || '—')}</dd></dl></div>
-        <div class="panel"><h3>${icon('film')}YouTube server check</h3>
+        <div class="panel"><h3>${icon('film')}YouTube Reliability Engine</h3>
+          <dl class="kv"><dt>Health</dt><dd>${esc((d.youtube?.health_status || 'awaiting_sample').replaceAll('_', ' '))}</dd>
+          <dt>Download success</dt><dd>${d.youtube?.download_success_percent == null ? 'No samples' : esc(d.youtube.download_success_percent) + '%'}</dd>
+          <dt>Worker capacity</dt><dd>${esc(d.youtube?.workers?.running ?? '—')} / ${esc(d.youtube?.workers?.effective ?? '—')}</dd>
+          <dt>Cookie status</dt><dd>${esc((d.youtube?.cookie_status || 'unverified').replaceAll('_', ' '))}</dd>
+          <dt>Cooldown</dt><dd>${esc(d.youtube?.cooldown_seconds || 0)} s</dd>
+          <dt>Last successful download</dt><dd>${esc(d.youtube?.last_download_at ? new Date(d.youtube.last_download_at * 1000).toLocaleString() : 'No success recorded')}</dd>
+          <dt>Recent failure codes</dt><dd>${esc(Object.entries(d.youtube?.recent_failure_codes || {}).map(([code, count]) => `${code} (${count})`).join(', ') || 'None recorded')}</dd></dl>
           <dl class="kv"><dt>Challenge package</dt><dd>${esc(d.youtube?.challenge_package_version || 'Missing')}</dd><dt>Runtime found</dt><dd>${esc((d.youtube?.available_runtimes || []).join(', ') || 'None')}</dd><dt>Proxy configured</dt><dd>${d.youtube?.proxy_configured ? 'Yes (not connectivity-tested)' : 'No'}</dd></dl>
+          ${d.youtube?.recurring_failure_codes?.length ? `<p role="status">Recurring failures in the last 15 minutes: ${esc(d.youtube.recurring_failure_codes.join(', '))}</p>` : ''}
           <p class="muted">Test metadata from this server, not your browser. Presence checks do not prove runtime compatibility or cookie validity. No file download is tested.</p>
           <form id="ytProbeForm"><label class="field">YouTube video ID (11 characters)<input class="input" id="ytProbeId" value="cFnLRjJ-mlI" pattern="[A-Za-z0-9_-]{11}" maxlength="11" required></label><button type="submit" class="chip-btn" id="ytProbeBtn">Run server check</button></form>
           <pre id="ytProbeResult" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(probeResult)}</pre>

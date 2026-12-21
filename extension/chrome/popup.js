@@ -16,8 +16,7 @@ const els = {
   settingsBtn: $('settingsBtn'), saveBtn: $('saveBtn'), cancelBtn: $('cancelBtn'),
 };
 
-/* Platforms the downloader actually handles. A page outside this list is still offered — MediaGrab supports
- * 1000+ sites through yt-dlp — but the copy says so instead of promising a specific platform. */
+/* MediaGrab accepts links from five platforms. */
 const KNOWN = [
   { id: 'youtube', label: 'YouTube', test: /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/i },
   { id: 'facebook', label: 'Facebook', test: /(^|\.)(facebook\.com|fb\.watch|fb\.me)$/i },
@@ -68,7 +67,7 @@ function targetUrl() {
 }
 
 function openApp() {
-  if (!currentServer || !pageUrl) return;
+  if (!currentServer || !platformOf(pageUrl)) return;
   api.tabs.create({ url: targetUrl() });
   window.close();
 }
@@ -94,10 +93,10 @@ async function init() {
   } else if (platform) {
     els.status.textContent = `${platform.label} page — ready to send.`;
   } else {
-    els.status.textContent = 'Not one of the five main platforms — MediaGrab still supports 1000+ sites.';
+    els.status.textContent = 'Open a supported platform page to send its link.';
   }
 
-  els.send.disabled = !(pageUrl && currentServer);
+  els.send.disabled = !(platform && currentServer);
   els.send.onclick = openApp;
   els.open.onclick = () => { if (currentServer) { api.tabs.create({ url: currentServer + '/app' }); window.close(); } };
 }

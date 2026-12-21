@@ -13,7 +13,7 @@ from .utils import clean_title, detect_platform
 from .ytdl import (
     CollectLogger,
     MediaError,
-    base_opts,
+    base_opts, resolve_media_share,
     humanize_error,
     info_cache,
     is_bot_check,
@@ -62,7 +62,7 @@ def download_subtitle(url: str, lang: str, auto: bool, fmt: str) -> tuple[Path, 
                         if mode == "cache" and cached is not None:
                             ydl.process_ie_result(cached, download=True)
                         else:
-                            ydl.download([url])
+                            ydl.download([resolve_media_share(url)])
                 except DownloadError as e:
                     last_error = str(e)
                     if mode == "cache" or is_bot_check(last_error):

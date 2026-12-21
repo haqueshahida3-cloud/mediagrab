@@ -5,7 +5,11 @@ Job kinds:  video | audio  (yt-dlp + FFmpeg)   gallery (photos / carousel items,
 from __future__ import annotations
 
 import json
+import logging
+import os
+import re
 import shutil
+import sqlite3
 import subprocess
 import threading
 import time
@@ -21,9 +25,14 @@ from yt_dlp.utils import DownloadCancelled, DownloadError
 from .config import settings
 from .media import AUDIO_PRESETS, codec_name, display_res, nice_title
 from .monitor import monitor
+from .titan_journal import JobJournal
+from .titan_resources import DownloadCapacity, HARD_MEMORY_PERCENT, memory_percent
 from .utils import clean_title, image_dimensions, proxied_image, require_supported_media, InvalidURL
 from .ytdl import (
     TRANSIENT_CODES,
+    youtube_cooldown_remaining as _youtube_cooldown_remaining,
+    record_youtube_throttle as _record_youtube_throttle,
+    retry_delay,
     Attempt,
     CollectLogger,
     MediaError,
@@ -35,6 +44,7 @@ from .ytdl import (
     private_cookies,
     youtube_attempts,
     canonical_youtube_url,
+    resolve_media_share,
 )
 
 MB = 1024 * 1024
@@ -264,36 +274,183 @@ class Job:
 
 
 class JobManager:
+    MAX_RETAINED = 1024
+    CHECKPOINT_FIELDS = (
+        "id", "url", "platform", "kind", "quality", "options", "client_ip", "playlist_index",
+        "title", "thumbnail", "label", "status", "stage", "progress", "downloaded", "total",
+        "filesize", "filename", "filepath", "error", "error_code", "warning", "media", "source",
+        "created", "started", "finished",
+    )
+
     def __init__(self) -> None:
         self.jobs: dict[str, Job] = {}
-        self.lock = threading.Lock()
-        self.executor = ThreadPoolExecutor(max_workers=max(1, settings.max_concurrent_downloads), thread_name_prefix="dl")
+        self.lock = threading.RLock()
+        self.pending: dict[str, Job] = {}
+        self.running: dict[str, int] = {}
+        self.capacity = DownloadCapacity(settings.max_concurrent_downloads, settings.titan_dynamic_concurrency)
+        self.executor = self._new_executor()
+        self.journal: JobJournal | None = None
+        self.stopping = False
+        self.recovered = 0
+        self.journal_errors = 0
         self.stats = {"completed": 0, "failed": 0, "bytes": 0, "started_at": time.time()}
 
-    # ------------------------------------------------------------------ public API
+    def _new_executor(self) -> ThreadPoolExecutor:
+        return ThreadPoolExecutor(max_workers=self.capacity.maximum, thread_name_prefix="dl")
+
+    def start(self) -> None:
+        with self.lock:
+            if self.stopping:
+                if self.journal is not None:
+                    raise RuntimeError("Titan workers from the previous shutdown are still draining")
+                self.executor = self._new_executor()
+                self.stopping = False
+            if settings.titan_persistent_jobs and self.journal is None:
+                self.journal = JobJournal(settings.data_dir)
+                try:
+                    self._restore()
+                except BaseException:
+                    self.journal.close()
+                    self.journal = None
+                    raise
+            if self.capacity.adaptive:
+                self.capacity.update(memory_percent())
+
+    def _restore(self) -> None:
+        now = time.time()
+        for job_id, payload in self.journal.load(self.MAX_RETAINED):
+            try:
+                record = json.loads(payload)
+                job = Job(**{k: record[k] for k in self.CHECKPOINT_FIELDS if k in record})
+                if (job.id != job_id or not re.fullmatch(r"[a-f0-9]{16}", job.id)
+                        or job.kind not in {*PAUSABLE_KINDS, "convert"}
+                        or job.status not in ACTIVE | DONE | {"paused"}):
+                    raise ValueError("invalid checkpoint")
+                if job.kind != "convert":
+                    require_supported_media(job.url)
+                if self._expired(job, now) or (job.status in ACTIVE
+                        and now - job.created > max(7200, settings.file_ttl_minutes * 360)):
+                    self.journal.delete(job_id)
+                    continue
+                if job.status == "finished":
+                    path = Path(job.filepath)
+                    if (not self._valid_output(path, settings.download_dir / job.id)
+                            or path.stat().st_size != job.filesize):
+                        self.journal.delete(job_id)
+                        continue
+                if job.status in ACTIVE:
+                    self._checkpoint(job, status="error", stage="error", finished=now, error_code="interrupted",
+                                     error="The server restarted during this job. Retry the download or start a new conversion.")
+                self.jobs[job.id] = job
+                self.recovered += 1
+            except (ValueError, KeyError, TypeError, InvalidURL, OSError, RuntimeError):
+                self.journal.delete(job_id)
+                logging.getLogger(__name__).warning("Discarded invalid Titan job checkpoint")
+
+    def _checkpoint(self, job: Job, **changes) -> None:
+        if self.journal is not None:
+            try:
+                record = {name: getattr(job, name) for name in self.CHECKPOINT_FIELDS}
+                record.update(filepath=os.path.abspath(job.filepath) if job.filepath else "")
+                record.update(changes)
+                self.journal.save(record)
+            except (sqlite3.Error, ValueError) as exc:
+                self.journal_errors += 1
+                raise MediaError("Job storage is temporarily unavailable. Please try again.", "job_storage_unavailable", 503) from exc
+        job.__dict__.update(changes)
+
+    def _forget(self, job_id: str) -> None:
+        if self.journal is not None:
+            try:
+                self.journal.delete(job_id)
+            except sqlite3.Error as exc:
+                self.journal_errors += 1
+                raise MediaError("Job storage is temporarily unavailable. Please try again.", "job_storage_unavailable", 503) from exc
+        self.jobs.pop(job_id, None)
+        self.pending.pop(job_id, None)
+        shutil.rmtree(settings.download_dir / job_id, ignore_errors=True)
+
+    def _admit(self, ip: str, *, new: bool = False) -> None:
+        if self.stopping:
+            raise MediaError("The download service is restarting. Please try again.", "resource_busy", 503)
+        if ((new and len(self.jobs) >= self.MAX_RETAINED)
+                or len(self.pending) + len(self.running) >= settings.titan_max_pending_jobs):
+            raise MediaError("The download queue is full. Please try again shortly.", "queue_full", 429)
+        if sum(j.status in ACTIVE and j.client_ip == ip for j in self.jobs.values()) >= settings.max_jobs_per_ip:
+            raise MediaError("Too many jobs in progress. Please wait for some to finish.", "queue_full", 429)
+
     def create(self, **kwargs) -> Job:
-        require_supported_media(kwargs.get("url", ""))
+        if kwargs.get("kind") != "convert":
+            require_supported_media(kwargs.get("url", ""))
         job = Job(id=uuid.uuid4().hex[:16], **kwargs)
         with self.lock:
+            self._admit(job.client_ip, new=True)
+            self._checkpoint(job)
             self.jobs[job.id] = job
-        self._submit(job)
+            self._submit(job)
         return job
 
     def _submit(self, job: Job) -> None:
         job.run_token += 1
-        self.executor.submit(self._run, job, job.run_token)
+        self.pending[job.id] = job
+        self._dispatch()
+
+    def refresh_capacity(self) -> None:
+        with self.lock:
+            if self.capacity.adaptive:
+                self.capacity.update(memory_percent())
+            self._dispatch()
+
+    def _dispatch(self) -> None:
+        if self.stopping:
+            return
+        while self.pending and len(self.running) < self.capacity.limit:
+            job_id = next(iter(self.pending))
+            if job_id in self.running:
+                break
+            job = self.pending.pop(job_id)
+            self.running[job_id] = job.run_token
+            try:
+                self.executor.submit(self._run_reserved, job, job.run_token)
+            except RuntimeError:
+                self.running.pop(job_id)
+                self.pending[job_id] = job
+                raise
+
+    def _run_reserved(self, job: Job, token: int) -> None:
+        try:
+            self._run(job, token)
+        except Exception:
+            logging.getLogger(__name__).exception("Titan download worker stopped unexpectedly")
+            self._fail(job, "failed", "The download stopped unexpectedly. Please try again.")
+        finally:
+            with self.lock:
+                try:
+                    if (not self.stopping and token == job.run_token
+                            and job.status in {"cancelled", "error", "paused"}):
+                        self._checkpoint(job)
+                except MediaError:
+                    logging.getLogger(__name__).error("Could not checkpoint terminal Titan job state")
+                finally:
+                    self.running.pop(job.id)
+                    self._close_drained_journal()
+                    self._dispatch()
 
     def get(self, job_id: str) -> Job | None:
-        return self.jobs.get(job_id)
+        with self.lock:
+            return self.jobs.get(job_id)
 
     def public(self, job: Job) -> dict:
         return job.public(self.queue_position(job))
 
     def queue_position(self, job: Job) -> int | None:
-        if job.status != "queued":
-            return None
         with self.lock:
-            return 1 + sum(1 for j in self.jobs.values() if j.status == "queued" and j.created < job.created)
+            if job.status != "queued":
+                return None
+            for position, job_id in enumerate(self.pending, 1):
+                if job_id == job.id:
+                    return position
+            return None
 
     def active_count(self, ip: str | None = None) -> int:
         with self.lock:
@@ -306,89 +463,117 @@ class JobManager:
                 out[j.status] = out.get(j.status, 0) + 1
             return out
 
+    def titan_status(self) -> dict:
+        with self.lock:
+            return {
+                "concurrency": {
+                    "adaptive": self.capacity.adaptive, "maximum": self.capacity.maximum,
+                    "effective": self.capacity.limit, "running": len(self.running),
+                    "pending": len(self.pending), "queue_limit": settings.titan_max_pending_jobs,
+                    "memory_percent": self.capacity.memory,
+                    "memory_guard": os.environ.get("TITAN_MEMORY_GUARD") == "1",
+                },
+                "recovery": {"enabled": self.journal is not None, "restored": self.recovered,
+                             "journal_errors": self.journal_errors},
+            }
+
     def cancel(self, job_id: str) -> Job | None:
-        job = self.jobs.get(job_id)
-        if not job:
-            return None
-        if job.status in ACTIVE or job.status == "paused":
-            job.cancel_requested = True
-            if job.status in ("queued", "paused"):
-                self._mark_cancelled(job)
-                shutil.rmtree(settings.download_dir / job.id, ignore_errors=True)
-        return job
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                return None
+            if job.status in ACTIVE or job.status == "paused":
+                if job.status in ("queued", "paused"):
+                    self._checkpoint(job, status="cancelled", stage="cancelled", finished=time.time())
+                    job.run_token += 1
+                    self.pending.pop(job.id, None)
+                    shutil.rmtree(settings.download_dir / job.id, ignore_errors=True)
+                job.cancel_requested = True
+            return job
 
     def pause(self, job_id: str) -> Job:
-        job = self.jobs.get(job_id)
-        if not job:
-            raise MediaError("Job not found or expired", "not_found", 404)
-        if not job.pausable:
-            raise MediaError("This download can't be paused right now.", "not_pausable", 409)
-        if job.status == "queued":
-            job.status = job.stage = "paused"
-            job.run_token += 1  # the queued run will exit immediately
-        else:
-            job.pause_requested = True
-        return job
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                raise MediaError("Job not found or expired", "not_found", 404)
+            if not job.pausable:
+                raise MediaError("This download can't be paused right now.", "not_pausable", 409)
+            if job.status == "queued":
+                self._checkpoint(job, status="paused", stage="paused")
+                job.run_token += 1
+                self.pending.pop(job.id, None)
+            else:
+                job.pause_requested = True
+            return job
 
     def resume(self, job_id: str) -> Job:
-        job = self.jobs.get(job_id)
-        if not job:
-            raise MediaError("Job not found or expired", "not_found", 404)
-        if job.status != "paused":
-            raise MediaError("This download isn't paused.", "not_paused", 409)
-        job.pause_requested = job.cancel_requested = False
-        job.status = job.stage = "queued"
-        job.speed = job.eta = None
-        self._submit(job)
-        return job
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                raise MediaError("Job not found or expired", "not_found", 404)
+            if job.status != "paused" or self.running.get(job.id) == job.run_token:
+                raise MediaError("This download isn't ready to resume.", "not_paused", 409)
+            self._admit(job.client_ip)
+            self._checkpoint(job, status="queued", stage="queued")
+            job.pause_requested = job.cancel_requested = False
+            job.speed = job.eta = None
+            self._submit(job)
+            return job
 
     def retry(self, job_id: str) -> Job:
-        job = self.jobs.get(job_id)
-        if not job:
-            raise MediaError("Job not found or expired", "not_found", 404)
-        if job.status not in ("error", "cancelled") or job.kind == "convert":
-            raise MediaError("Only failed or cancelled downloads can be retried.", "not_retryable", 409)
-        job.status = job.stage = "queued"
-        job.error = job.error_code = job.warning = ""
-        job.progress, job.downloaded, job.total = 0.0, 0, 0
-        job.speed = job.eta = None
-        job.speed_avg = None
-        job.finished = 0.0
-        job.cancel_requested = job.pause_requested = False
-        job.attempts = 0
-        self._submit(job)
-        return job
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                raise MediaError("Job not found or expired", "not_found", 404)
+            if job.status not in ("error", "cancelled") or job.kind == "convert" or self.running.get(job.id) == job.run_token:
+                raise MediaError("Only stopped, failed or cancelled downloads can be retried.", "not_retryable", 409)
+            self._admit(job.client_ip)
+            if job.error_code == "interrupted":
+                directory = settings.download_dir / job.id
+                try:
+                    if directory.is_symlink():
+                        directory.unlink()
+                    elif directory.exists():
+                        shutil.rmtree(directory)
+                except OSError as exc:
+                    raise MediaError("The previous attempt could not be cleared. Please try again.", "job_storage_unavailable", 503) from exc
+            self._checkpoint(job, status="queued", stage="queued", error="", error_code="", warning="",
+                             progress=0.0, downloaded=0, total=0, finished=0.0)
+            job.speed = job.eta = job.speed_avg = None
+            job.cancel_requested = job.pause_requested = False
+            job.attempts = 0
+            self._submit(job)
+            return job
 
     def remove(self, job_id: str) -> bool:
-        job = self.cancel(job_id)
-        if not job:
-            return False
-        if job.status in DONE:
-            with self.lock:
-                self.jobs.pop(job_id, None)
-            shutil.rmtree(settings.download_dir / job_id, ignore_errors=True)
-        return True
+        with self.lock:
+            job = self.cancel(job_id)
+            if not job:
+                return False
+            if job.status in DONE and job.id not in self.running:
+                self._forget(job_id)
+            return True
+
+    @staticmethod
+    def _expired(job: Job, now: float) -> bool:
+        ttl = settings.file_ttl_minutes * 60
+        return ((job.status in DONE and job.finished and now - job.finished > ttl)
+                or (job.status == "paused" and now - job.created > max(ttl * 2, 3600))
+                or (job.status in DONE and now - job.created > max(ttl * 6, 7200)))
 
     def cleanup(self) -> None:
         now = time.time()
         ttl = settings.file_ttl_minutes * 60
         with self.lock:
-            stale = [
-                j for j in self.jobs.values()
-                if (j.status in DONE and j.finished and now - j.finished > ttl)
-                or (j.status == "paused" and now - j.created > max(ttl * 2, 3600))
-                or (now - j.created > max(ttl * 6, 7200))
-            ]
-            for j in stale:
-                self.jobs.pop(j.id, None)
-        for j in stale:
-            j.cancel_requested = True
-            shutil.rmtree(settings.download_dir / j.id, ignore_errors=True)
-        known = set(self.jobs)
+            stale = [j.id for j in self.jobs.values() if j.id not in self.running and self._expired(j, now)]
+            for job_id in stale:
+                self._forget(job_id)
         for d in settings.download_dir.iterdir():
             try:
-                if d.is_dir() and d.name not in known and now - d.stat().st_mtime > 600:
-                    shutil.rmtree(d, ignore_errors=True)
+                if d.is_dir() and now - d.stat().st_mtime > 600:
+                    with self.lock:
+                        if d.name not in self.jobs:
+                            shutil.rmtree(d, ignore_errors=True)
             except OSError:
                 pass
         for base, max_age in ((settings.tmp_dir, 3600), (settings.upload_dir, ttl)):
@@ -400,9 +585,20 @@ class JobManager:
                     pass
 
     def shutdown(self) -> None:
-        for j in list(self.jobs.values()):
-            j.cancel_requested = True
-        self.executor.shutdown(wait=False, cancel_futures=True)
+        with self.lock:
+            self.stopping = True
+            for job_id in self.running:
+                self.jobs[job_id].cancel_requested = True
+            for job in self.pending.values():
+                self._mark_cancelled(job)
+            self.pending.clear()
+            self.executor.shutdown(wait=False, cancel_futures=False)
+            self._close_drained_journal()
+
+    def _close_drained_journal(self) -> None:
+        if self.stopping and not self.running and self.journal:
+            self.journal.close()
+            self.journal = None
 
     def admin_list(self) -> list[dict]:
         with self.lock:
@@ -426,20 +622,32 @@ class JobManager:
 
     def _run(self, job: Job, token: int) -> None:
         try:
-            require_supported_media(job.url)
+            if job.kind != "convert":
+                require_supported_media(job.url)
         except InvalidURL as error:
             self._fail(job, "unsupported_platform", str(error))
             return
-        if token != job.run_token or job.cancel_requested or job.status in ("cancelled", "paused"):
-            return
-        job.status, job.stage = "preparing", "preparing"
-        job.started = job.started or time.time()
+        with self.lock:
+            if token != job.run_token or job.cancel_requested or job.status in ("cancelled", "paused"):
+                return
+            job.status = job.stage = "preparing"
+            job.started = job.started or time.time()
         job_dir = settings.download_dir / job.id
-        job_dir.mkdir(parents=True, exist_ok=True)
+        if job_dir.is_symlink():
+            self._fail(job, "incomplete", "Invalid download directory.")
+            return
         area = {"gallery": "gallery", "convert": "convert"}.get(job.kind, "download")
         while True:
             try:
                 self._check_disk()
+                if self.capacity.adaptive or os.environ.get("TITAN_MEMORY_GUARD") == "1":
+                    if (memory_percent() or 0) >= HARD_MEMORY_PERCENT:
+                        raise MediaError("Server memory is busy. Please retry shortly.", "resource_busy")
+                if job.platform == "youtube" and job.kind in {"video", "audio"}:
+                    remaining = _youtube_cooldown_remaining()
+                    if remaining:
+                        raise MediaError(f"YouTube download cooldown: please retry in {remaining} seconds.", "upstream_cooldown")
+                job_dir.mkdir(parents=True, exist_ok=True)
                 if job.kind == "gallery":
                     path = self._run_gallery(job, job_dir)
                 elif job.kind == "convert":
@@ -447,25 +655,27 @@ class JobManager:
                     path = run_convert(job, job_dir, lambda: job.cancel_requested)
                 else:
                     path = self._download(job, job_dir)
+                    if not self._valid_output(path, job_dir):
+                        raise MediaError("Invalid download output.", "incomplete")
                     if self._stop_requested(job):
                         raise DownloadCancelled("stopped")
                     path = self._ensure_mp3_bitrate(job, path)
                     path = self._apply_aspect_ratio(job, path)
                     self._verify_output(job, path)
-                # Gallery/converter can finish their last step just as cancellation arrives.
-                # Do not publish that output as a completed download after acknowledging stop.
-                if self._stop_requested(job):
-                    raise DownloadCancelled("stopped")
-                job.filepath = str(path)
-                job.filesize = path.stat().st_size
-                if not job.filename:
-                    job.filename = self._display_name(job, path)
-                job.progress = 100.0
-                job.speed = job.eta = None
-                job.status = job.stage = "finished"
-                job.finished = time.time()
-                self.stats["completed"] += 1
-                self.stats["bytes"] += job.filesize
+                if not self._valid_output(path, job_dir):
+                    raise MediaError("Invalid download output.", "incomplete")
+                with self.lock:
+                    if self._stop_requested(job):
+                        raise DownloadCancelled("stopped")
+                    job.filepath = str(path)
+                    job.filesize = path.stat().st_size
+                    if not job.filename:
+                        job.filename = self._display_name(job, path)
+                    job.progress = 100.0
+                    job.speed = job.eta = None
+                    self._checkpoint(job, status="finished", stage="finished", finished=time.time())
+                    self.stats["completed"] += 1
+                    self.stats["bytes"] += job.filesize
                 monitor.result(area, job.platform, True)
                 return
             except DownloadCancelled:
@@ -479,15 +689,26 @@ class JobManager:
                     code, msg = getattr(e, "code", "failed"), e.message
                 else:
                     code, msg = humanize_error(str(e))
-                if code in TRANSIENT_CODES and job.attempts < settings.auto_retries:
+                if job.platform == "youtube" and job.kind in {"video", "audio"} and code == "rate_limited":
+                    _record_youtube_throttle()
+                # Upstream access refusal and throttling require a later explicit retry,
+                # not repeated automatic requests from the same worker.
+                if code in TRANSIENT_CODES and code not in {"forbidden", "rate_limited"} and job.attempts < settings.auto_retries:
                     job.attempts += 1
                     job.status, job.stage = "preparing", "retrying"
                     job.speed = job.eta = None
-                    time.sleep(3)
+                    # Bounded exponential backoff, interruptible by pause/cancel.
+                    deadline = time.monotonic() + retry_delay(job.attempts - 1, base=3)
+                    while time.monotonic() < deadline and not self._stop_requested(job):
+                        time.sleep(min(0.25, max(0, deadline - time.monotonic())))
+                    if self._stop_requested(job):
+                        break
                     continue  # partial files are kept → resume
                 self._fail(job, code, msg)
                 monitor.result(area, job.platform, False)
-                monitor.error(area, job.platform, code, msg, job.url, job.details)
+                monitor.error(area, job.platform, code, msg,
+                              None if job.platform == "youtube" else job.url,
+                              None if job.platform == "youtube" else job.details)
                 shutil.rmtree(job_dir, ignore_errors=True)
                 return
         # stopped by the user
@@ -520,7 +741,7 @@ class JobManager:
     # ------------------------------------------------------------------ verification
     def _verify_output(self, job: Job, path: Path) -> None:
         """Never present a broken/incomplete file as a success."""
-        if not path.exists() or path.stat().st_size == 0:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size == 0:
             raise MediaError("The download produced an empty file. Please try again.", "incomplete")
         probe = ffprobe(path)
         if not probe:
@@ -636,9 +857,11 @@ class JobManager:
                 if code in ("too_large", "cancelled", "private", "unavailable", "unsupported", "disk_full", "live",
                             "age_restricted", "geo_blocked"):
                     break
+                if code == "rate_limited":
+                    break
                 if mode == "cache":
                     continue  # cached stream URLs may have expired → fresh extraction
-                if job.platform == "youtube" and (is_youtube_retryable(last_error) or "quality_unavailable" in last_error):
+                if job.platform == "youtube" and code != "forbidden" and (is_youtube_retryable(last_error) or "quality_unavailable" in last_error):
                     continue  # another player client / no cookies may work
                 break
         if quality and "quality_unavailable" in last_error:
@@ -674,12 +897,10 @@ class JobManager:
                         ydl.process_ie_result(cached, download=True)
                     else:
                         target = canonical_youtube_url(job.url) if job.platform == "youtube" else job.url
-                        if job.platform == "reddit":
-                            from .native_photos import resolve_reddit_url
-                            target = resolve_reddit_url(target)
+                        target = resolve_media_share(target)
                         ydl.download([target])
         except DownloadError:
-            job.details = logger.details()
+            job.details = [] if job.platform == "youtube" else logger.details()
             raise
         if self._stop_requested(job):
             raise DownloadCancelled("stopped")
@@ -688,7 +909,7 @@ class JobManager:
         path = self._resolve_output(final_files, job_dir)
         if path:
             return path
-        job.details = logger.details()
+        job.details = [] if job.platform == "youtube" else logger.details()
         joined = " ".join(logger.errors + logger.warnings)
         raise DownloadError(joined or "Download finished but no file was produced")
 
@@ -703,14 +924,23 @@ class JobManager:
                 shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
 
     @staticmethod
+    def _valid_output(path: Path, job_dir: Path) -> bool:
+        try:
+            return (not job_dir.is_symlink() and path.resolve().is_relative_to(job_dir.resolve())
+                    and not path.is_symlink() and path.is_file() and path.stat().st_size > 0)
+        except (OSError, RuntimeError):
+            return False
+
+    @staticmethod
     def _resolve_output(final_files: list[str], job_dir: Path) -> Path | None:
         for fp in reversed(final_files):
             p = Path(fp)
-            if p.is_file() and p.stat().st_size > 0:
+            if JobManager._valid_output(p, job_dir):
                 return p
         candidates = [
             p for p in job_dir.iterdir()
-            if p.is_file() and not p.name.startswith(".") and p.suffix.lower() not in _SKIP_SUFFIXES and p.stat().st_size > 0
+            if not p.name.startswith(".") and p.suffix.lower() not in _SKIP_SUFFIXES
+            and JobManager._valid_output(p, job_dir)
         ]
         return max(candidates, key=lambda p: p.stat().st_size, default=None)
 

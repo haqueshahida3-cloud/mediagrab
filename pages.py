@@ -14,6 +14,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
 from .config import settings
+from .utils import PLATFORM_HOSTS
 
 router = APIRouter(include_in_schema=False)
 env = Environment(
@@ -177,9 +178,7 @@ OTHER_META = {
 # Every text field may be a plain string or a {"en": "…", "bn": "…"} map; English is the fallback.
 TUTORIAL_VIDEO_BASE = "/static/video/tutorials/"
 TUTORIAL_POSTER_BASE = "/static/img/tutorials/"
-TUTORIAL_PLATFORMS = {"youtube", "facebook", "instagram", "twitter", "tiktok", "vimeo",
-                      "dailymotion", "soundcloud", "pinterest", "threads", "twitch", "linkedin",
-                      "snapchat", "bilibili", "other"}
+TUTORIAL_PLATFORMS = {*PLATFORM_HOSTS, "other"}
 # Shell/no-content pages where a "watch the tutorial" section would only get in the way.
 TUTORIALS_HIDDEN_PAGES = {"admin", "offline", "404", "reels"}
 _REMOTE = ("http://", "https://", "//")

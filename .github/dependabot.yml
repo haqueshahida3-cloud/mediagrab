@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-name: yt-dlp
+      - dependency-name: yt-dlp-ejs
+    groups:
+      youtube-downloader:
+        patterns:
+          - yt-dlp
+          - yt-dlp-ejs

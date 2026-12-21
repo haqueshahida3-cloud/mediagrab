@@ -5,7 +5,7 @@ services:
     runtime: docker
     plan: starter          # free plan works too, but sleeps when idle and has only 512 MB RAM
     healthCheckPath: /api/health
-    autoDeploy: true
+    autoDeployTrigger: off
     envVars:
       - key: SECRET_KEY
         generateValue: true

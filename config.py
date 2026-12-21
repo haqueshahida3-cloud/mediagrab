@@ -59,7 +59,10 @@ class Settings:
 
         # Limits
         self.file_ttl_minutes: int = _env_int("FILE_TTL_MINUTES", 30)
-        self.max_concurrent_downloads: int = _env_int("MAX_CONCURRENT_DOWNLOADS", 3)
+        self.max_concurrent_downloads: int = max(1, _env_int("MAX_CONCURRENT_DOWNLOADS", 3))
+        self.titan_dynamic_concurrency = _env_bool("TITAN_DYNAMIC_CONCURRENCY", False)
+        self.titan_persistent_jobs = _env_bool("TITAN_PERSISTENT_JOBS", False)
+        self.titan_max_pending_jobs = max(1, min(256, _env_int("TITAN_MAX_PENDING_JOBS", 128)))
         # Metadata extraction is the expensive, network-bound step; one per download slot keeps a burst of
         # pasted links from opening far more upstream connections than Render can back. Ordering is FIFO:
         # a download that already has a metadata request in flight jumps the queue (see ExtractGate).
