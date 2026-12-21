@@ -37,6 +37,14 @@ services:
       # dashboard) once the walkthrough is uploaded; leave it unset to keep the coming-soon panel.
       # - key: TUTORIAL_YOUTUBE_URL
       #   sync: false
+      # ---- Mobile login (optional; see docs/mobile-login-preview.md). Without GOOGLE_CLIENT_ID /
+      # GOOGLE_CLIENT_SECRET the login page's Google button reports that sign-in is not configured.
+      # - key: MOBILE_LOGIN_ENABLED
+      #   sync: false
+      # - key: GOOGLE_CLIENT_ID
+      #   sync: false
+      # - key: GOOGLE_CLIENT_SECRET
+      #   sync: false
       # ---- Comment Intelligence (all optional). Leave them unset and the feature reports exactly what is
       # missing per platform instead of returning fabricated data. Never commit real values.
       - key: META_ACCESS_TOKEN        # Facebook/Instagram Graph API (pages_read_engagement + facebook:comments)
