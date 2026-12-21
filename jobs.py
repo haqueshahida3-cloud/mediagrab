@@ -30,6 +30,9 @@ from .titan_resources import DownloadCapacity, HARD_MEMORY_PERCENT, memory_perce
 from .utils import clean_title, image_dimensions, proxied_image, require_supported_media, InvalidURL
 from .ytdl import (
     TRANSIENT_CODES,
+    youtube_cooldown_remaining as _youtube_cooldown_remaining,
+    record_youtube_throttle as _record_youtube_throttle,
+    retry_delay,
     Attempt,
     CollectLogger,
     MediaError,
@@ -48,30 +51,6 @@ MB = 1024 * 1024
 ACTIVE = {"queued", "preparing", "downloading", "processing"}
 DONE = {"finished", "error", "cancelled"}
 PAUSABLE_KINDS = {"video", "audio", "gallery"}
-
-# Process-local cooldown for confirmed YouTube download throttling.
-_youtube_cooldown_lock = threading.Lock()
-_youtube_cooldown_until = 0.0
-_youtube_last_throttle = None
-_youtube_throttle_streak = 0
-
-
-def _youtube_cooldown_remaining() -> int:
-    with _youtube_cooldown_lock:
-        return max(0, int(_youtube_cooldown_until - time.monotonic() + 0.999))
-
-
-def _record_youtube_throttle() -> None:
-    global _youtube_cooldown_until, _youtube_last_throttle, _youtube_throttle_streak
-    with _youtube_cooldown_lock:
-        now = time.monotonic()
-        if _youtube_last_throttle is None or now - _youtube_last_throttle >= 900:
-            _youtube_throttle_streak = 0
-        _youtube_throttle_streak = min(4, _youtube_throttle_streak + 1)
-        _youtube_last_throttle = now
-        delay = min(300, 60 * 2 ** (_youtube_throttle_streak - 1))
-        _youtube_cooldown_until = max(_youtube_cooldown_until, now + delay)
-
 
 PP_STAGES = [
     ("Merger", "merging"),
@@ -719,7 +698,7 @@ class JobManager:
                     job.status, job.stage = "preparing", "retrying"
                     job.speed = job.eta = None
                     # Bounded exponential backoff, interruptible by pause/cancel.
-                    deadline = time.monotonic() + min(30, 3 * (2 ** min(job.attempts - 1, 4)))
+                    deadline = time.monotonic() + retry_delay(job.attempts - 1, base=3)
                     while time.monotonic() < deadline and not self._stop_requested(job):
                         time.sleep(min(0.25, max(0, deadline - time.monotonic())))
                     if self._stop_requested(job):
@@ -727,7 +706,9 @@ class JobManager:
                     continue  # partial files are kept → resume
                 self._fail(job, code, msg)
                 monitor.result(area, job.platform, False)
-                monitor.error(area, job.platform, code, msg, job.url, job.details)
+                monitor.error(area, job.platform, code, msg,
+                              None if job.platform == "youtube" else job.url,
+                              None if job.platform == "youtube" else job.details)
                 shutil.rmtree(job_dir, ignore_errors=True)
                 return
         # stopped by the user
@@ -876,9 +857,11 @@ class JobManager:
                 if code in ("too_large", "cancelled", "private", "unavailable", "unsupported", "disk_full", "live",
                             "age_restricted", "geo_blocked"):
                     break
+                if code == "rate_limited":
+                    break
                 if mode == "cache":
                     continue  # cached stream URLs may have expired → fresh extraction
-                if job.platform == "youtube" and (is_youtube_retryable(last_error) or "quality_unavailable" in last_error):
+                if job.platform == "youtube" and code != "forbidden" and (is_youtube_retryable(last_error) or "quality_unavailable" in last_error):
                     continue  # another player client / no cookies may work
                 break
         if quality and "quality_unavailable" in last_error:
@@ -917,7 +900,7 @@ class JobManager:
                         target = resolve_media_share(target)
                         ydl.download([target])
         except DownloadError:
-            job.details = logger.details()
+            job.details = [] if job.platform == "youtube" else logger.details()
             raise
         if self._stop_requested(job):
             raise DownloadCancelled("stopped")
@@ -926,7 +909,7 @@ class JobManager:
         path = self._resolve_output(final_files, job_dir)
         if path:
             return path
-        job.details = logger.details()
+        job.details = [] if job.platform == "youtube" else logger.details()
         joined = " ".join(logger.errors + logger.warnings)
         raise DownloadError(joined or "Download finished but no file was produced")
 

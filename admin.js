@@ -118,7 +118,10 @@ function render(d) {
         <div class="panel"><h3>${icon('server')}Versions</h3><dl class="kv">
           <dt>yt-dlp</dt><dd>${esc(d.versions.yt_dlp)}</dd><dt>gallery-dl</dt><dd>${esc(d.versions.gallery_dl || '—')}</dd>
           <dt>FFmpeg</dt><dd>${esc(d.versions.ffmpeg || '—')}</dd><dt>Deno</dt><dd>${esc(d.versions.deno || '—')}</dd></dl></div>
-        <div class="panel"><h3>${icon('film')}YouTube server check</h3>
+        <div class="panel"><h3>${icon('film')}YouTube Reliability Engine</h3>
+          <dl class="kv"><dt>Cooldown</dt><dd>${esc(d.youtube?.cooldown_seconds || 0)} s</dd>
+          <dt>Last successful download</dt><dd>${esc(d.youtube?.last_download_at ? new Date(d.youtube.last_download_at * 1000).toLocaleString() : 'No success recorded')}</dd>
+          <dt>Recent failure codes</dt><dd>${esc((d.youtube?.recent_failure_codes || []).join(', ') || 'None recorded')}</dd></dl>
           <dl class="kv"><dt>Challenge package</dt><dd>${esc(d.youtube?.challenge_package_version || 'Missing')}</dd><dt>Runtime found</dt><dd>${esc((d.youtube?.available_runtimes || []).join(', ') || 'None')}</dd><dt>Proxy configured</dt><dd>${d.youtube?.proxy_configured ? 'Yes (not connectivity-tested)' : 'No'}</dd></dl>
           <p class="muted">Test metadata from this server, not your browser. Presence checks do not prove runtime compatibility or cookie validity. No file download is tested.</p>
           <form id="ytProbeForm"><label class="field">YouTube video ID (11 characters)<input class="input" id="ytProbeId" value="cFnLRjJ-mlI" pattern="[A-Za-z0-9_-]{11}" maxlength="11" required></label><button type="submit" class="chip-btn" id="ytProbeBtn">Run server check</button></form>

@@ -130,7 +130,8 @@ async def api_request_trace(request: Request, call_next):
 # ---------------------------------------------------------------------------- errors
 @app.exception_handler(MediaError)
 async def media_error_handler(_: Request, exc: MediaError):
-    return JSONResponse({"error": exc.message, "code": exc.code}, status_code=exc.status)
+    headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after is not None else None
+    return JSONResponse({"error": exc.message, "code": exc.code}, status_code=exc.status, headers=headers)
 
 
 @app.exception_handler(InvalidURL)

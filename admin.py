@@ -131,6 +131,8 @@ def overview(request: Request, response: Response):
     except Exception:  # noqa: BLE001
         gdl = None
     versions = monitor.versions()
+    youtube_counts = snap["platforms"].get("youtube", {})
+    recent_errors = [e["code"] for e in snap["errors"] if e["platform"] == "youtube"][:10]
     return {
         "app": {"name": settings.app_name, "version": settings.version},
         "versions": {"yt_dlp": yt_dlp.version.__version__, "gallery_dl": gdl, **versions},
@@ -147,7 +149,9 @@ def overview(request: Request, response: Response):
                        "limits": {"info": settings.rate_limit_info, "download": settings.rate_limit_download,
                                   "tools": settings.rate_limit_tools}},
         "cookies": {p: has_cookies(p) for p in PLATFORM_HOSTS},
-        "youtube": youtube_diagnostics(),
+        "youtube": {**youtube_diagnostics(), "last_download_at": snap["youtube_last_download_at"],
+                    "recent_failure_codes": recent_errors, "counts": youtube_counts,
+                    "workers": manager.titan_status()},
         "comments": comment_provider_status(),
         "notices": snap["notices"],
         "errors": snap["errors"][:100],
@@ -201,8 +205,8 @@ async def youtube_probe(body: YouTubeProbeBody, request: Request):
     try:
         info = await run_in_threadpool(extract_info, 'https://www.youtube.com/watch?v=' + body.video_id)
     except MediaError as exc:
-        return {"ok": False, "code": exc.code, "stage": "extraction", "message": exc.message,
-                "diagnostics": diagnostics}
+        return {"ok": False, "code": exc.code, "stage": "extraction", "message": exc.message, "retry_after": exc.retry_after,
+                "diagnostics": youtube_diagnostics()}
     formats = [f for f in info.get('formats', []) if f.get('url') and f.get('ext') != 'mhtml']
     return {"ok": bool(formats), "code": "ok" if formats else "no_formats", "stage": "extraction",
             "format_count": len(formats), "max_video_height": max_video_height(info),
