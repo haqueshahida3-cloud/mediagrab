@@ -308,7 +308,7 @@ async def health():
         "jobs": manager.counts(),
         "stats": {k: v for k, v in manager.stats.items() if k != "started_at"},
         "uptime": int(time.time() - manager.stats["started_at"]),
-        "cookies": {p: has_cookies(p) for p in ("youtube", "facebook", "instagram", "twitter", "tiktok", "pinterest")},
+        "cookies": {p: has_cookies(p) for p in PLATFORM_HOSTS},
     }
 
 
@@ -324,7 +324,7 @@ async def config():
         "max_upload_mb": settings.max_upload_mb,
         "max_concurrent_downloads": settings.max_concurrent_downloads,
         "file_ttl_minutes": settings.file_ttl_minutes,
-        "platforms": [p for p in PLATFORM_HOSTS if p != "reddit"],
+        "platforms": list(PLATFORM_HOSTS),
         "audio_presets": [{"id": k, "label": v["label"], "quality": v["quality"]} for k, v in AUDIO_PRESETS.items()],
         "convert_targets": [{"id": k, "label": v["label"]} for k, v in CONVERT_TARGETS.items()],
         "admin": settings.admin_enabled,
@@ -336,6 +336,7 @@ async def api_capabilities():
     """Discover the current API contract without probing external media services."""
     return JSONResponse({
         "contract_version": 1,
+        "platforms": list(PLATFORM_HOSTS),
         "app_version": settings.version,
         "openapi": "/api/openapi.json",
         "config": "/api/config",

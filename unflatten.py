@@ -69,7 +69,6 @@ MANIFEST = {
  "_information_nav.html": "templates/_information_nav.html",
  "appearance-data.js": "static/js/appearance-data.js",
  "appearance.css": "static/css/appearance.css",
- "native_photos.py": "app/native_photos.py",
  "_release_menu.html": "templates/_release_menu.html",
  "_creator_rights.html": "templates/_creator_rights.html",
  "transitions.js": "static/js/transitions.js",

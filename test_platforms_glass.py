@@ -10,7 +10,7 @@ def test_platform_reference_glass_and_table_accessibility():
             assert '/static/css/platforms-glass.css' in html
             assert 'role="region" tabindex="0" aria-labelledby="platformComparisonTitle" aria-describedby="platformScrollHint"' in html
             assert html.count('scope="col"')==6
-            assert html.count('scope="row"')==6
+            assert html.count('scope="row"')==5
             assert '<caption class="pf-caption">' in html
             for id in ['qualityTitle','limitsTitle','platformComparisonTitle','platformScrollHint']:
                 assert f'id="{id}"' in html

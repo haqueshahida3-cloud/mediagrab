@@ -41,6 +41,7 @@ from .ytdl import (
     private_cookies,
     youtube_attempts,
     canonical_youtube_url,
+    resolve_media_share,
 )
 
 MB = 1024 * 1024
@@ -346,7 +347,8 @@ class JobManager:
                         or job.kind not in {*PAUSABLE_KINDS, "convert"}
                         or job.status not in ACTIVE | DONE | {"paused"}):
                     raise ValueError("invalid checkpoint")
-                require_supported_media(job.url)
+                if job.kind != "convert":
+                    require_supported_media(job.url)
                 if self._expired(job, now) or (job.status in ACTIVE
                         and now - job.created > max(7200, settings.file_ttl_minutes * 360)):
                     self.journal.delete(job_id)
@@ -399,7 +401,8 @@ class JobManager:
             raise MediaError("Too many jobs in progress. Please wait for some to finish.", "queue_full", 429)
 
     def create(self, **kwargs) -> Job:
-        require_supported_media(kwargs.get("url", ""))
+        if kwargs.get("kind") != "convert":
+            require_supported_media(kwargs.get("url", ""))
         job = Job(id=uuid.uuid4().hex[:16], **kwargs)
         with self.lock:
             self._admit(job.client_ip, new=True)
@@ -640,7 +643,8 @@ class JobManager:
 
     def _run(self, job: Job, token: int) -> None:
         try:
-            require_supported_media(job.url)
+            if job.kind != "convert":
+                require_supported_media(job.url)
         except InvalidURL as error:
             self._fail(job, "unsupported_platform", str(error))
             return
@@ -910,9 +914,7 @@ class JobManager:
                         ydl.process_ie_result(cached, download=True)
                     else:
                         target = canonical_youtube_url(job.url) if job.platform == "youtube" else job.url
-                        if job.platform == "reddit":
-                            from .native_photos import resolve_reddit_url
-                            target = resolve_reddit_url(target)
+                        target = resolve_media_share(target)
                         ydl.download([target])
         except DownloadError:
             job.details = logger.details()

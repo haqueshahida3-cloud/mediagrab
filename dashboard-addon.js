@@ -57,7 +57,7 @@
   const bnDigits = s => String(s).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
   const loc = s => (lang() === 'bn' ? bnDigits(s) : String(s));
   const timeAgo = ts => { const s = Math.max(0, (Date.now() - (Number(ts) || Date.now())) / 1000); if (s < 60) return t('justNow'); if (s < 3600) return loc(Math.floor(s / 60)) + t('mAgo'); if (s < 86400) return loc(Math.floor(s / 3600)) + t('hAgo'); return loc(Math.floor(s / 86400)) + t('dAgo'); };
-  const platformColor = p => ({ youtube: '#ff4545', instagram: '#d9469f', facebook: '#3684ff', tiktok: '#26d4cf', twitter: '#76a9ff', x: '#76a9ff', reddit: '#ff7046', soundcloud: '#ff8a24' }[(String(p || '').toLowerCase().replace(/[^a-z]/g, ''))] || '#a855f7');
+  const platformColor = p => ({ youtube: '#ff4545', instagram: '#d9469f', facebook: '#3684ff', tiktok: '#26d4cf', twitter: '#76a9ff', x: '#76a9ff' }[(String(p || '').toLowerCase().replace(/[^a-z]/g, ''))] || '#a855f7');
 
   /* ------------------------------------------------ tiny inline icons */
   const IC = {

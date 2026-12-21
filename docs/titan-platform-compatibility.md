@@ -10,26 +10,17 @@ Verification date: 20 December 2026. Production ran on one Render Free instance.
 | Production worker ceilings | Two downloads and two metadata extractions |
 | Storage | Ephemeral. Durable job recovery disabled. |
 
-## All 14 declared platforms
+## Five officially supported platforms
 
-The live `GET /api/config` returned these fourteen keys. The results below apply to the specific media sampled. Video and audio integrity were checked with FFprobe and a full FFmpeg audio decode. For each completed sample, the signed thumbnail returned HTTP 200, the completed inline media endpoint returned a 206 byte range, and Chrome's media element advanced playback without reporting an error. The four completed source records did not advertise direct CDN previews. The local preview UI regression also passed.
+The release candidate declares these five keys. The live sample results refer to the production revision above. The results below apply to the specific media sampled. Video and audio integrity were checked with FFprobe and a full FFmpeg audio decode. For each completed sample, the signed thumbnail returned HTTP 200, the completed inline media endpoint returned a 206 byte range, and Chrome's media element advanced playback without reporting an error. The four completed source records did not advertise direct CDN previews. The local preview UI regression also passed.
 
 | Platform | API key | Observed result |
 | --- | --- | --- |
 | YouTube | `youtube` | Download verified on authorized media. 640×360 H.264, AAC, 260.76 s. One extractor format and a 360p option returned. Thumbnail and inline range passed. |
 | Facebook | `facebook` | Download verified on authorized media. Selected option `716` from the 720p bucket, actual output 716×1274 AV1 with AAC, 24.04 s. Nine extractor formats. Thumbnail and inline range passed. |
 | Instagram | `instagram` | Download verified on authorized media. Selected option `716` from the 720p bucket, actual output 716×1274 VP9 with AAC, 21.39 s. Twelve extractor formats. Thumbnail and inline range passed. |
-| X / Twitter | `twitter` | Declared. Authorized test media still needed. |
+| X / Twitter | `twitter` | Local extractor selection verified. An authorized live sample remains pending. |
 | TikTok | `tiktok` | Download verified on authorized media. 576×1024 H.264, AAC, 12.61 s. Six extractor formats and both 720p and 576p options returned. Thumbnail and inline range passed. |
-| Vimeo | `vimeo` | An openly licensed sample reached `/api/info` and returned HTTP 400 `login_required`. Further download and preview checks remain open. [Sample](https://vimeo.com/153570469) · [Creator licensing note](https://studio.blender.org/blog/caminandes-3-caminandes-on-creative-commons-blog/) |
-| Dailymotion | `dailymotion` | Declared. The proposed production test was blocked before execution because the link was discovered through search and had no user authorization for the live download. |
-| SoundCloud | `soundcloud` | Declared. Authorized test media still needed. |
-| Pinterest | `pinterest` | Declared. Authorized test media still needed. |
-| Threads | `threads` | Declared. Authorized test media still needed. |
-| Twitch | `twitch` | Declared. Authorized test media still needed. |
-| LinkedIn | `linkedin` | Declared. Authorized test media still needed. |
-| Snapchat | `snapchat` | Declared. Authorized test media still needed. |
-| Bilibili | `bilibili` | Declared. Authorized test media still needed. |
 
 The YouTube and TikTok outputs were previously completed on the same live deployment and were fetched and decoded again for this check. User-provided test URLs, job IDs and media files are excluded from this public repository report.
 

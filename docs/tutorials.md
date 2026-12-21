@@ -148,9 +148,7 @@ ffmpeg -i source.mov -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p \
 * Every text field accepts either a plain string or a `{"en": "…", "bn": "…"}` map. For the other
   six languages the media/downloader UI translates itself, and the section falls back to English
   (exactly like the rest of the template copy).
-* `platform` must be one of: `youtube`, `facebook`, `instagram`, `twitter`, `tiktok`, `vimeo`,
-  `reddit`, `dailymotion`, `soundcloud`, `pinterest`, `threads`, `twitch`, `linkedin`, `snapchat`,
-  `bilibili`, `other`. It drives the brand icon + accent colour.
+* `platform` must be `youtube`, `facebook`, `instagram`, `twitter`, `tiktok`, or `other` for a general tutorial.
 * `duration` is optional; when present it is shown on the thumbnail and in the player header.
 * `poster_alt` is optional and falls back to the card title.
 * Cards are rendered in array order — reorder the array to reorder the grid.
