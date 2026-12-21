@@ -2,6 +2,7 @@
 from __future__ import annotations
 import hashlib
 import hmac
+import logging
 import os
 import re
 import secrets
@@ -18,6 +19,7 @@ from pydantic import BaseModel, Field
 from .config import settings
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 COOKIE = "mg_mobile_session"
 STATE_COOKIE = "mg_mobile_oauth"
 TRUE = {"1", "true", "yes", "on"}
@@ -102,8 +104,37 @@ def allow(request, email=""):
     return True
 def google_ready():
     return bool(os.getenv("GOOGLE_CLIENT_ID") and os.getenv("GOOGLE_CLIENT_SECRET"))
+def mail_provider():
+    return os.getenv("MOBILE_AUTH_MAIL_PROVIDER", "resend").strip().lower()
 def mail_ready():
-    return bool(os.getenv("RESEND_API_KEY") and os.getenv("MAIL_FROM"))
+    if mail_provider() == "brevo":
+        return bool(os.getenv("BREVO_API_KEY") and email_valid(os.getenv("BREVO_SENDER_EMAIL","").strip()))
+    if mail_provider() == "resend":
+        return bool(os.getenv("RESEND_API_KEY") and os.getenv("MAIL_FROM"))
+    return False
+def send_reset_email(email, reset_url):
+    subject = "MediaGrab password reset"
+    message = "Reset within 30 minutes: " + reset_url
+    provider = mail_provider()
+    try:
+        if provider == "brevo":
+            result = httpx.post("https://api.brevo.com/v3/smtp/email",
+                headers={"api-key":os.environ["BREVO_API_KEY"],"accept":"application/json"},
+                json={"sender":{"name":"MediaGrab","email":os.environ["BREVO_SENDER_EMAIL"].strip()},
+                      "to":[{"email":email}],"subject":subject,"textContent":message},timeout=10)
+        elif provider == "resend":
+            result = httpx.post("https://api.resend.com/emails",
+                headers={"Authorization":"Bearer "+os.environ["RESEND_API_KEY"]},
+                json={"from":os.environ["MAIL_FROM"],"to":[email],"subject":subject,"text":message},timeout=10)
+        else:
+            return False
+        result.raise_for_status()
+        return True
+    except httpx.HTTPStatusError as exc:
+        logger.warning("Mobile reset email rejected by %s (HTTP %s)",provider,exc.response.status_code)
+    except httpx.HTTPError:
+        logger.warning("Mobile reset email transport failed for %s",provider)
+    return False
 class Credentials(BaseModel):
     email: str = Field(default="",max_length=254)
     password: str = Field(default="",max_length=128)
@@ -196,9 +227,7 @@ def forgot(body: Credentials,request: Request):
         if user:
             token=new_token();db.execute("DELETE FROM resets WHERE user_id=?",(user[0],));db.execute("INSERT INTO resets VALUES(?,?,?)",(digest(token),user[0],int(time.time())+1800))
     if user:
-        try:
-            httpx.post("https://api.resend.com/emails",headers={"Authorization":"Bearer "+os.environ["RESEND_API_KEY"]},json={"from":os.environ["MAIL_FROM"],"to":[email],"subject":"MediaGrab password reset","text":"Reset within 30 minutes: "+origin(request)+"/login?reset="+token},timeout=10)
-        except httpx.HTTPError: pass
+        send_reset_email(email,origin(request)+"/login?reset="+token)
     return response({"message":"If an account exists, a reset link will be sent."})
 @router.post("/api/mobile-auth/reset")
 def reset(body: Credentials,request: Request):
