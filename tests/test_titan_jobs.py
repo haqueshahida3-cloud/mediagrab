@@ -180,12 +180,18 @@ def test_admin_overview_requires_session_and_hides_journal_details(monkeypatch):
     assert client.get("/api/admin/overview").status_code == 404
     monkeypatch.setattr(settings, "admin_token", "test-admin-fixture-token")
     assert client.get("/api/admin/overview").status_code == 401
-    monkeypatch.setattr(admin, "youtube_diagnostics", lambda: {})
+    monkeypatch.setattr(admin, "youtube_diagnostics", lambda: {
+        "cookies_present": True, "cooldown_seconds": 12, "challenge_dependencies_present": True,
+    })
     monkeypatch.setattr(admin.monitor, "versions", lambda: {"ffmpeg": "offline"})
     client.cookies.set(admin.COOKIE, admin._new_session())
     response = client.get("/api/admin/overview")
     assert response.status_code == 200
     assert response.headers["Cache-Control"] == "no-store"
+    youtube = response.json()["youtube"]
+    assert youtube["health_status"] == "cooldown"
+    assert youtube["cookie_status"] in {"unverified", "rotation_warning"}
+    assert youtube["workers"] == response.json()["titan"]["concurrency"]
     titan = response.json()["titan"]
     assert set(titan["recovery"]) == {"enabled", "restored", "journal_errors"}
     assert 0 <= titan["concurrency"]["effective"] <= titan["concurrency"]["maximum"]
