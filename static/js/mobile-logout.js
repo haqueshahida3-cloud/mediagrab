@@ -1,0 +1,1 @@
+document.getElementById('mg-mobile-logout')?.addEventListener('click',async()=>{try{const r=await fetch('/api/mobile-auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(r.ok)location.assign('/login');else alert('Could not sign out. Please try again.')}catch{alert('Could not sign out. Please try again.')}});

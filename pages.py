@@ -14,9 +14,11 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
 from .config import settings
+from . import mobile_auth
 from .utils import PLATFORM_HOSTS
 
 router = APIRouter(include_in_schema=False)
+router.include_router(mobile_auth.router)
 env = Environment(
     loader=FileSystemLoader(str(settings.templates_dir)),
     autoescape=select_autoescape(["html", "xml"]),
@@ -390,8 +392,11 @@ def _page(key: str, template: str | None = None):
 @router.get("/")
 @router.get("/landing")
 async def redirect_to_app(request: Request):
+    entry = await asyncio.to_thread(mobile_auth.mobile_entry, request)
+    if entry is not None:
+        return entry
     qs = request.url.query
-    return RedirectResponse("/app" + (f"?{qs}" if qs else ""), status_code=302)
+    return RedirectResponse("/app" + (f"?{qs}" if qs else ""), status_code=302, headers={"Vary": "User-Agent, Sec-CH-UA-Mobile", "Cache-Control": "no-store"})
 
 
 @router.get("/app")
@@ -469,7 +474,15 @@ async def reels_feed():
 
 @router.get("/reels")
 async def reels_page(request: Request):
-    return render(request, "reels.html", "reels")
+    if mobile_auth.enabled() and mobile_auth.mobile(request):
+        user = await asyncio.to_thread(mobile_auth.active, request)
+        if not user:
+            return RedirectResponse("/login", status_code=302, headers={"Cache-Control": "no-store", "Vary": "User-Agent, Sec-CH-UA-Mobile"})
+        result = render(request, "reels.html", "reels", mobile_account=True)
+        result.headers["Cache-Control"] = "no-store"
+        result.headers["Vary"] = "User-Agent, Sec-CH-UA-Mobile"
+        return result
+    return render(request, "reels.html", "reels", mobile_account=False)
 
 
 @router.get("/dashboard")
