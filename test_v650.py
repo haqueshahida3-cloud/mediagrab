@@ -5,7 +5,7 @@ from app.config import settings
 
 def test_v650_workspace_tools_and_ui_contracts():
     with TestClient(app) as client:
-        assert settings.version == '9.1.1'
+        assert settings.version == '10.0.0'
         assert client.get('/static/js/workspace-tools.js').status_code == 200
         js = client.get('/static/js/app.js').text
         for marker in ['openBatchComposer', 'splitPastedLinks', 'createWorkspaceExport', 'parseWorkspaceImport', 'Format Advisor', 'highContrast', 'historyRetention']:

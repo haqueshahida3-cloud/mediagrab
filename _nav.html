@@ -11,7 +11,8 @@
     ("tools", "/tools?tool=image", "Image Tools", "tl.image", "image", "Convert · resize · metadata"),
     ("tools-video", "/tools?tool=frame", "Video Tools", "tl.frame", "film", "Frames · thumbnails"),
     ("tools-audio", "/tools?tool=audio", "Audio Tools", "tl.audio", "music", "Video → MP3 · M4A · FLAC"),
-    ("tools-captions", "/tools?tool=captions", "Captions & Subtitles", "tl.captions", "file-text", "Inspect SRT/VTT locally")
+    ("tools-captions", "/tools?tool=captions", "Captions & Subtitles", "tl.captions", "file-text", "Inspect SRT/VTT locally"),
+    ("tools-link-analyzer", "/tools?tool=link", "Smart Link Analyzer", "tl.linkAnalyzer", "shield", "Review link structure locally")
   ]),
   ("platforms", "nav.groupPlatforms", "Platforms", [
     ("platforms", "/platforms#youtube", "YouTube", "nav.pfYoutube", "youtube", "Videos · Shorts · MP3"),
@@ -121,6 +122,7 @@
         <span class="menu-caption">{{ 'আরও' if lang == 'bn' else 'More' }}</span>
         <a href="/tools"><i data-icon="image"></i><span>{{ 'Media Tools' if lang == 'bn' else 'Media Tools' }}</span></a>
         <a href="/tools?tool=captions"><i data-icon="file-text"></i><span>{{ 'সাবটাইটেল ও Captions' if lang == 'bn' else 'Captions & subtitles' }}</span></a>
+        <a href="/tools?tool=link"><i data-icon="shield"></i><span>{{ 'Smart Link Analyzer' if lang == 'bn' else 'Smart Link Analyzer' }}</span></a>
         <a href="/app?open=settings"><i data-icon="settings"></i><span>{{ 'Settings & Privacy' if lang == 'bn' else 'Settings & Privacy' }}</span></a>
         <a href="/faq"><i data-icon="help"></i><span>{{ 'Help & FAQ' if lang == 'bn' else 'Help & FAQ' }}</span></a>
       </nav>

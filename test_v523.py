@@ -6,7 +6,7 @@ from app.config import settings
 
 def test_release_assets_versions_and_recovery_contracts():
     with TestClient(app) as client:
-        assert settings.version=='9.1.1'
+        assert settings.version=='10.0.0'
         html=client.get('/app').text
         assert 'stability-523.css?v=9.1.1' in html
         for file in ['core.js','app.js','reliability.js']:

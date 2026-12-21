@@ -5,7 +5,7 @@ from app.config import settings
 
 def test_v900_professional_design_preserves_site_features():
     with TestClient(app) as client:
-        assert settings.version == '9.1.1'
+        assert settings.version == '10.0.0'
         routes = ['/app', '/tools', '/platforms', '/faq', '/privacy', '/about']
         for path in routes:
             html = client.get(path).text
