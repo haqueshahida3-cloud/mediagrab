@@ -279,6 +279,18 @@ def _video_source(url: str) -> dict:
             query = parse_qs(parts.query)
         except ValueError:
             return {"kind": "unsupported", "src": "", "embed": "", "link": link}
+        host = (parts.hostname or "").lower()
+        social_embed = ""
+        if host == "www.facebook.com" and re.fullmatch(r"/reel/[0-9]+/?", parts.path):
+            social_embed = "https://www.facebook.com/plugins/video.php?href=" + quote(link, safe="") + "&show_text=false"
+        elif host == "www.instagram.com" and re.fullmatch(r"/reel/[A-Za-z0-9_-]+/?", parts.path):
+            social_embed = "https://www.instagram.com" + parts.path.rstrip("/") + "/embed/"
+        elif host == "www.tiktok.com" and re.fullmatch(r"/@[A-Za-z0-9_.-]+/video/[0-9]+/?", parts.path):
+            social_embed = "https://www.tiktok.com/player/v1/" + parts.path.rstrip("/").split("/")[-1]
+        elif host in ("x.com", "twitter.com") and re.fullmatch(r"/[A-Za-z0-9_]+/status/[0-9]+/?", parts.path):
+            social_embed = "https://platform.twitter.com/embed/Tweet.html?id=" + parts.path.rstrip("/").split("/")[-1]
+        if social_embed:
+            return {"kind": "social", "src": "", "embed": social_embed, "link": link}
         direct = path.endswith(TUTORIAL_VIDEO_EXTENSIONS) or (query.get("format") or [""])[0].lower() in {
             "mp4", "webm", "ogg", "ogv", "m4v", "mov"}
         if direct:

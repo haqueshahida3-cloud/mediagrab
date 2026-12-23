@@ -33,8 +33,7 @@
       "en": "YouTube video tutorial thumbnail",
       "bn": "YouTube ভিডিও টিউটোরিয়ালের থাম্বনেইল"
     },
-    "video": "youtube-tutorial.mp4",
-    "duration": "0:15"
+    "video": "https://youtu.be/l7UOZZXFpsU"
   },
   "labels": {
     "watch": {
@@ -128,8 +127,7 @@
         "en": "Facebook video tutorial thumbnail",
         "bn": "Facebook ভিডিও টিউটোরিয়ালের থাম্বনেইল"
       },
-      "video": "facebook-tutorial.mp4",
-      "duration": "0:15"
+      "video": "https://www.facebook.com/reel/1752782239808213"
     },
     {
       "id": "instagram",
@@ -151,8 +149,7 @@
         "en": "Instagram video tutorial thumbnail",
         "bn": "Instagram ভিডিও টিউটোরিয়ালের থাম্বনেইল"
       },
-      "video": "instagram-tutorial.mp4",
-      "duration": "0:15"
+      "video": "https://www.instagram.com/reel/Df659hvIfkG/"
     },
     {
       "id": "tiktok",
@@ -174,8 +171,7 @@
         "en": "TikTok video tutorial thumbnail",
         "bn": "TikTok ভিডিও টিউটোরিয়ালের থাম্বনেইল"
       },
-      "video": "tiktok-tutorial.mp4",
-      "duration": "0:15"
+      "video": "https://www.tiktok.com/@fifaworldcup/video/7720644943391542550"
     },
     {
       "id": "twitter",
@@ -197,8 +193,7 @@
         "en": "X (Twitter) video tutorial thumbnail",
         "bn": "X (টুইটার) ভিডিও টিউটোরিয়ালের থাম্বনেইল"
       },
-      "video": "twitter-tutorial.mp4",
-      "duration": "0:15"
+      "video": "https://x.com/gtasix_/status/2134280092587061324"
     }
   ]
 }
