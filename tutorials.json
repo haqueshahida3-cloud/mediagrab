@@ -2,16 +2,16 @@
   "version": 2,
   "enabled": true,
   "eyebrow": {
-    "en": "Video tutorials",
-    "bn": "ভিডিও টিউটোরিয়াল"
+    "en": "",
+    "bn": ""
   },
   "title": {
-    "en": "How to Download – Video Tutorials",
-    "bn": "কীভাবে ডাউনলোড করবেন – ভিডিও টিউটোরিয়াল"
+    "en": "Video gallery",
+    "bn": "ভিডিও গ্যালারি"
   },
   "intro": {
-    "en": "Choose your platform for a short video walkthrough, or follow the written guide.",
-    "bn": "সংক্ষিপ্ত ভিডিও দেখতে আপনার প্ল্যাটফর্ম বেছে নিন, অথবা লেখা নির্দেশিকা অনুসরণ করুন।"
+    "en": "",
+    "bn": ""
   },
   "featured": {
     "id": "youtube",
@@ -21,44 +21,44 @@
       "bn": "ইউটিউব"
     },
     "title": {
-      "en": "How to download videos, Shorts and MP3",
-      "bn": "ভিডিও, শর্টস ও MP3 ডাউনলোড করবেন কীভাবে"
+      "en": "YouTube spotlight",
+      "bn": "ইউটিউব স্পটলাইট"
     },
     "description": {
-      "en": "Paste a YouTube video, Shorts or playlist link, choose a genuine resolution up to 8K or extract MP3 audio, and save it in one click.",
-      "bn": "YouTube ভিডিও, শর্টস বা প্লেলিস্টের লিংক পেস্ট করুন, 8K পর্যন্ত আসল রেজোলিউশন বেছে নিন বা MP3 অডিও নিন — এক ক্লিকেই সেভ।"
+      "en": "",
+      "bn": ""
     },
-    "poster": "youtube-tutorial.svg",
+    "poster": "",
     "poster_alt": {
-      "en": "YouTube video tutorial thumbnail",
-      "bn": "YouTube ভিডিও টিউটোরিয়ালের থাম্বনেইল"
+      "en": "YouTube spotlight",
+      "bn": "ইউটিউব স্পটলাইট"
     },
     "video": "https://youtu.be/l7UOZZXFpsU"
   },
   "labels": {
     "watch": {
-      "en": "Watch Tutorial",
-      "bn": "টিউটোরিয়াল দেখুন"
+      "en": "Watch video",
+      "bn": "ভিডিও দেখুন"
     },
     "soon": {
       "en": "Coming soon",
       "bn": "শীঘ্রই আসছে"
     },
     "close": {
-      "en": "Close tutorial",
-      "bn": "টিউটোরিয়াল বন্ধ করুন"
+      "en": "Close player",
+      "bn": "প্লেয়ার বন্ধ করুন"
     },
     "guide": {
       "en": "Read the 3-step guide",
       "bn": "৩ ধাপের গাইড দেখুন"
     },
     "emptyTitle": {
-      "en": "Tutorial Video Coming Soon",
-      "bn": "টিউটোরিয়াল ভিডিও শীঘ্রই আসছে"
+      "en": "Video coming soon",
+      "bn": "ভিডিও শীঘ্রই আসছে"
     },
     "emptyText": {
-      "en": "This walkthrough is being recorded. Until it is live, the three-step guide below covers the same flow.",
-      "bn": "এই টিউটোরিয়ালটি এখন তৈরি হচ্ছে। ভিডিও আসার আগে নিচের ৩ ধাপের গাইডটি একই পদ্ধতি দেখায়।"
+      "en": "Check back for the next video.",
+      "bn": "নতুন ভিডিও দেখতে আবার আসুন।"
     },
     "hint": {
       "en": "The video starts when the player opens. If your browser blocks autoplay, press play.",
@@ -93,8 +93,8 @@
       "bn": "নতুন ট্যাবে খুলুন"
     },
     "featuredTag": {
-      "en": "YouTube walkthrough",
-      "bn": "YouTube ওয়াকথ্রু"
+      "en": "Featured video",
+      "bn": "নির্বাচিত ভিডিও"
     },
     "openYouTube": {
       "en": "Open on YouTube",
@@ -115,17 +115,17 @@
         "bn": "ফেসবুক"
       },
       "title": {
-        "en": "How to download videos, Reels and photos",
-        "bn": "ভিডিও, রিল ও ছবি ডাউনলোড করবেন কীভাবে"
+        "en": "Facebook Reel",
+        "bn": "ফেসবুক রিল"
       },
       "description": {
-        "en": "Copy a link to a Facebook video, Reel or photo post, paste it into MediaGrab, then save the genuine quality or every original photo.",
-        "bn": "Facebook ভিডিও, রিল বা ফটো পোস্টের লিংক কপি করে MediaGrab-এ পেস্ট করুন — তারপর আসল কোয়ালিটি বা সব অরিজিনাল ছবি সেভ করুন।"
+        "en": "",
+        "bn": ""
       },
-      "poster": "facebook-tutorial.svg",
+      "poster": "",
       "poster_alt": {
-        "en": "Facebook video tutorial thumbnail",
-        "bn": "Facebook ভিডিও টিউটোরিয়ালের থাম্বনেইল"
+        "en": "Facebook Reel",
+        "bn": "ফেসবুক রিল"
       },
       "video": "https://www.facebook.com/reel/1752782239808213"
     },
@@ -137,17 +137,17 @@
         "bn": "ইনস্টাগ্রাম"
       },
       "title": {
-        "en": "How to download Reels, videos and photos",
-        "bn": "রিল, ভিডিও ও ছবি ডাউনলোড করবেন কীভাবে"
+        "en": "Instagram Reel",
+        "bn": "ইনস্টাগ্রাম রিল"
       },
       "description": {
-        "en": "Save Instagram Reels, feed videos, photos and carousels — each photo keeps its original resolution and format.",
-        "bn": "Instagram রিল, ফিড ভিডিও, ছবি ও ক্যারোসেল সেভ করুন — প্রতিটি ছবি অরিজিনাল রেজোলিউশন ও ফরম্যাটে থাকে।"
+        "en": "",
+        "bn": ""
       },
-      "poster": "instagram-tutorial.svg",
+      "poster": "",
       "poster_alt": {
-        "en": "Instagram video tutorial thumbnail",
-        "bn": "Instagram ভিডিও টিউটোরিয়ালের থাম্বনেইল"
+        "en": "Instagram Reel",
+        "bn": "ইনস্টাগ্রাম রিল"
       },
       "video": "https://www.instagram.com/reel/Df659hvIfkG/"
     },
@@ -159,17 +159,17 @@
         "bn": "টিকটক"
       },
       "title": {
-        "en": "How to download videos and photo posts",
-        "bn": "ভিডিও ও ফটো পোস্ট ডাউনলোড করবেন কীভাবে"
+        "en": "FIFA World Cup on TikTok",
+        "bn": "টিকটকে ফিফা বিশ্বকাপ"
       },
       "description": {
-        "en": "Download a TikTok video without the watermark, or grab every picture from a photo-mode post in one go.",
-        "bn": "ওয়াটারমার্ক ছাড়া TikTok ভিডিও ডাউনলোড করুন, অথবা ফটো মোডের পোস্ট থেকে একবারেই সব ছবি নিন।"
+        "en": "",
+        "bn": ""
       },
-      "poster": "tiktok-tutorial.svg",
+      "poster": "",
       "poster_alt": {
-        "en": "TikTok video tutorial thumbnail",
-        "bn": "TikTok ভিডিও টিউটোরিয়ালের থাম্বনেইল"
+        "en": "FIFA World Cup on TikTok",
+        "bn": "টিকটকে ফিফা বিশ্বকাপ"
       },
       "video": "https://www.tiktok.com/@fifaworldcup/video/7720644943391542550"
     },
@@ -181,17 +181,17 @@
         "bn": "X (টুইটার)"
       },
       "title": {
-        "en": "How to download videos and photos",
-        "bn": "ভিডিও ও ছবি ডাউনলোড করবেন কীভাবে"
+        "en": "GTA SIX on X",
+        "bn": "এক্সে GTA SIX"
       },
       "description": {
-        "en": "Paste a link to a post on X and save its video or full-size photos in original quality — even from a thread.",
-        "bn": "X-এ পোস্টের লিংক পেস্ট করে ভিডিও বা ফুল-সাইজ ছবি অরিজিনাল কোয়ালিটিতে সেভ করুন — থ্রেড থেকেও।"
+        "en": "",
+        "bn": ""
       },
-      "poster": "twitter-tutorial.svg",
+      "poster": "",
       "poster_alt": {
-        "en": "X (Twitter) video tutorial thumbnail",
-        "bn": "X (টুইটার) ভিডিও টিউটোরিয়ালের থাম্বনেইল"
+        "en": "GTA SIX on X",
+        "bn": "এক্সে GTA SIX"
       },
       "video": "https://x.com/gtasix_/status/2134280092587061324"
     }
