@@ -58,6 +58,8 @@ function init() {
   hydrateIcons(section);
   hydrateIcons(modal);
 
+  const isEmbed = kind => ['youtube', 'drive', 'social'].includes(kind);
+  const youtubeLabel = ytLink?.querySelector('span')?.textContent;
   const safeLink = (href) => (/^(https?:\/\/|\/)/i.test(href || '') ? href : '');
   const clearTimer = () => { if (timer) { clearTimeout(timer); timer = 0; } };
   const showLoading = () => { if (loading) loading.hidden = false; };
@@ -157,8 +159,11 @@ function init() {
     // regional block). The error panel repeats it if the player times out entirely.
     const youtubeLink = kind === 'youtube' && /^https:\/\/www\.youtube\.com\/watch\?v=/.test(current.link);
     if (ytLink) {
-      ytLink.hidden = !youtubeLink;
-      if (youtubeLink) ytLink.href = current.link;
+      const showLink = youtubeLink || kind === 'social';
+      ytLink.hidden = !showLink;
+      const label = ytLink.querySelector('span');
+      if (label) label.textContent = kind === 'social' ? name : youtubeLabel;
+      if (showLink) ytLink.href = current.link;
       else ytLink.removeAttribute('href');
     }
     if (ytNote) ytNote.hidden = !youtubeLink;
@@ -170,14 +175,14 @@ function init() {
     if (video) video.hidden = true;
     if (frame) frame.hidden = true;
     if (kind !== 'file') detachVideo();
-    if (kind !== 'youtube' && kind !== 'drive') detachFrame();
+    if (!isEmbed(kind)) detachFrame();
 
     shell.dataset.platform = platform;
     if (brandEl) brandEl.innerHTML = brandIcon(platform);
     if (titleEl) titleEl.textContent = title;
     if (platformEl) platformEl.textContent = name;
     if (descEl) descEl.textContent = d.tutDesc || '';
-    const hasPlayer = kind === 'file' || kind === 'youtube' || kind === 'drive';
+    const hasPlayer = kind === 'file' || isEmbed(kind);
     if (metaEl) {
       metaEl.hidden = !hasPlayer;
       metaEl.textContent = d.tutDuration ? `${d.tutDuration} · ${defaultMeta}` : defaultMeta;
@@ -205,7 +210,7 @@ function init() {
     }
 
     if (kind === 'file') loadFile(src);
-    else if (kind === 'youtube' || kind === 'drive') loadEmbed(embed);
+    else if (isEmbed(kind)) loadEmbed(embed);
     else fail(true);
 
     closeBtn?.focus({ preventScroll: true });
@@ -247,7 +252,7 @@ function init() {
     if (current.kind === 'file') {
       if (video) video.hidden = false;
       loadFile(current.src);
-    } else if (current.kind === 'youtube' || current.kind === 'drive') {
+    } else if (isEmbed(current.kind)) {
       if (frame) {
         frame.hidden = false;
         frame.src = 'about:blank';
@@ -280,7 +285,7 @@ function init() {
     if (current?.kind === 'file' && isOpen()) fail(false);
   });
   frame?.addEventListener('load', () => {
-    if (isOpen() && current && (current.kind === 'youtube' || current.kind === 'drive')) {
+    if (isOpen() && current && (isEmbed(current.kind))) {
       clearTimer();
       hideLoading();
     }
