@@ -285,7 +285,7 @@ def _video_source(url: str) -> dict:
             social_embed = "https://www.facebook.com/plugins/video.php?href=" + quote(link, safe="") + "&show_text=false"
         elif host == "www.instagram.com" and re.fullmatch(r"/reel/[A-Za-z0-9_-]+/?", parts.path):
             social_embed = "https://www.instagram.com" + parts.path.rstrip("/") + "/embed/"
-        elif host == "www.tiktok.com" and re.fullmatch(r"/@[\\w.-]+/video/[0-9]+/?", parts.path):
+        elif host == "www.tiktok.com" and re.fullmatch(r"/@[A-Za-z0-9_.-]+/video/[0-9]+/?", parts.path):
             social_embed = "https://www.tiktok.com/player/v1/" + parts.path.rstrip("/").split("/")[-1]
         elif host in ("x.com", "twitter.com") and re.fullmatch(r"/[A-Za-z0-9_]+/status/[0-9]+/?", parts.path):
             social_embed = "https://platform.twitter.com/embed/Tweet.html?id=" + parts.path.rstrip("/").split("/")[-1]
