@@ -139,12 +139,13 @@ _ERROR_RULES: list[tuple[tuple[str, ...], str, str]] = [
      "This video is private."),
     (("confirm your age", "age-restricted", "age restricted", "inappropriate for some users"), "age_restricted",
      "This video is age-restricted and needs a logged-in account (admin can add cookies)."),
-    (("login required", "rate-limit reached or login required", "requires login", "log in to",
+    (("rate-limit reached or login required",), "login_required",
+     "The platform could not confirm access from this server. It may be limiting requests or asking for sign-in. Check that the post opens when signed out and retry later."),
+    (("login required", "requires login", "log in to",
       "login to", "you need to log in", "cookies for the authentication", "use --cookies",
       "account authentication", "must be logged in", "authrequired", "only available for registered users"),
      "login_required",
-     "This content requires login (private account, age-restricted or rate-limited). "
-     "The server admin can add cookies to unlock it."),
+     "The platform asked this server to sign in. Check whether the original post opens when signed out."),
     (("not available in your country", "geo restricted", "geo-restricted", "blocked it in your country",
       "not available from your location", "not made this video available in your country"), "geo_blocked",
      "This video is not available in the server's region."),
@@ -153,6 +154,7 @@ _ERROR_RULES: list[tuple[tuple[str, ...], str, str]] = [
     (("is not a valid url", "no suitable extractor", "unable to extract webpage",
       "could not find a suitable extractor"), "invalid_url",
      "That address doesn't look like a media link. Please paste the full link to a public video or post."),
+    (("there is no video in this post",), "no_video", "No downloadable video was found at this link."),
     (("no video could be found", "no video formats found", "there's no video in this post", "there is no video",
       "no media found", "no video in this", "does not contain a video"), "no_video",
      "No downloadable video was found at this link."),
@@ -589,6 +591,7 @@ def _extract_info(url: str, playlist: bool = False) -> dict:
         logger = CollectLogger()
         info: dict | None = None
         product = None
+        ie = None
         with private_cookies(platform, enabled=att.cookies) as cookiefile:
             opts = base_opts(platform, logger, att.clients)
             opts.update({
@@ -617,6 +620,11 @@ def _extract_info(url: str, playlist: bool = False) -> dict:
                 last_error = str(e)
             except Exception as e:  # extractor crash
                 last_error = f"{type(e).__name__}: {e}"
+        if ie is not None and ie._mg_product and info is None and humanize_error(last_error)[0] == "no_video":
+            # The Instagram extractor already received the post. Retain its photo metadata
+            # when yt-dlp rejects the result solely because it has no video.
+            product = ie._mg_product
+            info = {"id": str(product.get("code") or product.get("pk") or ""), "formats": []}
         _note_cookie_health(platform, logger)
         if platform == 'youtube' and info and info.get('_type') not in ('playlist', 'multi_video'):
             playable = [f for f in info.get('formats', []) if f.get('url') and f.get('ext') != 'mhtml' and f.get('format_note') != 'storyboard']

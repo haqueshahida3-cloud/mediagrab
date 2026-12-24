@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 from . import gallery as G
 from .monitor import monitor
 from .utils import detect_platform, require_supported_media
-from .ytdl import MediaError, extract_info, gallery_cache, info_cache
+from .ytdl import MediaError, extract_info, gallery_cache, info_cache, resolve_media_share
 
 # yt-dlp errors after which the photo engine gets a chance
 PHOTO_FALLBACK_CODES = {"no_video", "unsupported", "format_unavailable"}
@@ -47,6 +47,7 @@ def analyze(url: str, playlist: bool = False) -> dict:
             if g:
                 g["url"] = url
                 return _remember(keys, {"gallery": g})
+            raise MediaError("TikTok did not return downloadable photos for this post.", "no_media")
         url = G.tiktok_video_url(resolved)  # yt-dlp only understands /video/ links
 
     elif platform == "twitter" and not playlist and "/status" in urlparse(url).path:
@@ -54,13 +55,20 @@ def analyze(url: str, playlist: bool = False) -> dict:
         if g:
             return _remember(keys, {"gallery": g})
 
-    elif platform == "facebook" and G.is_facebook_photo_url(url):
-        try:
-            g = G.facebook_media(url)
-            if g:
-                return _remember(keys, {"gallery": g})
-        except MediaError as e:
-            deferred = e  # maybe it's a video post — let yt-dlp try first
+    elif platform == "facebook" and not playlist:
+        # An opaque /share/ link may resolve to a photo route. Classify the
+        # direct post before sending it to the video-only extractor.
+        url = resolve_media_share(url)
+        keys.append(url)
+        if G.is_facebook_photo_url(url):
+            try:
+                g = G.facebook_media(url)
+                if g:
+                    return _remember(keys, {"gallery": g})
+            except MediaError as e:
+                if e.code == "rate_limited":
+                    raise
+                deferred = e  # maybe it's a video post — let yt-dlp try first
 
     try:
         raw = extract_info(url, playlist)
