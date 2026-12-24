@@ -194,7 +194,7 @@ def tiktok_photo(url: str) -> dict | None:
                 data, status = ie._extract_web_data_and_status(candidate, post_id)
         except Exception as e:
             code, msg = humanize_error(str(e))
-            if code in ("private", "geo_blocked", "tiktok_region"):
+            if code in ("private", "geo_blocked", "tiktok_region", "rate_limited", "forbidden", "login_required"):
                 raise MediaError(msg, code) from None
             continue
         if str(status) in ("10216", "10222"):
@@ -263,7 +263,10 @@ def twitter_media(url: str) -> dict | None:
     try:
         with ydl_session("twitter") as ydl:
             status = ydl.get_info_extractor("Twitter")._call_syndication_api(m.group(1))
-    except Exception:  # noqa: BLE001 — fall back to yt-dlp's own extraction
+    except Exception as exc:  # fall back to yt-dlp for non-throttle failures
+        code, message = humanize_error(str(exc))
+        if code == "rate_limited":
+            raise MediaError(message, code, 429) from None
         return None
     media = status.get("mediaDetails") or []
     if not any(md.get("type") == "photo" for md in media):
@@ -435,10 +438,16 @@ def facebook_media(url: str) -> dict | None:
             r = s.get(url, timeout=25, headers={"Accept-Language": "en-US,en;q=0.9"})
         except Exception:  # noqa: BLE001
             raise MediaError("Facebook took too long to respond. Please try again.", "network") from None
+        if r.status_code == 429:
+            code, message = humanize_error("HTTP Error 429")
+            raise MediaError(message, code, 429)
         if "/login" in urlparse(str(r.url)).path or "/checkpoint" in str(r.url):
             raise MediaError(
-                "Facebook only shows this photo to logged-in users. Public posts and albums work without login; "
-                "for this one the server admin needs to add Facebook cookies.", "login_required")
+                "Facebook redirected this request to sign-in. Check whether the original post opens when signed out.", "login_required")
+        if r.status_code == 403:
+            raise MediaError("Facebook refused this request (HTTP 403).", "forbidden", 403)
+        if r.status_code != 200:
+            return None
         page = r.text
         items, total_photos = _fb_parse_page(page, album=bool(FB_ALBUM_RE.search(url)))
         if total_photos and total_photos > len(items):
