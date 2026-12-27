@@ -295,6 +295,61 @@ def _tw_orig(url: str) -> str:
     return url
 
 
+def _authorized_x_photos(url: str, post_id: str) -> dict | None:
+    # Opt in separately from comments. X may charge for post reads.
+    from os import getenv
+
+    if getenv("X_PHOTO_API_ENABLED") != "1":
+        return None
+    from .comments import x_token
+
+    token = x_token()
+    if not token:
+        return None
+    try:
+        with httpx.Client(timeout=8, follow_redirects=False,
+                          headers={"Authorization": f"Bearer {token}"}) as client:
+            response = client.get(f"https://api.twitter.com/2/tweets/{post_id}", params={
+                "expansions": "attachments.media_keys,author_id",
+                "tweet.fields": "attachments,author_id,withheld",
+                "user.fields": "protected",
+                "media.fields": "type,url,width,height",
+            })
+        if response.status_code == 429:
+            raise MediaError("X is rate-limiting authorized photo requests.", "rate_limited", 429)
+        if response.status_code != 200:
+            return None
+        payload = response.json()
+    except (httpx.HTTPError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    data = payload.get("data") or {}
+    if data.get("id") != post_id or data.get("withheld"):
+        return None
+    includes = payload.get("includes") or {}
+    author_id = data.get("author_id")
+    if not author_id or not any(isinstance(user, dict) and user.get("id") == author_id
+                            and user.get("protected") is False for user in includes.get("users", [])):
+        return None
+    keys = (data.get("attachments") or {}).get("media_keys") or []
+    media = {item["media_key"]: item for item in includes.get("media", [])
+             if isinstance(item, dict) and item.get("media_key")}
+    items = []
+    for key in keys[:settings.max_gallery_items]:
+        item = media.get(key, {})
+        photo = item.get("url") or ""
+        if (item.get("type") != "photo" or not photo.startswith("https://")
+                or urlparse(photo).hostname != "pbs.twimg.com" or not is_public_http_url(photo)):
+            return None  # preserve the existing mixed-media path
+        items.append({"type": "image", "url": photo, "width": item.get("width"),
+                      "height": item.get("height"), "ext": _ext_from_url(photo)})
+    if not items:
+        return None
+    return _finish({"platform": "twitter", "id": post_id, "url": url,
+                    "title": "X post photos", "items": items})
+
+
 def twitter_media(url: str) -> dict | None:
     """Photos (and mixed photo+video posts) via the syndication API. Video-only posts → None (yt-dlp flow)."""
     m = _TW_ID.search(urlparse(url).path)
@@ -308,6 +363,8 @@ def twitter_media(url: str) -> dict | None:
         if code == "rate_limited":
             raise MediaError(message, code, 429) from None
         if code == "forbidden":
+            if authorized := _authorized_x_photos(url, m.group(1)):
+                return authorized
             raise MediaError("X refused the photo metadata request (HTTP 403).", code, 403) from None
         return None
     media = status.get("mediaDetails") or []
