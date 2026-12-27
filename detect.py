@@ -51,9 +51,14 @@ def analyze(url: str, playlist: bool = False) -> dict:
         url = G.tiktok_video_url(resolved)  # yt-dlp only understands /video/ links
 
     elif platform == "twitter" and not playlist and "/status" in urlparse(url).path:
-        g = G.twitter_media(url)  # photos & mixed posts; video-only posts continue below
-        if g:
-            return _remember(keys, {"gallery": g})
+        try:
+            g = G.twitter_media(url)
+            if g:
+                return _remember(keys, {"gallery": g})
+        except MediaError as e:
+            if e.code != "forbidden":
+                raise
+            deferred = e  # a working video extractor can still return a result
 
     elif platform == "facebook" and not playlist:
         # An opaque /share/ link may resolve to a photo route. Classify the
@@ -75,6 +80,11 @@ def analyze(url: str, playlist: bool = False) -> dict:
     except MediaError as e:
         if deferred:
             raise deferred from None
+        if (not playlist and platform == "instagram" and
+                e.code in {"unavailable", "no_video", "format_unavailable"}):
+            preview = G.instagram_public_preview(url)
+            if preview:
+                return {"gallery": preview}  # allow later requests to recover the full gallery
         if e.code in PHOTO_FALLBACK_CODES and platform != "youtube":
             g = G.find_gallery(url, platform, after_error=True)
             if g:

@@ -139,6 +139,46 @@ def from_instagram(info: dict, source_url: str) -> dict | None:
     })
 
 
+def instagram_public_preview(url: str) -> dict | None:
+    """Offer the canonical post's public cover when the gallery is unavailable."""
+    post = re.fullmatch(r"/p/([A-Za-z0-9_-]+)/?", urlparse(url).path)
+    if not post or detect_platform(url) != "instagram":
+        return None
+    shortcode = post.group(1)
+    canonical = f"https://www.instagram.com/p/{shortcode}/"
+    if not is_public_http_url(canonical):
+        return None
+    try:
+        with httpx.Client(follow_redirects=False, timeout=8, proxy=settings.proxy or None,
+                          headers={"User-Agent": BROWSER_UA}) as client:
+            with client.stream("GET", canonical) as response:
+                if response.status_code != 200 or "text/html" not in response.headers.get("content-type", ""):
+                    return None
+                page = bytearray()
+                for chunk in response.iter_bytes(chunk_size=8192):
+                    page.extend(chunk)
+                    if b"</head>" in page or len(page) >= 256_000:
+                        break
+    except httpx.HTTPError:
+        return None
+
+    head = bytes(page).split(b"</head>", 1)[0].decode("utf-8", errors="replace")
+    meta = {key: htmllib.unescape(value) for key, value in
+            re.findall(r'<meta\s+property="(og:[a-z]+)"\s+content="([^"]*)"', head, re.I)}
+    source = urlparse(meta.get("og:url", ""))
+    image = meta.get("og:image", "")
+    host = urlparse(image).hostname or ""
+    source_post = re.fullmatch(r"/(?:[A-Za-z0-9_.]+/)?p/([A-Za-z0-9_-]+)/?", source.path)
+    if (source.hostname != "www.instagram.com" or not source_post or source_post.group(1) != shortcode
+            or meta.get("og:type") != "article" or not image.startswith("https://")
+            or not host.endswith(".cdninstagram.com") or not is_public_http_url(image)):
+        return None
+    return _finish({
+        "platform": "instagram", "id": shortcode, "url": canonical, "title": "Instagram post cover",
+        "note": "preview_only", "items": [{"type": "image", "url": image, "ext": _ext_from_url(image)}],
+    })
+
+
 # ---------------------------------------------------------------------------- TikTok photo mode
 _TT_ID = re.compile(r"/(?:photo|video)/(\d{8,})")
 
@@ -263,10 +303,12 @@ def twitter_media(url: str) -> dict | None:
     try:
         with ydl_session("twitter") as ydl:
             status = ydl.get_info_extractor("Twitter")._call_syndication_api(m.group(1))
-    except Exception as exc:  # fall back to yt-dlp for non-throttle failures
+    except Exception as exc:  # fall back to yt-dlp when photo lookup is inconclusive
         code, message = humanize_error(str(exc))
         if code == "rate_limited":
             raise MediaError(message, code, 429) from None
+        if code == "forbidden":
+            raise MediaError("X refused the photo metadata request (HTTP 403).", code, 403) from None
         return None
     media = status.get("mediaDetails") or []
     if not any(md.get("type") == "photo" for md in media):
