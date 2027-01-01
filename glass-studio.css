@@ -1,0 +1,131 @@
+/* Glass Studio — shared surfaces and motion for the MediaGrab web shell. */
+body.app-shell {
+  --studio-tint: #82e3d4;
+  --studio-rim: color-mix(in srgb, var(--studio-tint) 22%, var(--border-strong));
+  --studio-glass: color-mix(in srgb, var(--bg-elev) 91%, var(--studio-tint));
+  --studio-raised: 0 18px 48px rgb(2 10 20 / .23), inset 0 1px 0 rgb(255 255 255 / .11);
+  background-image: radial-gradient(ellipse at 48% 0%, rgb(30 152 155 / .19), transparent 48%),
+                    radial-gradient(ellipse at 96% 36%, rgb(81 103 211 / .14), transparent 42%) !important;
+}
+[data-theme="light"] body.app-shell {
+  --studio-tint: #006c66;
+  --studio-glass: color-mix(in srgb, var(--bg-elev) 94%, #b6f5e9);
+  --studio-raised: 0 16px 44px rgb(21 56 68 / .12), inset 0 1px 0 rgb(255 255 255 / .65);
+}
+
+.app-shell :is(.topbar, .side-nav, .mm-sheet, .advanced-menu-pop, .drawer, .modal) {
+  background: var(--studio-glass) !important;
+  border-color: var(--studio-rim) !important;
+  box-shadow: var(--studio-raised) !important;
+}
+.app-shell .topbar .v8-quick-nav {
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--bg) 54%, transparent);
+}
+.app-shell .topbar .v8-quick-nav a { border-radius: 10px; white-space: nowrap; }
+.app-shell .topbar .v8-quick-nav a[aria-current="page"],
+.app-shell .side-nav .side-link.active {
+  color: var(--text);
+  background: color-mix(in srgb, var(--studio-tint) 17%, var(--bg-elev)) !important;
+  border-color: var(--studio-rim) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .11);
+}
+.app-shell :is(.advanced-menu-pop, .mm-sheet) a:hover {
+  background: color-mix(in srgb, var(--studio-tint) 12%, var(--bg-elev));
+}
+.app-shell .advanced-menu-pop { border-radius: 20px; }
+.app-shell .topbar-actions { min-width: 0; }
+.app-shell .global-search { min-width: 0; }
+.app-shell :is(a, button, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--studio-tint);
+  outline-offset: 3px;
+}
+.app-shell :is(.card, .tool-card, .stat-card, .meta-card, .table-wrap, .faq details, .v11-rail-card) {
+  border-color: var(--studio-rim) !important;
+  background: var(--studio-glass) !important;
+}
+.app-shell .footer { border-top-color: var(--studio-rim); }
+
+.page-home .hero-dock {
+  position: relative;
+  background: linear-gradient(145deg, var(--studio-glass), var(--bg-elev)) !important;
+  border: 1px solid var(--studio-rim) !important;
+  box-shadow: var(--studio-raised) !important;
+  border-radius: 26px !important;
+}
+.page-home .hero-dock .dock-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: start;
+}
+.page-home .dock-heading h2 { font-size: clamp(1.22rem, 2vw, 1.85rem); line-height: 1.2; }
+.page-home .dock-heading .dock-label { border-color: var(--studio-rim); color: var(--studio-tint); }
+.page-home .hero-dock .mode-tabs {
+  margin-inline: 0;
+  border: 1px solid var(--border);
+  padding: 4px;
+  background: var(--bg-elev);
+  border-radius: 14px;
+}
+.page-home .hero-dock .mode-tab.active {
+  background: color-mix(in srgb, var(--studio-tint) 16%, var(--surface));
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--studio-rim);
+}
+.page-home .hero-dock :is(.search-box, .batch-box) {
+  background: var(--input-bg) !important;
+  border: 1px solid var(--studio-rim) !important;
+  box-shadow: inset 0 2px 10px rgb(3 12 22 / .12);
+}
+.page-home .hero-dock .search-box:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--studio-tint) 25%, transparent); }
+.page-home .hero-dock :is(#fetchBtn, #batchBtn) {
+  background: linear-gradient(135deg, #aff5e2, #69cbd6) !important;
+  color: #0a2631 !important;
+  border-color: #b1f1e9 !important;
+  box-shadow: 0 6px 18px rgb(12 133 143 / .22), inset 0 1px 0 rgb(255 255 255 / .65) !important;
+}
+.page-home .hero-dock .platform-chips { justify-content: flex-start; }
+.page-home .hero-dock .hint { text-align: start; }
+#activeJobSlot .active-job-card {
+  background: var(--studio-glass);
+  border-color: var(--studio-rim);
+  box-shadow: var(--studio-raised);
+}
+#activeJobSlot .aj-bar-row .progress { border: 1px solid var(--studio-rim); height: 11px; }
+
+@media (min-width: 1100px) {
+  .page-home .hero-copy { text-align: start; max-width: none; }
+  .page-home .hero-brand-row, .page-home .hero-trust { justify-content: flex-start; }
+  .page-home .hero-sub { margin-inline: 0; }
+  .page-home .v11-desktop-welcome { margin-inline: 0; }
+}
+@media (max-width: 600px) {
+  .page-home .hero-dock { border-radius: 19px !important; }
+  .page-home .dock-heading .dock-label { display: none; }
+  .page-home .hero-dock .mode-tabs { max-width: 100%; }
+  .page-home .hero-dock .mode-tab { min-height: 40px; }
+  .page-home .hero-dock .platform-chips { justify-content: center; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell :is(.side-link, .v8-quick-nav a, .mode-tab, .sb-go) {
+    transition: background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  }
+  .app-shell .hero-dock { animation: studio-arrive 340ms cubic-bezier(.2,.65,.25,1) both; }
+  .app-shell .advanced-menu-bar[open] .advanced-menu-pop { animation: studio-arrive 170ms ease-out both; }
+  @media (hover: hover) and (pointer: fine) {
+    .page-home .hero-play-3d { transition: transform 280ms cubic-bezier(.2,.7,.3,1); }
+    .page-home .hero-brand-row:hover .hero-play-3d {
+      transform: perspective(360px) rotateX(16deg) rotateY(-20deg) translateY(-3px);
+    }
+    .page-home .hero-dock :is(#fetchBtn, #batchBtn):hover { transform: translateY(-2px); }
+  }
+}
+@keyframes studio-arrive {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
